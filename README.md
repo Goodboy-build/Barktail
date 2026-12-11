@@ -4,7 +4,23 @@
 
 Barktail is a desktop log viewer for Git worktrees.
 
+For local setup and build instructions, see [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Using Barktail
+
+Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available. Select a worktree under any project to switch streams. Barktail follows the `*.log` files in that checkout's `tmp/logs` directory by default and waits if the directory does not exist yet.
+
+Choose **Remove from sidebar** from a project's actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
+
+Choose **Log directories…** from a project's actions menu to set its repository default. If that project's worktree is selected, the dialog also lets you set an override. Choose **Use repository default** and save to clear an override. Barktail saves these settings on the device and applies them when you reopen the repository.
+
+Click **Watching … files** to show or hide individual sources. **Clear logs** empties Barktail's current history while new lines keep streaming.
+
+Barktail stores projects, log directory settings, and each stream's visibility and follow preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
+
 ## The problem
+
+AI agents now start our development environments for us. When we need to debug, we often have to reconstruct which worktree an agent used, which services it started, and where it sent their output. Barktail lets us find those logs again by opening the worktree and seeing its live output in one place.
 
 When several worktrees run side by side, each has its own copy of the same log paths. For example, an API server and a web frontend might write to separate files under each checkout's `tmp/logs` directory. Debugging a request means finding the checkout that handled it, opening the right files, and switching between streams to follow what happened. Moving to another worktree means setting up those log tails again.
 
@@ -37,7 +53,7 @@ Barktail will use **Tauri 2, Rust, React, TypeScript, and Vite**, with macOS as 
 - **Desktop shell.** Tauri hosts the UI in the macOS system webview, opens native folder pickers, and packages the app as a DMG. [Folder picker](https://v2.tauri.app/plugin/dialog/) · [DMG packaging](https://v2.tauri.app/distribute/dmg/)
 - **Git and settings.** Rust calls the system Git executable and stores repository defaults, worktree overrides, and recent worktrees in a local JSON file. The UI lists worktrees and updates settings through Tauri commands. [Tauri commands](https://v2.tauri.app/develop/calling-rust/)
 - **Log streaming.** Rust polls the selected worktree’s effective log directory and tracks each file’s identity and byte offset. It sends batches of new lines through a Tauri channel. Switching worktrees ends the previous subscription. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
-- **Viewer.** React and TypeScript handle ANSI styling, filters, search, and follow mode. Vite builds the frontend, and TanStack Virtual renders the visible rows from a bounded history. [Vite setup](https://v2.tauri.app/start/frontend/vite/) · [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction)
+- **Viewer.** React and TypeScript handle ANSI styling, filters, search, and follow mode. The controls use Tailwind CSS and shadcn/ui with Base UI primitives. Vite builds the frontend, and TanStack Virtual renders the visible rows from a bounded history. [Vite setup](https://v2.tauri.app/start/frontend/vite/) · [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction)
 
 ## Implementation plan
 
@@ -54,3 +70,17 @@ Barktail will use **Tauri 2, Rust, React, TypeScript, and Vite**, with macOS as 
 - Append lines to multiple files and see them stream with source names and colors.
 - Restart a process that rotates or truncates its log and see fresh lines continue to arrive.
 - Filter and search while logs arrive, then resume following the newest lines.
+
+## Future ideas
+
+### Register worktrees from the CLI
+
+Give AI agents a non-interactive `barktail add` command they can run when they create a worktree. The command should use the current checkout by default, accept an explicit worktree path, and let agents specify where their processes will write logs. The worktree should appear in Barktail’s sidebar even if its logs haven’t been created yet.
+
+```sh
+barktail add --worktree /path/to/worktree --log-dir tmp/logs
+```
+
+### Share log settings in `bark.json`
+
+Let teams check a `bark.json` file into the repository root to define the default log directory for each worktree. An agent can read it before starting services and write their logs to the configured path relative to its worktree. Barktail reads the same setting to find those logs.
