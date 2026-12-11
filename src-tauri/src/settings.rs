@@ -55,7 +55,7 @@ impl Default for ViewerSettings {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ViewerChange {
     Follow { enabled: bool },
-    File { name: String, enabled: bool },
+    Files { names: Vec<String>, enabled: bool },
 }
 
 #[derive(Deserialize, Serialize)]
@@ -255,17 +255,19 @@ impl SettingsStore {
                 .or_default();
             match change {
                 ViewerChange::Follow { enabled } => viewer.follow = enabled,
-                ViewerChange::File {
-                    name,
+                ViewerChange::Files {
+                    names,
                     enabled: true,
                 } => {
-                    viewer.disabled_files.remove(&name);
+                    for name in names {
+                        viewer.disabled_files.remove(&name);
+                    }
                 }
-                ViewerChange::File {
-                    name,
+                ViewerChange::Files {
+                    names,
                     enabled: false,
                 } => {
-                    viewer.disabled_files.insert(name);
+                    viewer.disabled_files.extend(names);
                 }
             }
             Ok(viewer.clone())
@@ -513,9 +515,23 @@ mod tests {
             .update_viewer(
                 main.clone(),
                 logs.clone(),
-                ViewerChange::File {
-                    name: "api.log".into(),
+                ViewerChange::Files {
+                    names: vec![
+                        "api.log".into(),
+                        "worker.log".into(),
+                        "worker-errors.log".into(),
+                    ],
                     enabled: false,
+                },
+            )
+            .unwrap();
+        store
+            .update_viewer(
+                main.clone(),
+                logs.clone(),
+                ViewerChange::Files {
+                    names: vec!["worker.log".into(), "worker-errors.log".into()],
+                    enabled: true,
                 },
             )
             .unwrap();
@@ -530,7 +546,7 @@ mod tests {
         let (directory, viewer) = reopened.select_worktree(&repo, &main).unwrap();
         assert_eq!(directory, logs);
         assert!(!viewer.follow);
-        assert!(viewer.disabled_files.contains("api.log"));
+        assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
     }
 
     #[test]

@@ -11,7 +11,7 @@ export type ViewerSettings = {
 
 export type ViewerChange =
   | { kind: 'follow', enabled: boolean }
-  | { kind: 'file', name: string, enabled: boolean }
+  | { kind: 'files', names: string[], enabled: boolean }
 
 export type Worktree = {
   root: string

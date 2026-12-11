@@ -14,7 +14,7 @@ Choose **Remove from sidebar** from a project's actions menu to remove it from t
 
 Choose **Log directories…** from a project's actions menu to set its repository default. If that project's worktree is selected, the dialog also lets you set an override. Choose **Use repository default** and save to clear an override. Barktail saves these settings on the device and applies them when you reopen the repository.
 
-Click **Watching … files** to show or hide individual sources. **Clear logs** empties Barktail's current history while new lines keep streaming.
+Click **Watching … files** to find log files by name and show or hide individual sources. The bulk actions select or deselect every file, or just the matches when you search. **Clear logs** empties Barktail's current history while new lines keep streaming.
 
 Barktail stores projects, log directory settings, and each stream's visibility and follow preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
 

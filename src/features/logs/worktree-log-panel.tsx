@@ -51,7 +51,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
               files={files}
               disabledFiles={disabledFiles}
               busy={busy}
-              onChange={(name, enabled) => onChangeViewer({ kind: 'file', name, enabled })}
+              onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
             />
           ) : (
             <p role='status' className='flex min-h-8 items-center gap-2'>
