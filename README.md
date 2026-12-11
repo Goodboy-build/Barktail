@@ -16,7 +16,9 @@ Choose **Log directories…** from a project's actions menu to set its repositor
 
 Click **Watching … files** to find log files by name and show or hide individual sources. The bulk actions select or deselect every file, or just the matches when you search. **Clear logs** empties Barktail's current history while new lines keep streaming.
 
-Barktail stores projects, log directory settings, and each stream's visibility and follow preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
+Use **Wrap lines** next to **Follow latest** to switch between wrapped lines and horizontal scrolling.
+
+Barktail stores projects, log directory settings, and each stream's visibility, follow, and wrapping preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
 
 ## The problem
 

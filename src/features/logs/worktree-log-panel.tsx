@@ -59,7 +59,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
               {statusLabel(status)}
             </p>
           )}
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
             <label className='flex cursor-pointer items-center gap-2 whitespace-nowrap text-muted-foreground'>
               <Checkbox
                 checked={worktree.viewer.follow}
@@ -67,6 +67,14 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
                 onCheckedChange={(enabled) => onChangeViewer({ kind: 'follow', enabled })}
               />
               Follow latest
+            </label>
+            <label className='flex cursor-pointer items-center gap-2 whitespace-nowrap text-muted-foreground'>
+              <Checkbox
+                checked={worktree.viewer.wrapLines}
+                disabled={busy}
+                onCheckedChange={(enabled) => onChangeViewer({ kind: 'wrapLines', enabled })}
+              />
+              Wrap lines
             </label>
             <Button
               variant='ghost'
@@ -82,7 +90,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
         </div>
         {warning && <p className='notice m-2' role='status'>{warning}</p>}
         {visibleLines.length > 0 ? (
-          <LogViewer lines={visibleLines} follow={worktree.viewer.follow} />
+          <LogViewer lines={visibleLines} follow={worktree.viewer.follow} wrapLines={worktree.viewer.wrapLines} />
         ) : (
           <div className='log-empty'>
             {files.length === 0

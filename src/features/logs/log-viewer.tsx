@@ -36,25 +36,29 @@ const LogText = memo(function LogText({ text }: { text: string }) {
   ))
 })
 
-export function LogViewer({ lines, follow }: { lines: LogLine[], follow: boolean }) {
+export function LogViewer({ lines, follow, wrapLines }: { lines: LogLine[], follow: boolean, wrapLines: boolean }) {
   const viewport = useRef<HTMLDivElement>(null)
   const getItemKey = useCallback((index: number) => lines[index].id, [lines])
   // eslint-disable-next-line react-hooks/incompatible-library -- The virtualizer stays local to this component and Vite uses the standard React transform.
   const list = useVirtualizer({
     count: lines.length,
     getScrollElement: () => viewport.current,
-    estimateSize: () => 30,
+    estimateSize: () => 32,
     overscan: 12,
     getItemKey,
     anchorTo: 'end',
   })
 
   useLayoutEffect(() => {
+    list.measure()
+  }, [list, wrapLines])
+
+  useLayoutEffect(() => {
     if (follow) list.scrollToEnd()
-  }, [follow, lines, list])
+  }, [follow, lines, list, wrapLines])
 
   return (
-    <div className='log-viewport' ref={viewport} tabIndex={0} aria-label='Log output'>
+    <div className='log-viewport' data-wrap-lines={wrapLines} ref={viewport} tabIndex={0} aria-label='Log output'>
       <div className='log-rows' style={{ height: list.getTotalSize() }}>
         {list.getVirtualItems().map((row) => {
           const line = lines[row.index]

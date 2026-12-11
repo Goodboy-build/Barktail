@@ -6,11 +6,13 @@ export type LogLine = {
 
 export type ViewerSettings = {
   follow: boolean
+  wrapLines: boolean
   disabledFiles: string[]
 }
 
 export type ViewerChange =
   | { kind: 'follow', enabled: boolean }
+  | { kind: 'wrapLines', enabled: boolean }
   | { kind: 'files', names: string[], enabled: boolean }
 
 export type Worktree = {

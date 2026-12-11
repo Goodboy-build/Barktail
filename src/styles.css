@@ -98,6 +98,30 @@
     overflow-wrap: anywhere;
   }
 
+  .log-viewport[data-wrap-lines='false'] {
+    container-type: inline-size;
+  }
+
+  /* The mounted rows share a grid track sized to the longest visible line. */
+  .log-viewport[data-wrap-lines='false'] .log-rows {
+    display: grid;
+    align-items: start;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .log-viewport[data-wrap-lines='false'] .log-row {
+    position: static;
+    grid-area: 1 / 1;
+    width: auto;
+    grid-template-columns: clamp(5rem, 24cqw, 10rem) minmax(max-content, 1fr);
+  }
+
+  .log-viewport[data-wrap-lines='false'] .log-message {
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+
   .level-error,
   .level-fatal {
     @apply text-(--error);

@@ -39,6 +39,7 @@ pub struct Selection {
 #[serde(default, rename_all = "camelCase")]
 pub struct ViewerSettings {
     follow: bool,
+    wrap_lines: bool,
     disabled_files: BTreeSet<String>,
 }
 
@@ -46,6 +47,7 @@ impl Default for ViewerSettings {
     fn default() -> Self {
         Self {
             follow: true,
+            wrap_lines: true,
             disabled_files: BTreeSet::new(),
         }
     }
@@ -55,6 +57,7 @@ impl Default for ViewerSettings {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ViewerChange {
     Follow { enabled: bool },
+    WrapLines { enabled: bool },
     Files { names: Vec<String>, enabled: bool },
 }
 
@@ -255,6 +258,7 @@ impl SettingsStore {
                 .or_default();
             match change {
                 ViewerChange::Follow { enabled } => viewer.follow = enabled,
+                ViewerChange::WrapLines { enabled } => viewer.wrap_lines = enabled,
                 ViewerChange::Files {
                     names,
                     enabled: true,
@@ -503,12 +507,20 @@ mod tests {
         let (directory, viewer) = store.select_worktree(&repo, &main).unwrap();
         assert_eq!(directory, logs);
         assert!(viewer.follow);
+        assert!(viewer.wrap_lines);
 
         store
             .update_viewer(
                 main.clone(),
                 logs.clone(),
                 ViewerChange::Follow { enabled: false },
+            )
+            .unwrap();
+        store
+            .update_viewer(
+                main.clone(),
+                logs.clone(),
+                ViewerChange::WrapLines { enabled: false },
             )
             .unwrap();
         store
@@ -546,7 +558,17 @@ mod tests {
         let (directory, viewer) = reopened.select_worktree(&repo, &main).unwrap();
         assert_eq!(directory, logs);
         assert!(!viewer.follow);
+        assert!(!viewer.wrap_lines);
         assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
+    }
+
+    #[test]
+    fn existing_viewer_settings_default_to_wrapping() {
+        let viewer: ViewerSettings =
+            serde_json::from_str(r#"{"follow":false,"disabledFiles":["api.log"]}"#).unwrap();
+        assert!(viewer.wrap_lines);
+        assert!(!viewer.follow);
+        assert!(viewer.disabled_files.contains("api.log"));
     }
 
     #[test]
