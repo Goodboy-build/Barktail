@@ -3,6 +3,7 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 import type { LogLine, TailStatus, TailUpdate, ViewerChange, ViewerSettings, Worktree } from './log-types'
 
 const HISTORY_LIMIT = 3_000
+const ANIMATED_LINES_PER_UPDATE = 12
 
 export function useLogStream() {
   const [worktree, setWorktree] = useState<Worktree | null>(null)
@@ -15,15 +16,21 @@ export function useLogStream() {
     // The reader can deliver its first batch before the start command resolves.
     const pending: TailUpdate[] = []
     let started = false
+    let receivedLines = false
 
     function receiveUpdate(update: TailUpdate) {
       setStatus(update.status)
       if (update.lines.length === 0) return
 
-      const incoming = update.lines.slice(-HISTORY_LIMIT).map((line) => ({
+      const recentLines = update.lines.slice(-HISTORY_LIMIT)
+      const receivedAt = receivedLines ? performance.now() : undefined
+      const animateFrom = recentLines.length - ANIMATED_LINES_PER_UPDATE
+      const incoming = recentLines.map((line, index) => ({
         ...line,
         id: nextId.current++,
+        receivedAt: index >= animateFrom ? receivedAt : undefined,
       }))
+      receivedLines = true
       setLines((current) => [...current, ...incoming].slice(-HISTORY_LIMIT))
     }
 

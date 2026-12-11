@@ -1,7 +1,14 @@
-export type LogLine = {
-  id: number
+import type { CloudLogSummary } from './cloud-logging'
+
+type StreamedLogLine = {
   source: string
   text: string
+  cloudEntry?: CloudLogSummary
+}
+
+export type LogLine = StreamedLogLine & {
+  id: number
+  receivedAt?: number
 }
 
 export type ViewerSettings = {
@@ -28,5 +35,5 @@ export type TailStatus =
 
 export type TailUpdate = {
   status: TailStatus
-  lines: Omit<LogLine, 'id'>[]
+  lines: StreamedLogLine[]
 }

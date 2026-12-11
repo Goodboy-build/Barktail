@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cloud_logging;
 mod repository;
 mod settings;
 mod tail;
@@ -151,6 +152,11 @@ async fn save_log_settings(
 }
 
 #[tauri::command]
+fn inspect_cloud_log(text: &str) -> Result<cloud_logging::CloudLogDetails, String> {
+    cloud_logging::inspect(text)
+}
+
+#[tauri::command]
 fn stop_tail(active: State<'_, ActiveTail>) -> Result<(), String> {
     *active.0.lock().map_err(|error| error.to_string())? = None;
     Ok(())
@@ -202,6 +208,7 @@ fn stream_logs(directory: &Path, updates: Channel<TailUpdate>, cancelled: Receiv
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ActiveTail::default())
         .setup(|app| {
@@ -216,6 +223,7 @@ fn main() {
             list_worktrees,
             get_log_settings,
             save_log_settings,
+            inspect_cloud_log,
             start_tail,
             stop_tail
         ])

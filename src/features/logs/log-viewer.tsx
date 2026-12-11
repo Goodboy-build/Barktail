@@ -1,46 +1,22 @@
-import { memo, useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import Anser from 'anser'
+import { invoke } from '@tauri-apps/api/core'
+import type { CloudLogDetail, CloudLogInspection } from './cloud-logging'
+import { LogRow } from './log-row'
 import type { LogLine } from './log-types'
 
-const levelPattern = /\b(?:FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b/i
-
-const LogText = memo(function LogText({ text }: { text: string }) {
-  if (!text.includes('\x1b')) {
-    const level = levelPattern.exec(text)
-    if (!level) return text
-
-    const end = level.index + level[0].length
-    return (
-      <>
-        {text.slice(0, level.index)}
-        <span className={'level-' + level[0].toLowerCase()}>{level[0]}</span>
-        {text.slice(end)}
-      </>
-    )
-  }
-
-  return Anser.ansiToJson(text, { remove_empty: true, hyperlinks: true }).map((part, index) => (
-    <span
-      key={index}
-      style={{
-        color: part.fg ? 'rgb(' + part.fg + ')' : undefined,
-        backgroundColor: part.bg ? 'rgb(' + part.bg + ')' : undefined,
-        fontWeight: part.decorations.includes('bold') ? 700 : undefined,
-        fontStyle: part.decorations.includes('italic') ? 'italic' : undefined,
-        textDecoration: part.decorations.includes('underline') ? 'underline' : undefined,
-      }}
-    >
-      {part.content}
-    </span>
-  ))
-})
-
 export function LogViewer({ lines, follow, wrapLines }: { lines: LogLine[], follow: boolean, wrapLines: boolean }) {
+  const [expanded, setExpanded] = useState<{ line: LogLine, inspection?: CloudLogInspection } | null>(null)
+  const selectedLine = expanded?.line
+  const inspection = expanded?.inspection
+  const hasExpandedLine = selectedLine !== undefined && lines.some((line) => line.id === selectedLine.id)
   const viewport = useRef<HTMLDivElement>(null)
   const getItemKey = useCallback((index: number) => lines[index].id, [lines])
+  const toggleDetails = useCallback((line: LogLine) => {
+    setExpanded((current) => current?.line.id === line.id ? null : { line })
+  }, [])
   // eslint-disable-next-line react-hooks/incompatible-library -- The virtualizer stays local to this component and Vite uses the standard React transform.
-  const list = useVirtualizer({
+  const list = useVirtualizer<HTMLDivElement, HTMLElement>({
     count: lines.length,
     getScrollElement: () => viewport.current,
     estimateSize: () => 32,
@@ -54,25 +30,52 @@ export function LogViewer({ lines, follow, wrapLines }: { lines: LogLine[], foll
   }, [list, wrapLines])
 
   useLayoutEffect(() => {
-    if (follow) list.scrollToEnd()
-  }, [follow, lines, list, wrapLines])
+    if (follow && !hasExpandedLine) list.scrollToEnd()
+  }, [follow, hasExpandedLine, lines, list, wrapLines])
+
+  useEffect(() => {
+    if (!selectedLine) return
+    let active = true
+
+    function finish(inspection: CloudLogInspection) {
+      if (active) {
+        setExpanded((current) => current && current.line === selectedLine ? { ...current, inspection } : current)
+      }
+    }
+
+    void invoke<CloudLogDetail>('inspect_cloud_log', { text: selectedLine.text }).then(
+      (detail) => finish({ detail }),
+      (error: unknown) => finish({ error: String(error) }),
+    )
+    return () => { active = false }
+  }, [selectedLine])
+
+  useLayoutEffect(() => {
+    if (!selectedLine || !inspection) return
+    const panel = viewport.current?.querySelector('#log-details-' + selectedLine.id)
+    if (!panel) return
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    panel.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' })
+  }, [selectedLine, inspection])
 
   return (
     <div className='log-viewport' data-wrap-lines={wrapLines} ref={viewport} tabIndex={0} aria-label='Log output'>
       <div className='log-rows' style={{ height: list.getTotalSize() }}>
         {list.getVirtualItems().map((row) => {
           const line = lines[row.index]
+          const isExpanded = line.id === selectedLine?.id
           return (
-            <div
-              className='log-row'
+            <LogRow
               key={row.key}
-              data-index={row.index}
-              ref={list.measureElement}
-              style={{ transform: 'translateY(' + row.start + 'px)' }}
-            >
-              <span className='log-source' title={line.source}>{line.source}</span>
-              <span className='log-message'><LogText text={line.text} /></span>
-            </div>
+              line={line}
+              index={row.index}
+              offset={row.start}
+              measure={list.measureElement}
+              expanded={isExpanded}
+              inspection={isExpanded ? inspection : undefined}
+              onToggleDetails={toggleDetails}
+            />
           )
         })}
       </div>

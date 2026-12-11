@@ -85,8 +85,12 @@
     @apply relative;
   }
 
+  .log-item {
+    @apply absolute top-0 w-full;
+  }
+
   .log-row {
-    @apply absolute top-0 grid min-h-8 w-full grid-cols-[clamp(5rem,24%,10rem)_minmax(0,1fr)] gap-3 border-b border-border/55 px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card;
+    @apply grid min-h-8 w-full grid-cols-[clamp(5rem,24%,10rem)_minmax(0,1fr)] gap-3 border-b border-border/55 px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card aria-expanded:bg-card;
   }
 
   .log-source {
@@ -110,16 +114,50 @@
     min-width: 100%;
   }
 
-  .log-viewport[data-wrap-lines='false'] .log-row {
+  .log-viewport[data-wrap-lines='false'] .log-item {
     position: static;
     grid-area: 1 / 1;
     width: auto;
+  }
+
+  .log-viewport[data-wrap-lines='false'] .log-row {
     grid-template-columns: clamp(5rem, 24cqw, 10rem) minmax(max-content, 1fr);
   }
 
   .log-viewport[data-wrap-lines='false'] .log-message {
     white-space: pre;
     overflow-wrap: normal;
+  }
+
+  .log-details {
+    @apply min-w-0 border-b border-l-2 border-border bg-card;
+  }
+
+  .log-viewport[data-wrap-lines='false'] .log-details {
+    position: sticky;
+    left: 0;
+    width: 100cqw;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .log-item[data-entering] .log-row {
+      animation: log-row-enter 150ms ease-out;
+    }
+
+    .log-details {
+      animation: log-details-enter 175ms ease-out;
+    }
+  }
+
+  @keyframes log-row-enter {
+    from { opacity: 0.7; }
+  }
+
+  @keyframes log-details-enter {
+    from {
+      opacity: 0;
+      translate: 0 -3px;
+    }
   }
 
   .level-error,

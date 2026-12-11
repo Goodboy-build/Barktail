@@ -1,3 +1,4 @@
+use crate::cloud_logging::{self, CloudLogSummary};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -29,6 +30,8 @@ pub enum Status {
 pub struct Line {
     pub source: String,
     pub text: String,
+    #[serde(rename = "cloudEntry", skip_serializing_if = "Option::is_none")]
+    pub cloud_entry: Option<CloudLogSummary>,
 }
 
 #[derive(Default)]
@@ -62,6 +65,7 @@ impl Tail {
             match self.read_log(path) {
                 Ok(new_lines) => lines.extend(new_lines.into_iter().map(|text| Line {
                     source: source.to_string(),
+                    cloud_entry: cloud_logging::summarize(&text),
                     text,
                 })),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}

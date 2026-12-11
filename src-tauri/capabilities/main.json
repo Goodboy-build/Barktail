@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Open a local worktree using the desktop directory picker",
+  "description": "Open local worktrees and copy log entries from the main window",
   "windows": ["main"],
-  "permissions": ["dialog:allow-open"]
+  "permissions": ["dialog:allow-open", "clipboard-manager:allow-write-text"]
 }

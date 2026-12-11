@@ -18,6 +18,8 @@ Click **Watching … files** to find log files by name and show or hide individu
 
 Use **Wrap lines** next to **Follow latest** to switch between wrapped lines and horizontal scrolling.
 
+Structured log rows show the timestamp in local time when available. Click a recognized Google Cloud JSON log row to expand its message, metadata, and formatted entry below the row. Use **Copy JSON** to copy the full original log entry. Barktail recognizes Cloud Logging entries and structured JSON written one entry per line. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
+
 Barktail stores projects, log directory settings, and each stream's visibility, follow, and wrapping preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
 
 ## The problem
