@@ -1,0 +1,26 @@
+src/features/logs/worktree-log-panel.tsx
+  s_5cef25a6357113::t_b4329fe6cc5415 54
+README.md
+  s_5cef25a6357113::t_b4329fe6cc5415 17
+src-tauri/src/settings.rs
+  s_5cef25a6357113::t_4ebafa2fd31463 519-523
+  s_5cef25a6357113::t_b4329fe6cc5415 58,258-259,262-264,266-267,270,518,528-537,549
+src/features/logs/log-source-picker.tsx
+  s_5cef25a6357113::t_b4329fe6cc5415 1,11,13-18,25-27,37-40,42-56,58-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f6f7005835f60503fe9543eda323efdabbf1244e",
+  "prompts": {},
+  "sessions": {
+    "s_5cef25a6357113": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a266cf-fa9d-7df3-b6ed-73a2b535bb9a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
