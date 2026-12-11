@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --background: #000000;
+  --card: #0a0a0a;
+  --foreground: #ededed;
+  --muted-foreground: #a1a1a1;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --accent: #1a1a1a;
+  --border: #262626;
+  --input: #595959;
+  --live: #9dcdb3;
+  --warning: #efbd82;
+  --error: #f3a89a;
+  --debug: #b0bfe0;
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+
+  code {
+    @apply font-mono text-primary;
+  }
+}
+
+@layer components {
+  .worktree {
+    @apply mb-3 grid gap-1 text-xs;
+  }
+
+  .worktree div {
+    @apply grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-2;
+  }
+
+  .worktree dt {
+    @apply text-muted-foreground;
+  }
+
+  .worktree dd {
+    @apply truncate font-mono;
+  }
+
+  .viewer {
+    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background;
+  }
+
+  .status-dot {
+    @apply size-2 shrink-0 rounded-full bg-muted-foreground;
+  }
+
+  .status-dot.live {
+    @apply bg-(--live);
+  }
+
+  .log-empty {
+    @apply grid flex-1 place-content-center p-4 text-center text-sm text-muted-foreground;
+  }
+
+  .log-viewport {
+    @apply flex-1 overflow-auto outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-ring;
+    overflow-anchor: none;
+  }
+
+  .log-rows {
+    @apply relative;
+  }
+
+  .log-row {
+    @apply absolute top-0 grid min-h-8 w-full grid-cols-[clamp(5rem,24%,10rem)_minmax(0,1fr)] gap-3 border-b border-border/55 px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card;
+  }
+
+  .log-source {
+    @apply truncate text-muted-foreground;
+  }
+
+  .log-message {
+    @apply whitespace-pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .level-error,
+  .level-fatal {
+    @apply text-(--error);
+  }
+
+  .level-warn,
+  .level-warning {
+    @apply text-(--warning);
+  }
+
+  .level-info {
+    @apply text-(--live);
+  }
+
+  .level-debug,
+  .level-trace {
+    @apply text-(--debug);
+  }
+
+  .notice {
+    @apply rounded-md border border-(--warning)/35 bg-card px-3 py-2 text-sm text-(--warning);
+    overflow-wrap: anywhere;
+  }
+}
