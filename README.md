@@ -88,3 +88,7 @@ barktail add --worktree /path/to/worktree --log-dir tmp/logs
 ### Share log settings in `bark.json`
 
 Let teams check a `bark.json` file into the repository root to define the default log directory for each worktree. An agent can read it before starting services and write their logs to the configured path relative to its worktree. Barktail reads the same setting to find those logs.
+
+### Tunnel worktree services through a custom domain
+
+Let developers reach a service running in a worktree through a domain they own. Barktail could map a hostname to the service's local port through a built-in tunnel or an ngrok integration.
