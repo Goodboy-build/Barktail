@@ -1,0 +1,19 @@
+README.md
+  s_092317057b3b93::t_bc53685062ed18 91-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "080d35576b6e4f1e7179d4f14b956675e0474e09",
+  "prompts": {},
+  "sessions": {
+    "s_092317057b3b93": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26711-c56f-7b42-8eb5-9bf1b181169a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
