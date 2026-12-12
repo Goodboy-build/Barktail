@@ -29,19 +29,19 @@ function fixture(t) {
   }
 }
 
-test('plans the first release at the app version without changing Git refs', (t) => {
+test('plans the first release at the app version without changing branches or tags', (t) => {
   const { commit, git, plan } = fixture(t)
   const { version } = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'))
   commit('docs: Write a guide')
   assert.equal(plan(), null)
 
   commit('feat(panes): Split log panes')
-  const refs = git('show-ref')
+  const refs = git('show-ref', '--heads', '--tags')
   const release = plan()
   assert.equal(release.tag, `v${version}`)
   assert.match(release.notes, /## Features\n\n- \*\*panes\*\* Split log panes/)
   assert.doesNotMatch(release.notes, /Write a guide/)
-  assert.equal(git('show-ref'), refs)
+  assert.equal(git('show-ref', '--heads', '--tags'), refs)
 })
 
 test('bumps stable tags from releasable commits and skips docs-only changes', (t) => {

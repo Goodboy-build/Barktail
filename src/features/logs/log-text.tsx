@@ -83,7 +83,7 @@ function LogLink({ href, children }: LogLinkProps) {
     event.preventDefault()
     event.stopPropagation()
     setFailed(false)
-    void invoke('open_log_url', { url: href }).catch(() => setFailed(true))
+    void invoke('open_web_url', { url: href }).catch(() => setFailed(true))
   }
 
   return (

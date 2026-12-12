@@ -42,11 +42,11 @@ Ad hoc signing requires no Apple Developer account, certificates, or signing sec
 
 ## CI and releases
 
-Pull requests and pushes to `main`, including merges, run ESLint, the frontend build, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
+Pull requests and pushes to `main`, including merges, run ESLint, the frontend build, Rust formatting and lint checks, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
 
-Once the workflow is on the default branch, start a release from **Actions → Release → Run workflow** and select `main`. The release runs the same checks before the publishing job starts in the `production` environment. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+Once the workflow is on the default branch, start a release from **Actions → Release → Run workflow** and select `main`. After the checks pass, a required reviewer approves the `production` deployment so the publishing job can start. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
-The `production` environment requires no secrets. GitHub Actions supplies `GITHUB_TOKEN` automatically, and the publishing job grants it `contents: write` to create the tag and release. GitHub creates the environment on first use if it does not exist. [GitHub token](https://docs.github.com/en/actions/concepts/security/github_token) · [GitHub environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+The `production` environment requires no secrets. GitHub Actions supplies `GITHUB_TOKEN` automatically, and the publishing job grants it `contents: write` to create the tag and release. [GitHub token](https://docs.github.com/en/actions/concepts/security/github_token)
 
 - The first release uses the version in `src-tauri/tauri.conf.json`. Subsequent releases use the highest stable tag on `main` and the Conventional Commits since that tag. Breaking changes bump the major version, `feat:` bumps minor, and `fix:`, `perf:`, and `revert:` bump patch. A run skips publishing when there are no qualifying commits. Use a Conventional Commit title when squash merging. [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 - Run `node scripts/plan-release.mjs` to preview the tag and release notes from the current checkout. It prints `null` when the commit history has no changes that qualify for a release.

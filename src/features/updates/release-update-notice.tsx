@@ -14,7 +14,7 @@ export function ReleaseUpdateNotice({ update, onDismiss }: ReleaseUpdateNoticePr
 
   async function viewRelease() {
     try {
-      await invoke('open_log_url', { url: update.url })
+      await invoke('open_web_url', { url: update.url })
       setFailedToOpen(false)
     } catch {
       setFailedToOpen(true)
