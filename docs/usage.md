@@ -12,7 +12,7 @@ Choose **Remove from sidebar** from a project’s actions menu to remove it from
 
 ## Split the log view
 
-Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click a pane’s header to target that pane for the next sidebar selection or split.
+Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click inside a pane or on its header to target it for the next sidebar selection or split.
 
 Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its header and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
 

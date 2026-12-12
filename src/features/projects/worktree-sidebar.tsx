@@ -1,16 +1,25 @@
-import { ChevronRight, CircleDot, FolderGit2, GitBranch, Pin } from 'lucide-react'
+import { ChevronRight, CircleDot, FolderGit2, GitBranch, GitFork, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SplitLayout } from '@/features/logs/log-types'
+import { AddRepositoryButton } from './add-repository-button'
 import { ProjectActions } from './project-actions'
-import { canOpen, gitWorktreeLabel, type Repository, type WorktreeEntry, type WorktreePreferences, type WorktreePreferencesByProject } from './project-types'
+import {
+  canOpen,
+  gitWorktreeLabel,
+  type Repository,
+  type WorktreeEntry,
+  type WorktreePreferences,
+  type WorktreePreferencesByProject
+} from './project-types'
 import { WorktreeActions } from './worktree-actions'
 
-type SidebarProps = {
+interface WorktreeSidebarProps {
   repositories: Repository[]
   worktreePreferences: WorktreePreferencesByProject
   activeRepositoryId: string | null
   selectedRoot?: string
   busy: boolean
+  onAdd: () => void
   onSelect: (repositoryId: string, root: string) => void
   onRename: (repositoryId: string, entry: WorktreeEntry) => void
   onPin: (repositoryId: string, root: string, pinned: boolean) => void
@@ -28,7 +37,7 @@ function worktreeStatus(entry: WorktreeEntry) {
   if (entry.locked) return 'Locked'
 }
 
-function WorktreeRow({ entry, preferences, selected, disabled, onSelect, onRename, onPin, onSplit, onSettings }: {
+interface WorktreeRowProps {
   entry: WorktreeEntry
   preferences?: WorktreePreferences
   selected: boolean
@@ -38,7 +47,19 @@ function WorktreeRow({ entry, preferences, selected, disabled, onSelect, onRenam
   onPin: (pinned: boolean) => void
   onSplit: (layout: SplitLayout) => void
   onSettings: () => void
-}) {
+}
+
+function WorktreeRow({
+  entry,
+  preferences,
+  selected,
+  disabled,
+  onSelect,
+  onRename,
+  onPin,
+  onSplit,
+  onSettings
+}: WorktreeRowProps) {
   const pinned = preferences?.pinned ?? false
   const Icon = pinned ? Pin : entry.detached ? CircleDot : GitBranch
   const gitLabel = gitWorktreeLabel(entry)
@@ -46,7 +67,8 @@ function WorktreeRow({ entry, preferences, selected, disabled, onSelect, onRenam
   const status = worktreeStatus(entry)
 
   return (
-    <li className='group/worktree relative rounded-md hover:bg-accent data-selected:bg-accent' data-selected={selected ? '' : undefined}>
+    <li className='group/worktree relative rounded-md hover:bg-accent data-selected:bg-accent'
+        data-selected={selected ? '' : undefined}>
       <Button
         variant='ghost'
         className='h-auto min-h-12 w-full justify-start gap-2 px-2 py-2 text-left aria-[current=true]:text-primary'
@@ -83,11 +105,28 @@ function WorktreeRow({ entry, preferences, selected, disabled, onSelect, onRenam
 }
 
 export function WorktreeSidebar({
-  repositories, worktreePreferences, activeRepositoryId, selectedRoot, busy, onSelect, onRename, onPin, onSplit, onSettings, onWorktreeSettings, onRefresh, onRemove,
-}: SidebarProps) {
+  repositories,
+  worktreePreferences,
+  activeRepositoryId,
+  selectedRoot,
+  busy,
+  onAdd,
+  onSelect,
+  onRename,
+  onPin,
+  onSplit,
+  onSettings,
+  onWorktreeSettings,
+  onRefresh,
+  onRemove
+}: WorktreeSidebarProps) {
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
-      <nav className='min-h-0 overflow-y-auto' aria-label='Projects and worktrees'>
+      <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
+        <GitFork className='size-5 shrink-0 text-primary' aria-hidden='true' />
+        <h1 className='text-lg font-semibold'>Barktail</h1>
+      </header>
+      <nav className='min-h-0 flex-1 overflow-y-auto' aria-label='Projects and worktrees'>
         {repositories.map((repository) => {
           const { commonDir, name, worktrees, unavailable } = repository
           const preferences = worktreePreferences[commonDir]
@@ -131,7 +170,8 @@ export function WorktreeSidebar({
               </ul>
               {pinned.length > 0 && unpinned.length > 0 && (
                 <details className='group/other px-2 pb-2'>
-                  <summary className='flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
+                  <summary
+                    className='flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
                     <ChevronRight className='size-4 shrink-0 group-open/other:rotate-90' aria-hidden='true' />
                     <span>Other worktrees ({unpinned.length})</span>
                   </summary>
@@ -144,6 +184,9 @@ export function WorktreeSidebar({
           )
         })}
       </nav>
+      <div className='shrink-0 border-t border-border p-2'>
+        <AddRepositoryButton className='w-full' busy={busy} onAdd={onAdd} />
+      </div>
     </aside>
   )
 }

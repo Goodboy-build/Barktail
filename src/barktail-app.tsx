@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { GripHorizontal, X } from 'lucide-react'
-import { AppToolbar } from '@/components/app-toolbar'
 import { Button } from '@/components/ui/button'
 import type { LogPaneId } from '@/features/logs/log-types'
 import { minimumPaneSize, type PaneLayout } from '@/features/logs/pane-layout'
@@ -103,6 +102,12 @@ export function App() {
         aria-label={split ? paneName : undefined}
         data-log-pane={pane}
         data-active={pane === activePane}
+        onClickCapture={(event) => {
+          const target = event.target
+          if (!split || !(target instanceof Element) || !event.currentTarget.contains(target)) return
+          if (target.closest('[data-pane-header], button[aria-pressed]')) return
+          workspace.activatePane(pane)
+        }}
         className={cn(
           'relative flex min-h-0 min-w-0 flex-1 flex-col',
           split && 'rounded-lg border border-border p-2 data-[active=true]:border-primary/45',
@@ -126,7 +131,7 @@ export function App() {
           </div>
         )}
         {split && (
-          <div className='mb-1 flex items-center gap-1'>
+          <div className='mb-1 flex items-center gap-1' data-pane-header=''>
             <Button
               variant='ghost'
               aria-label={'Select pane for ' + paneName}
@@ -196,10 +201,6 @@ export function App() {
 
   return (
     <main className='flex h-dvh flex-col'>
-      <AppToolbar
-        busy={busy}
-        onAdd={workspace.addRepository}
-      />
       {settings.dialog && (
         <LogDirectorySettings
           settings={settings.dialog.values}
@@ -231,14 +232,15 @@ export function App() {
         <p className='notice mx-4 mt-2 whitespace-pre-line' role='alert'>{workspace.error}</p>
       )}
 
-      <div className='flex min-h-0 flex-1'>
-        {repositories.length > 0 && (
+      {repositories.length > 0 ? (
+        <div className='flex min-h-0 flex-1'>
           <WorktreeSidebar
             repositories={repositories}
             worktreePreferences={workspace.worktreePreferences}
             activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
             selectedRoot={activeStream?.worktree?.root}
             busy={busy}
+            onAdd={workspace.addRepository}
             onSelect={workspace.selectWorktree}
             onRename={showRenameWorktree}
             onPin={workspace.pinWorktree}
@@ -248,13 +250,21 @@ export function App() {
             onRefresh={workspace.refreshWorktrees}
             onRemove={workspace.removeRepository}
           />
-        )}
-        <div className='min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-4'>
-          <div className='flex h-full' style={{ minWidth: minimum?.width, minHeight: minimum?.height }}>
-            {renderLayout(layout)}
+          <div className='min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-4'>
+            <div className='flex h-full' style={{ minWidth: minimum?.width, minHeight: minimum?.height }}>
+              {renderLayout(layout)}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <WorkspaceEmptyState
+          starting={workspace.starting}
+          hasProjects={false}
+          hasWorktrees={false}
+          busy={busy}
+          onAdd={workspace.addRepository}
+        />
+      )}
     </main>
   )
 }

@@ -1,6 +1,6 @@
-import { Eraser } from 'lucide-react'
+import { Tooltip } from '@base-ui/react/tooltip'
+import { ArrowDownToLine, Eraser, TextWrap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
 import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
@@ -18,7 +18,7 @@ function statusLabel(status: TailStatus | null) {
   }
 }
 
-export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onChangeViewer, onClear }: {
+interface WorktreeLogPanelProps {
   worktree: Worktree
   status: TailStatus | null
   lines: LogLine[]
@@ -26,11 +26,18 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
   compact: boolean
   onChangeViewer: (change: ViewerChange) => void
   onClear: () => void
-}) {
+}
+
+export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onChangeViewer, onClear }: WorktreeLogPanelProps) {
   const disabledFiles = new Set(worktree.viewer.disabledFiles)
   const visibleLines = disabledFiles.size === 0 ? lines : lines.filter((line) => !disabledFiles.has(line.source))
   const files = status?.kind === 'watching' ? status.files : []
   const warning = status?.kind === 'watching' ? status.warning : status?.kind === 'unavailable' ? status.message : null
+  const controls = [
+    { label: 'Follow latest', Icon: ArrowDownToLine, pressed: worktree.viewer.follow, disabled: busy, activate: () => onChangeViewer({ kind: 'follow', enabled: !worktree.viewer.follow }) },
+    { label: 'Wrap lines', Icon: TextWrap, pressed: worktree.viewer.wrapLines, disabled: busy, activate: () => onChangeViewer({ kind: 'wrapLines', enabled: !worktree.viewer.wrapLines }) },
+    { label: 'Clear logs', Icon: Eraser, disabled: lines.length === 0, activate: onClear },
+  ]
 
   return (
     <>
@@ -66,33 +73,29 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
               {statusLabel(status)}
             </p>
           )}
-          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-            <label className='flex cursor-pointer items-center gap-2 whitespace-nowrap text-muted-foreground'>
-              <Checkbox
-                checked={worktree.viewer.follow}
-                disabled={busy}
-                onCheckedChange={(enabled) => onChangeViewer({ kind: 'follow', enabled })}
-              />
-              Follow latest
-            </label>
-            <label className='flex cursor-pointer items-center gap-2 whitespace-nowrap text-muted-foreground'>
-              <Checkbox
-                checked={worktree.viewer.wrapLines}
-                disabled={busy}
-                onCheckedChange={(enabled) => onChangeViewer({ kind: 'wrapLines', enabled })}
-              />
-              Wrap lines
-            </label>
-            <Button
-              variant='ghost'
-              className='h-8 gap-1.5 px-2 text-xs'
-              title='Clear log history in Barktail'
-              disabled={lines.length === 0}
-              onClick={onClear}
-            >
-              <Eraser aria-hidden='true' />
-              Clear logs
-            </Button>
+          <div className='ml-auto flex items-center gap-1' role='group' aria-label='Log controls'>
+            <Tooltip.Provider>
+              {controls.map(({ label, Icon, pressed, disabled, activate }) => (
+                <Tooltip.Root key={label}>
+                  <Tooltip.Trigger
+                    render={<Button variant='ghost' size='icon' disabled={disabled} focusableWhenDisabled />}
+                    aria-label={label}
+                    aria-pressed={pressed}
+                    className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:opacity-50'
+                    onClick={activate}
+                  >
+                    <Icon aria-hidden='true' />
+                  </Tooltip.Trigger>
+                  <Tooltip.Portal>
+                    <Tooltip.Positioner sideOffset={6} className='z-30'>
+                      <Tooltip.Popup className='rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground shadow-md'>
+                        {label}
+                      </Tooltip.Popup>
+                    </Tooltip.Positioner>
+                  </Tooltip.Portal>
+                </Tooltip.Root>
+              ))}
+            </Tooltip.Provider>
           </div>
         </div>
         {warning && <p className='notice m-2' role='status'>{warning}</p>}

@@ -231,7 +231,9 @@ export function useWorkspace(suspendRefresh: boolean) {
   function changePaneViewer(pane: LogPaneId, change: ViewerChange) {
     void runAction(async () => {
       const worktree = await updateViewer(pane, change)
-      if (worktree) await savePane(pane, selectionFor(worktree))
+      if (worktree) {
+        await saveView({ ...view, activePane: pane, panes: { ...view.panes, [pane]: selectionFor(worktree) } })
+      }
     })
   }
 

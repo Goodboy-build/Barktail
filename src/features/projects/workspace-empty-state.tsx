@@ -1,8 +1,14 @@
-export function WorkspaceEmptyState({ starting, hasProjects, hasWorktrees }: {
+import { AddRepositoryButton } from './add-repository-button'
+
+interface WorkspaceEmptyStateProps {
   starting: boolean
   hasProjects: boolean
   hasWorktrees: boolean
-}) {
+  busy?: boolean
+  onAdd?: () => void
+}
+
+export function WorkspaceEmptyState({ starting, hasProjects, hasWorktrees, busy = false, onAdd }: WorkspaceEmptyStateProps) {
   const title = starting ? 'Restoring projects…' : hasProjects ? 'Select a worktree' : 'Live logs for Git worktrees'
 
   return (
@@ -15,6 +21,7 @@ export function WorkspaceEmptyState({ starting, hasProjects, hasWorktrees }: {
             : <>Add any checkout in a repository to follow its logs from <code>tmp/logs</code>.</>}
         </p>
       )}
+      {!starting && !hasProjects && onAdd && <AddRepositoryButton className='mt-2' busy={busy} onAdd={onAdd} />}
     </section>
   )
 }
