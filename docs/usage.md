@@ -27,6 +27,8 @@ The viewer shows the full effective directory and waits if it has yet to be crea
 - Click **Watching … files** to find log files by name and show or hide individual sources. The bulk actions select or deselect every file, or just the matches when you search.
 - Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
 - **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.
+- Hover over a log line and click its clipboard icon to copy the line. Structured entries copy their original JSON.
+- Click an HTTP or HTTPS link in a log message to open it in your default browser.
 
 ### Structured entries
 

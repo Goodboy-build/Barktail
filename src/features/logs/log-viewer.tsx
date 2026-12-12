@@ -52,7 +52,7 @@ export function LogViewer({ lines, follow, wrapLines }: { lines: LogLine[], foll
 
   useLayoutEffect(() => {
     if (!selectedLine || !inspection) return
-    const panel = viewport.current?.querySelector('#log-details-' + selectedLine.id)
+    const panel = viewport.current?.querySelector('.log-details')
     if (!panel) return
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches

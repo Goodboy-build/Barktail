@@ -90,7 +90,7 @@
   }
 
   .log-row {
-    @apply grid min-h-8 w-full grid-cols-[clamp(5rem,24%,10rem)_minmax(0,1fr)] gap-3 border-b border-border/55 px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card aria-expanded:bg-card;
+    @apply grid min-h-8 w-full grid-cols-[clamp(5rem,24%,10rem)_minmax(0,1fr)_auto] gap-3 border-b border-border/55 px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card data-expanded:bg-card;
   }
 
   .log-source {
@@ -100,6 +100,25 @@
   .log-message {
     @apply whitespace-pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .log-link {
+    @apply rounded-sm text-(--debug) underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring;
+  }
+
+  .log-copy {
+    @apply pointer-events-none sticky right-2 z-10 grid h-5 w-6 cursor-pointer place-items-center self-start rounded-sm bg-card text-muted-foreground opacity-0 hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-ring;
+  }
+
+  .log-row:hover .log-copy,
+  .log-row:focus-within .log-copy {
+    @apply pointer-events-auto opacity-100;
+  }
+
+  @media (hover: none) {
+    .log-copy {
+      @apply pointer-events-auto opacity-100;
+    }
   }
 
   .log-viewport[data-wrap-lines='false'] {
@@ -121,7 +140,7 @@
   }
 
   .log-viewport[data-wrap-lines='false'] .log-row {
-    grid-template-columns: clamp(5rem, 24cqw, 10rem) minmax(max-content, 1fr);
+    grid-template-columns: clamp(5rem, 24cqw, 10rem) minmax(max-content, 1fr) auto;
   }
 
   .log-viewport[data-wrap-lines='false'] .log-message {

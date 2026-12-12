@@ -1,11 +1,12 @@
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useId } from 'react'
 import Anser from 'anser'
-import { ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, Clipboard, ClipboardX } from 'lucide-react'
 import { CloudLogDetails } from './cloud-log-details'
 import { severityClass, type CloudLogInspection } from './cloud-logging'
+import { LogText } from './log-text'
 import type { LogLine } from './log-types'
+import { useClipboardCopy } from './use-clipboard-copy'
 
-const levelPattern = /\b(?:FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b/i
 const ENTRANCE_WINDOW_MS = 150
 const timestampFormat = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
@@ -31,36 +32,28 @@ const LogTimestamp = memo(function LogTimestamp({ timestamp }: { timestamp: stri
   )
 })
 
-const LogText = memo(function LogText({ text }: { text: string }) {
-  if (!text.includes('\x1b')) {
-    const level = levelPattern.exec(text)
-    if (!level) return text
+function CopyLogLine({ text }: { text: string }) {
+  const { copy, status } = useClipboardCopy(2000)
+  const Icon = status === 'copied' ? Check : status === 'failed' ? ClipboardX : Clipboard
+  const feedback = status === 'copied' ? 'Line copied to clipboard' : status === 'failed' ? 'Could not copy line' : ''
 
-    const end = level.index + level[0].length
-    return (
-      <>
-        {text.slice(0, level.index)}
-        <span className={'level-' + level[0].toLowerCase()}>{level[0]}</span>
-        {text.slice(end)}
-      </>
-    )
-  }
-
-  return Anser.ansiToJson(text, { remove_empty: true, hyperlinks: true }).map((part, index) => (
-    <span
-      key={index}
-      style={{
-        color: part.fg ? 'rgb(' + part.fg + ')' : undefined,
-        backgroundColor: part.bg ? 'rgb(' + part.bg + ')' : undefined,
-        fontWeight: part.decorations.includes('bold') ? 700 : undefined,
-        fontStyle: part.decorations.includes('italic') ? 'italic' : undefined,
-        textDecoration: part.decorations.includes('underline') ? 'underline' : undefined,
+  return (
+    <button
+      type='button'
+      className='log-copy'
+      aria-label='Copy log line'
+      aria-disabled={status === 'copying'}
+      title={feedback || 'Copy log line'}
+      onClick={(event) => {
+        event.stopPropagation()
+        void copy(text.includes('\x1b') ? Anser.ansiToText(text, { hyperlinks: true }) : text)
       }}
     >
-      {part.content}
-    </span>
-  ))
-})
+      <Icon aria-hidden='true' className='size-3.5' />
+      <span className='sr-only' role='status'>{feedback}</span>
+    </button>
+  )
+}
 
 export const LogRow = memo(function LogRow({ line, index, offset, measure, expanded, inspection, onToggleDetails }: {
   line: LogLine
@@ -79,8 +72,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
       element.dataset.entering = ''
     }
   }, [measure, receivedAt])
-  const Row = entry ? 'button' : 'div'
-  const detailsId = 'log-details-' + line.id
+  const detailsId = useId()
 
   return (
     <div
@@ -89,27 +81,32 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
       ref={measureRow}
       style={{ transform: 'translateY(' + offset + 'px)' }}
     >
-      <Row
-        className={entry
-          ? 'log-row cursor-pointer text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-          : 'log-row'}
-        type={entry ? 'button' : undefined}
-        aria-expanded={entry ? expanded : undefined}
-        aria-controls={expanded ? detailsId : undefined}
+      <div
+        className={entry ? 'log-row cursor-pointer' : 'log-row'}
+        data-expanded={expanded ? '' : undefined}
         onClick={entry ? () => onToggleDetails(line) : undefined}
       >
         <span className='log-source' title={line.source}>{line.source}</span>
         <span className='log-message'>
           {entry ? (
             <>
-              <ChevronRight className={'mr-1 inline size-3 align-text-bottom text-muted-foreground motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')} aria-hidden='true' />
+              <button
+                type='button'
+                className='mr-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
+                aria-label={'Log entry details for ' + line.source}
+                aria-expanded={expanded}
+                aria-controls={expanded ? detailsId : undefined}
+              >
+                <ChevronRight className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')} aria-hidden='true' />
+              </button>
               {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
               {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
-              {entry.message}
+              <LogText text={entry.message} />
             </>
-          ) : <LogText text={line.text} />}
+          ) : <LogText text={line.text} highlightLevel />}
         </span>
-      </Row>
+        <CopyLogLine text={line.text} />
+      </div>
       {expanded && <CloudLogDetails id={detailsId} line={line} inspection={inspection} />}
     </div>
   )
