@@ -1,4 +1,4 @@
-import { CircleDot, FolderGit2, GitBranch, Pin } from 'lucide-react'
+import { ChevronRight, CircleDot, FolderGit2, GitBranch, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { ProjectActions } from './project-actions'
@@ -91,8 +91,21 @@ export function WorktreeSidebar({
         {repositories.map((repository) => {
           const { commonDir, name, worktrees, unavailable } = repository
           const preferences = worktreePreferences[commonDir]
-          const sortedWorktrees = [...worktrees].sort(
-            (left, right) => Number(preferences?.[right.root]?.pinned ?? false) - Number(preferences?.[left.root]?.pinned ?? false),
+          const pinned = worktrees.filter((entry) => preferences?.[entry.root]?.pinned)
+          const unpinned = worktrees.filter((entry) => !preferences?.[entry.root]?.pinned)
+          const renderWorktree = (entry: WorktreeEntry) => (
+            <WorktreeRow
+              key={entry.root}
+              entry={entry}
+              preferences={preferences?.[entry.root]}
+              selected={commonDir === activeRepositoryId && entry.root === selectedRoot}
+              disabled={busy || !!unavailable}
+              onSelect={() => onSelect(commonDir, entry.root)}
+              onRename={() => onRename(commonDir, entry)}
+              onPin={(pinned) => onPin(commonDir, entry.root, pinned)}
+              onSplit={(layout) => onSplit(entry.root, layout)}
+              onSettings={() => onWorktreeSettings(repository, entry.root)}
+            />
           )
 
           return (
@@ -114,21 +127,19 @@ export function WorktreeSidebar({
                 </p>
               )}
               <ul className='space-y-1 px-2 pb-2' aria-label={name}>
-                {sortedWorktrees.map((entry) => (
-                  <WorktreeRow
-                    key={entry.root}
-                    entry={entry}
-                    preferences={preferences?.[entry.root]}
-                    selected={commonDir === activeRepositoryId && entry.root === selectedRoot}
-                    disabled={busy || !!unavailable}
-                    onSelect={() => onSelect(commonDir, entry.root)}
-                    onRename={() => onRename(commonDir, entry)}
-                    onPin={(pinned) => onPin(commonDir, entry.root, pinned)}
-                    onSplit={(layout) => onSplit(entry.root, layout)}
-                    onSettings={() => onWorktreeSettings(repository, entry.root)}
-                  />
-                ))}
+                {(pinned.length ? pinned : unpinned).map(renderWorktree)}
               </ul>
+              {pinned.length > 0 && unpinned.length > 0 && (
+                <details className='group/other px-2 pb-2'>
+                  <summary className='flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
+                    <ChevronRight className='size-4 shrink-0 group-open/other:rotate-90' aria-hidden='true' />
+                    <span>Other worktrees ({unpinned.length})</span>
+                  </summary>
+                  <ul className='mt-1 space-y-1' aria-label='Other worktrees'>
+                    {unpinned.map(renderWorktree)}
+                  </ul>
+                </details>
+              )}
             </section>
           )
         })}

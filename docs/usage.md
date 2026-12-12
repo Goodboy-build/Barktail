@@ -6,7 +6,7 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail lists each checkout’s branch, path, and status. It restores saved projects and reopens the last selected worktree when it is available.
 
-Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it at the top of its project or **Unpin worktree** to return it to its original order.
+Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project. When a project has pins, expand **Other worktrees** to see its unpinned checkouts.
 
 Choose **Remove from sidebar** from a project’s actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
 
