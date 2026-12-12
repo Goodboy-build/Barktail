@@ -1,0 +1,46 @@
+src/features/logs/log-viewer.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 8-14
+src/components/ui/checkbox.tsx
+  s_ea1b7c2b013c94::t_6fa945c09eae20 5-9
+src/features/logs/log-text.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 74-79,144,147-149
+src/components/ui/button.tsx
+  s_ea1b7c2b013c94::t_6fa945c09eae20 22-25,28
+eslint.config.mjs
+  s_ea1b7c2b013c94::t_6fa945c09eae20 8,43-47
+  s_ea1b7c2b013c94::t_da223c9d13f5be 48
+src/features/logs/cloud-log-details.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 8,12-14
+src/features/projects/rename-worktree-dialog.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 5,12-14
+src/features/logs/log-row.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 19-23,39-43,66,74-76
+src/features/projects/worktree-actions.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 6,14-16
+src/features/projects/project-actions.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 5,11-13
+src/features/logs/split-log-panes.tsx
+  s_ea1b7c2b013c94::t_6fa945c09eae20 12,17-19
+src/features/logs/log-source-picker.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 7,12-14
+src/features/settings/log-directory-settings.tsx
+  s_ea1b7c2b013c94::t_6fa945c09eae20 8,20
+eslint-rules/component-props-interface.mjs
+  s_ea1b7c2b013c94::t_6fa945c09eae20 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef438001dca4e1e60789be50926f4d27be525d53d5c84e773ffe64889d33c59c",
+  "prompts": {},
+  "sessions": {
+    "s_ea1b7c2b013c94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a1f-64f3-7420-8aa6-57723d6dcefe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
