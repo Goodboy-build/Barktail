@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod activity;
 mod cloud_logging;
 mod repository;
 mod settings;
@@ -171,6 +172,17 @@ async fn list_worktrees(common_dir: PathBuf) -> Result<Vec<repository::WorktreeE
 }
 
 #[tauri::command]
+async fn worktree_activity(
+    common_dir: PathBuf,
+    settings: State<'_, SettingsStore>,
+) -> Result<Vec<activity::WorktreeActivity>, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || activity::collect(&common_dir, &store))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 async fn save_worktree_preferences(
     common_dir: PathBuf,
     root: PathBuf,
@@ -320,6 +332,7 @@ fn main() {
             remove_repository,
             update_viewer_settings,
             list_worktrees,
+            worktree_activity,
             save_worktree_preferences,
             get_log_settings,
             save_log_settings,

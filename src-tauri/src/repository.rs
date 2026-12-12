@@ -20,6 +20,7 @@ pub struct Repository {
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeEntry {
     root: PathBuf,
+    head: Option<String>,
     branch: Option<String>,
     detached: bool,
     bare: bool,
@@ -29,7 +30,11 @@ pub struct WorktreeEntry {
 }
 
 impl WorktreeEntry {
-    fn available(&self) -> bool {
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn available(&self) -> bool {
         !self.bare && !self.missing && !self.prunable
     }
 }
@@ -132,6 +137,7 @@ fn parse(output: &str) -> Vec<WorktreeEntry> {
             let mut entry = WorktreeEntry {
                 missing: !root.is_dir(),
                 root,
+                head: None,
                 branch: None,
                 detached: false,
                 bare: false,
@@ -141,6 +147,7 @@ fn parse(output: &str) -> Vec<WorktreeEntry> {
             for field in fields {
                 let (key, value) = field.split_once(' ').unwrap_or((field, ""));
                 match key {
+                    "HEAD" => entry.head = Some(value.into()),
                     "branch" => {
                         entry.branch =
                             Some(value.strip_prefix("refs/heads/").unwrap_or(value).into())
@@ -221,6 +228,11 @@ mod tests {
         );
         assert_eq!(from_linked.worktrees[0].branch.as_deref(), Some("main"));
         assert!(from_linked.worktrees[1].detached);
+        assert_eq!(from_linked.worktrees[1].head, from_linked.worktrees[0].head);
+        assert_eq!(
+            from_linked.worktrees[1].head.as_ref().map(String::len),
+            Some(40)
+        );
         assert!(from_linked.worktrees[1].locked);
 
         fs::rename(&linked, fixture.path().join("offline")).unwrap();
@@ -234,6 +246,7 @@ mod tests {
         );
         assert_eq!(entries[0].root, Path::new("/one\n two"));
         assert!(entries[0].prunable);
+        assert_eq!(entries[0].head, None);
         assert!(entries[1].bare);
     }
 }

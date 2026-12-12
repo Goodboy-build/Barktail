@@ -1,11 +1,26 @@
 export type WorktreeEntry = {
   root: string
+  head: string | null
   branch: string | null
   detached: boolean
   bare: boolean
   locked: boolean
   missing: boolean
   prunable: boolean
+}
+
+export type GitState = {
+  staged: number
+  unstaged: number
+  untracked: number
+  conflicted: number
+  unpushed: number
+}
+
+export type WorktreeActivity = {
+  root: string
+  git: GitState | null
+  logsChangedAt: number | null
 }
 
 export type WorktreePreferences = {
