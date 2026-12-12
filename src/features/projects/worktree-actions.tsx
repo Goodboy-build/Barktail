@@ -3,7 +3,7 @@ import { Ellipsis } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SplitLayout } from '@/features/logs/log-types'
 
-export function WorktreeActions({ label, pinned, disabled, onRename, onPin, onSplit, onSettings }: {
+interface WorktreeActionsProps {
   label: string
   pinned: boolean
   disabled: boolean
@@ -11,7 +11,9 @@ export function WorktreeActions({ label, pinned, disabled, onRename, onPin, onSp
   onPin: () => void
   onSplit?: (layout: SplitLayout) => void
   onSettings: () => void
-}) {
+}
+
+export function WorktreeActions({ label, pinned, disabled, onRename, onPin, onSplit, onSettings }: WorktreeActionsProps) {
   const itemClass = 'cursor-default rounded-md px-2 py-1.5 text-xs outline-none data-highlighted:bg-accent'
 
   return (

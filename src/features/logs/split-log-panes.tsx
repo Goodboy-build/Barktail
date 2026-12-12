@@ -9,12 +9,14 @@ function clampPercent(percent: number) {
   return Math.max(minimum, Math.min(maximum, Math.round(percent)))
 }
 
-export function SplitLogPanes({ split, busy, onResize, children }: {
+interface SplitLogPanesProps {
   split: Extract<PaneLayout, { kind: 'split' }>
   busy: boolean
   onResize: (percent: number) => void
   children: [ReactNode, ReactNode]
-}) {
+}
+
+export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanesProps) {
   const [preview, setPreview] = useState<number | null>(null)
   const drag = useRef<{ pointerId: number, start: number, size: number, percent: number, current: number } | null>(null)
   const displayed = preview ?? split.percent

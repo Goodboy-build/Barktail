@@ -5,11 +5,13 @@ import { LogText } from './log-text'
 import type { LogLine } from './log-types'
 import { useClipboardCopy } from './use-clipboard-copy'
 
-export function CloudLogDetails({ id, line, inspection }: {
+interface CloudLogDetailsProps {
   id: string
   line: LogLine
   inspection?: CloudLogInspection
-}) {
+}
+
+export function CloudLogDetails({ id, line, inspection }: CloudLogDetailsProps) {
   const { copy, status: copyStatus } = useClipboardCopy()
   const detail = inspection && 'detail' in inspection ? inspection.detail : null
   const severity = line.cloudEntry?.severity

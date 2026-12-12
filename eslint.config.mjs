@@ -5,6 +5,7 @@ import checkFile from 'eslint-plugin-check-file'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import componentPropsInterface from './eslint-rules/component-props-interface.mjs'
 
 export default defineConfig(
   globalIgnores(['dist/', 'src-tauri/', '.idea/']),
@@ -38,6 +39,12 @@ export default defineConfig(
         'src/**/*.{js,jsx,ts,tsx}': 'KEBAB_CASE',
       }, { ignoreMiddleExtensions: true }],
     },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    languageOptions: { parserOptions: { projectService: true } },
+    plugins: { barktail: { rules: { 'component-props-interface': componentPropsInterface } } },
+    rules: { 'barktail/component-props-interface': 'error' },
   },
   {
     files: ['eslint.config.mjs', 'vite.config.ts'],

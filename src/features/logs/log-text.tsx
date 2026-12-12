@@ -71,7 +71,12 @@ function* webLinks(text: string) {
   }
 }
 
-function LogLink({ href, children }: { href: string, children: ReactNode }) {
+interface LogLinkProps {
+  href: string
+  children: ReactNode
+}
+
+function LogLink({ href, children }: LogLinkProps) {
   const [failed, setFailed] = useState(false)
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
@@ -136,9 +141,11 @@ function linkify(runs: TextRun[]) {
   return children
 }
 
-export const LogText = memo(function LogText({ text, highlightLevel = false }: {
+interface LogTextProps {
   text: string
   highlightLevel?: boolean
-}) {
+}
+
+export const LogText = memo(function LogText({ text, highlightLevel = false }: LogTextProps) {
   return linkify(textRuns(text, highlightLevel))
 })

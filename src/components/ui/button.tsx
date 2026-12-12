@@ -19,9 +19,13 @@ const buttonVariants = cva(
   }
 )
 
+interface ButtonProps extends Omit<ButtonPrimitive.Props, 'className'>, VariantProps<typeof buttonVariants> {
+  className?: string
+}
+
 export function Button({
   className, variant, size, ...props
-}: Omit<ButtonPrimitive.Props, 'className'> & VariantProps<typeof buttonVariants> & { className?: string }) {
+}: ButtonProps) {
   return (
     <ButtonPrimitive
       data-slot='button'

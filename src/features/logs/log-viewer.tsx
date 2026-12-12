@@ -5,7 +5,13 @@ import type { CloudLogDetail, CloudLogInspection } from './cloud-logging'
 import { LogRow } from './log-row'
 import type { LogLine } from './log-types'
 
-export function LogViewer({ lines, follow, wrapLines }: { lines: LogLine[], follow: boolean, wrapLines: boolean }) {
+interface LogViewerProps {
+  lines: LogLine[]
+  follow: boolean
+  wrapLines: boolean
+}
+
+export function LogViewer({ lines, follow, wrapLines }: LogViewerProps) {
   const [expanded, setExpanded] = useState<{ line: LogLine, inspection?: CloudLogInspection } | null>(null)
   const selectedLine = expanded?.line
   const inspection = expanded?.inspection

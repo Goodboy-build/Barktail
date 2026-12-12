@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 
 import type { LogSettings, SettingsChanges } from './use-log-settings'
 
-type Props = {
+interface LogDirectorySettingsProps {
   settings: LogSettings
   repositoryName: string
   worktreeRoot?: string
@@ -17,7 +17,7 @@ type Props = {
 
 const inputClass = 'h-9 min-w-0 w-full rounded-md border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, busy, error, onClose, onSave }: Props) {
+export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, busy, error, onClose, onSave }: LogDirectorySettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const savedDirectory = worktreeRoot ? settings.overrideDirectory ?? '' : settings.defaultDirectory
   const [directory, setDirectory] = useState(savedDirectory)

@@ -4,12 +4,14 @@ import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 
-export function LogSourcePicker({ files, disabledFiles, busy, onChange }: {
+interface LogSourcePickerProps {
   files: string[]
   disabledFiles: ReadonlySet<string>
   busy: boolean
   onChange: (files: string[], enabled: boolean) => void
-}) {
+}
+
+export function LogSourcePicker({ files, disabledFiles, busy, onChange }: LogSourcePickerProps) {
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const search = query.trim().toLowerCase()

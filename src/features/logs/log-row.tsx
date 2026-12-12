@@ -16,7 +16,11 @@ const timestampFormat = new Intl.DateTimeFormat(undefined, {
   hourCycle: 'h23',
 })
 
-const LogTimestamp = memo(function LogTimestamp({ timestamp }: { timestamp: string }) {
+interface LogTimestampProps {
+  timestamp: string
+}
+
+const LogTimestamp = memo(function LogTimestamp({ timestamp }: LogTimestampProps) {
   const date = new Date(timestamp.trim())
   if (Number.isNaN(date.getTime())) {
     return <span className='text-muted-foreground'>{timestamp}{' '}</span>
@@ -32,7 +36,11 @@ const LogTimestamp = memo(function LogTimestamp({ timestamp }: { timestamp: stri
   )
 })
 
-function CopyLogLine({ text }: { text: string }) {
+interface CopyLogLineProps {
+  text: string
+}
+
+function CopyLogLine({ text }: CopyLogLineProps) {
   const { copy, status } = useClipboardCopy(2000)
   const Icon = status === 'copied' ? Check : status === 'failed' ? ClipboardX : Clipboard
   const feedback = status === 'copied' ? 'Line copied to clipboard' : status === 'failed' ? 'Could not copy line' : ''
@@ -55,7 +63,7 @@ function CopyLogLine({ text }: { text: string }) {
   )
 }
 
-export const LogRow = memo(function LogRow({ line, index, offset, measure, expanded, inspection, onToggleDetails }: {
+interface LogRowProps {
   line: LogLine
   index: number
   offset: number
@@ -63,7 +71,9 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
   expanded: boolean
   inspection?: CloudLogInspection
   onToggleDetails: (line: LogLine) => void
-}) {
+}
+
+export const LogRow = memo(function LogRow({ line, index, offset, measure, expanded, inspection, onToggleDetails }: LogRowProps) {
   const entry = line.cloudEntry
   const receivedAt = line.receivedAt
   const measureRow = useCallback((element: HTMLElement | null) => {

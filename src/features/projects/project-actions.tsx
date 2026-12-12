@@ -2,13 +2,15 @@ import { Menu } from '@base-ui/react/menu'
 import { Ellipsis } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: {
+interface ProjectActionsProps {
   name: string
   busy: boolean
   onSettings: () => void
   onRefresh: () => void
   onRemove: () => void
-}) {
+}
+
+export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: ProjectActionsProps) {
   const itemClass = 'cursor-default rounded-md px-2 py-1.5 text-xs outline-none data-highlighted:bg-accent'
 
   return (

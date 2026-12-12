@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { gitWorktreeLabel, type WorktreeEntry } from './project-types'
 
-export function RenameWorktreeDialog({ entry, name, busy, error, onClose, onSave }: {
+interface RenameWorktreeDialogProps {
   entry: WorktreeEntry
   name: string | null
   busy: boolean
   error: string
   onClose: () => void
   onSave: (name: string | null) => void
-}) {
+}
+
+export function RenameWorktreeDialog({ entry, name, busy, error, onClose, onSave }: RenameWorktreeDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(name ?? '')
   const nextName = draft.trim() || null
