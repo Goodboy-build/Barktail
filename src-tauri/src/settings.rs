@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
-    io,
+    io::{self, Write},
     path::{Component, Path, PathBuf},
 };
 use tempfile::NamedTempFile;
@@ -11,7 +11,10 @@ const DEFAULT_DIRECTORY: &str = "tmp/logs";
 const CONFIG_NAME: &str = "config.json";
 
 #[derive(Clone)]
-pub struct SettingsStore(PathBuf);
+pub struct SettingsStore {
+    directory: PathBuf,
+    previous_directory: Option<PathBuf>,
+}
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -278,7 +281,15 @@ struct OverrideChange {
 
 impl SettingsStore {
     pub fn new(directory: PathBuf) -> Self {
-        Self(directory)
+        Self {
+            directory,
+            previous_directory: None,
+        }
+    }
+
+    pub fn with_previous_directory(mut self, previous_directory: PathBuf) -> Self {
+        self.previous_directory = Some(previous_directory);
+        self
     }
 
     fn load(&self) -> Result<SettingsFile, String> {
@@ -286,9 +297,59 @@ impl SettingsStore {
             return Ok(settings);
         }
 
-        let mut settings = self
-            .read_config("log-directories.json")?
-            .unwrap_or_default();
+        if let Some(previous_directory) = &self.previous_directory {
+            self.migrate(previous_directory)?;
+            if let Some(settings) = self.read_config(CONFIG_NAME)? {
+                return Ok(settings);
+            }
+        }
+
+        Ok(self.load_legacy_config()?.unwrap_or_default())
+    }
+
+    fn migrate(&self, previous_directory: &Path) -> Result<(), String> {
+        let path = previous_directory.join(CONFIG_NAME);
+        let contents = match fs::read(&path) {
+            Ok(contents) => contents,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let previous = Self::new(previous_directory.to_owned());
+                let Some(settings) = previous.load_legacy_config()? else {
+                    return Ok(());
+                };
+                serde_json::to_vec_pretty(&settings)
+                    .map_err(|error| format!("Could not encode Barktail settings: {error}"))?
+            }
+            Err(error) => {
+                return Err(format!(
+                    "Could not read settings in {}: {error}",
+                    path.display()
+                ));
+            }
+        };
+
+        let target = self.directory.join(CONFIG_NAME);
+        let migration_error = |error| {
+            format!(
+                "Could not migrate Barktail settings to {}: {error}",
+                target.display()
+            )
+        };
+        fs::create_dir_all(&self.directory).map_err(migration_error)?;
+        let mut file = NamedTempFile::new_in(&self.directory).map_err(migration_error)?;
+        file.write_all(&contents).map_err(migration_error)?;
+        file.as_file().sync_all().map_err(migration_error)?;
+        // Another instance may have migrated or written the config while we read the old file.
+        match file.persist_noclobber(&target) {
+            Ok(_) => Ok(()),
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            Err(error) => Err(migration_error(error.error)),
+        }
+    }
+
+    fn load_legacy_config(&self) -> Result<Option<SettingsFile>, String> {
+        let Some(mut settings) = self.read_config("log-directories.json")? else {
+            return Ok(None);
+        };
         settings.projects = settings
             .repositories
             .keys()
@@ -307,11 +368,11 @@ impl SettingsStore {
                 }
             })
             .collect();
-        Ok(settings)
+        Ok(Some(settings))
     }
 
     fn read_config(&self, name: &str) -> Result<Option<SettingsFile>, String> {
-        let path = self.0.join(name);
+        let path = self.directory.join(name);
         match File::open(&path) {
             Ok(file) => serde_json::from_reader(io::BufReader::new(file))
                 .map(Some)
@@ -329,24 +390,24 @@ impl SettingsStore {
         change: impl FnOnce(&mut SettingsFile) -> Result<T, String>,
     ) -> Result<T, String> {
         let write_error = |error| format!("Could not save Barktail settings: {error}");
-        fs::create_dir_all(&self.0).map_err(write_error)?;
+        fs::create_dir_all(&self.directory).map_err(write_error)?;
 
         // Hold the lock across the read and replacement to preserve concurrent edits.
         let lock = OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(false)
-            .open(self.0.join("config.lock"))
+            .open(self.directory.join("config.lock"))
             .map_err(write_error)?;
         lock.lock().map_err(write_error)?;
 
         let mut settings = self.load()?;
         let result = change(&mut settings)?;
-        let mut file = NamedTempFile::new_in(&self.0).map_err(write_error)?;
+        let mut file = NamedTempFile::new_in(&self.directory).map_err(write_error)?;
         serde_json::to_writer_pretty(file.as_file_mut(), &settings)
             .map_err(|error| format!("Could not encode Barktail settings: {error}"))?;
         file.as_file().sync_all().map_err(write_error)?;
-        file.persist(self.0.join(CONFIG_NAME))
+        file.persist(self.directory.join(CONFIG_NAME))
             .map_err(|error| write_error(error.error))?;
         Ok(result)
     }
@@ -955,5 +1016,48 @@ mod tests {
             .unwrap()
             .worktree_preferences
             .is_empty());
+    }
+
+    #[test]
+    fn migrates_the_previous_config_only_when_the_new_file_is_missing() {
+        let temp = tempdir().unwrap();
+        let previous = temp.path().join("Application Support");
+        let directory = temp.path().join(".barktail");
+        fs::create_dir(&previous).unwrap();
+        let source = previous.join(CONFIG_NAME);
+        let target = directory.join(CONFIG_NAME);
+        let original = br#"{ "projects": [{"common_dir": "/project/.git", "name": "Project"}] }"#;
+        fs::write(&source, original).unwrap();
+
+        let store = SettingsStore::new(directory).with_previous_directory(previous.clone());
+        assert_eq!(store.workspace().unwrap().projects[0].name, "Project");
+        assert_eq!(fs::read(&target).unwrap(), original);
+        assert_eq!(fs::read(&source).unwrap(), original);
+
+        fs::write(source, "{}").unwrap();
+        store.migrate(&previous).unwrap();
+        assert_eq!(store.workspace().unwrap().projects[0].name, "Project");
+        assert_eq!(fs::read(target).unwrap(), original);
+    }
+
+    #[test]
+    fn imports_log_directory_settings_from_the_previous_location() {
+        let temp = tempdir().unwrap();
+        let previous = temp.path().join("old");
+        let directory = temp.path().join(".barktail");
+        fs::create_dir(&previous).unwrap();
+        fs::write(
+            previous.join("log-directories.json"),
+            r#"{"repositories":{"/project/.git":{"default_directory":"var/log","overrides":{}}}}"#,
+        )
+        .unwrap();
+
+        let store = SettingsStore::new(directory.clone()).with_previous_directory(previous);
+        let root = Path::new("/project");
+        let project = store.workspace().unwrap().projects.remove(0);
+        assert_eq!(project.name, "project");
+        let (log_directory, _) = store.worktree_settings(&project.common_dir, root).unwrap();
+        assert_eq!(log_directory, root.join("var/log"));
+        assert!(directory.join(CONFIG_NAME).is_file());
     }
 }

@@ -44,4 +44,4 @@ Click a recognized Google Cloud JSON log row to expand its message, metadata, an
 
 ## Local settings
 
-Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, and wrapping preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
+Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, and wrapping preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.

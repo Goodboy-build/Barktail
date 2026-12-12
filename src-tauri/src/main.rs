@@ -299,7 +299,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(ActiveTails::default())
         .setup(|app| {
-            app.manage(SettingsStore::new(app.path().app_config_dir()?));
+            let directory = app.path().home_dir()?.join(".barktail");
+            let previous_directory = app.path().app_config_dir()?;
+            app.manage(SettingsStore::new(directory).with_previous_directory(previous_directory));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
