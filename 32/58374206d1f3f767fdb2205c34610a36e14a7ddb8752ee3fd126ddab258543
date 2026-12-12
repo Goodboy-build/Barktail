@@ -1,0 +1,87 @@
+eslint-rules/component-props-interface.mjs
+  s_ea1b7c2b013c94::t_c083852e9e48c5 4-6,12-14,36-38,44-46
+src/features/logs/split-log-panes.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 35-37,41-43,45-47,59-61,68-70,77-79,81-91,127-129,131
+  s_ea1b7c2b013c94::t_b6b50bff9addee 130
+  s_ea1b7c2b013c94::t_ef04ab67a50efb 136-137
+src/features/updates/release-update-notice.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 35-38
+  s_ea1b7c2b013c94::t_eb7c36ccb382c6 27-34,42-46,50-53
+src/features/logs/use-pane-drag.ts
+  s_ea1b7c2b013c94::t_c083852e9e48c5 11-13,23-25,33-38,46-48,52-54,56-58,62-64
+src/features/logs/pane-layout.ts
+  s_ea1b7c2b013c94::t_c083852e9e48c5 21-23,33-35,48-53,70-72,75-80,86-91
+src/features/settings/use-log-settings.ts
+  s_ea1b7c2b013c94::t_c083852e9e48c5 39-41
+src/features/updates/use-release-update.ts
+  s_ea1b7c2b013c94::t_c083852e9e48c5 18-20,22,24
+  s_ea1b7c2b013c94::t_b6b50bff9addee 23
+src/features/logs/log-text.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 30-32,43-45,56-58,104-106
+  s_ea1b7c2b013c94::t_88ffadb84bfcdd 111-114,134-138,153-156
+src/features/logs/log-viewer.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 39-41,45-47,60,62,66-68,70-72
+  s_ea1b7c2b013c94::t_b6b50bff9addee 61
+  s_ea1b7c2b013c94::t_d1f0562b218c20 79-89
+scripts/plan-release.mjs
+  s_ea1b7c2b013c94::t_c083852e9e48c5 34-36,39-41,44-46,56-58,62-64
+src/features/projects/use-workspace.ts
+  s_ea1b7c2b013c94::t_b6b50bff9addee 115
+  s_ea1b7c2b013c94::t_c083852e9e48c5 46-48,79-81,89-91,94-96,99-101,103-105,107-109,114,116,120-122,148-150,178-180,198-200,219-221,223-225,237-239,247-249,286-288,297-299,301-303,313-315,322-324
+eslint.config.mjs
+  s_ea1b7c2b013c94::t_d818bcfbb4ab2b 17-19
+  s_ea1b7c2b013c94::t_a31245726a3de3 20
+  s_ea1b7c2b013c94::t_cd4f1cfad7944d 27-34
+  s_ea1b7c2b013c94::t_46d8be0a9b8561 26
+src/features/logs/log-source-picker.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 28-30
+  s_ea1b7c2b013c94::t_68d34bedbf2432 31-32,34-37,39-42,44-47,50-54,89-92
+src/features/projects/rename-worktree-dialog.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 33-35,38-44
+  s_ea1b7c2b013c94::t_a64012e3e29e43 45-46,48-55,58-61,72-75,77-80,82-91
+src/features/logs/use-clipboard-copy.ts
+  s_ea1b7c2b013c94::t_c083852e9e48c5 8-10,16-18
+src/barktail-app.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 62-64,69-74,78-80,96-98,124-129,138-141,158-161,175-177,223-225
+  s_ea1b7c2b013c94::t_21f86e9cdc75b4 46-49,227-232,268-271,294-297
+src/features/logs/use-log-streams.ts
+  s_ea1b7c2b013c94::t_c083852e9e48c5 17-21,50-52,55-57,64-68,72-74,78-80,97-99,106-108
+src/features/projects/worktree-sidebar.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 36-47,80-83
+  s_ea1b7c2b013c94::t_8a0f6a4b864068 91-94,96-99,102-105,109-112,151-154,157-160,182-185,187-194,204-207,211-214,220-225,228-231,242-246
+src/features/settings/log-directory-settings.tsx
+  s_ea1b7c2b013c94::t_c083852e9e48c5 39-41,56-58,61-67
+  s_ea1b7c2b013c94::t_57fcbef6210775 68-70,72-83,87-90,117-120,126-132,138-141,144-153
+src/components/ui/checkbox.tsx
+  s_ea1b7c2b013c94::t_720e3c6e387522 20-23
+src/features/logs/cloud-log-details.tsx
+  s_ea1b7c2b013c94::t_c1f28df9db4bd1 28-32,34-43,48-51,53-56,59-66,72-75,81-84
+src/features/logs/log-row.tsx
+  s_ea1b7c2b013c94::t_f59f4d1d4dcba0 31-35,64-71,109-112,123-126,132-135,139-143
+src/features/logs/worktree-log-panel.tsx
+  s_ea1b7c2b013c94::t_aa57af45650b91 45-48,64-67,77-84,88-92,97-102,111-114,125-128,130-134
+src/features/projects/add-repository-button.tsx
+  s_ea1b7c2b013c94::t_15fe06e9f15c91 12-16
+src/features/projects/project-actions.tsx
+  s_ea1b7c2b013c94::t_3f3a163f16942f 19-22,30-34,36-47
+src/features/projects/workspace-empty-state.tsx
+  s_ea1b7c2b013c94::t_b746bb437c55a1 24-28
+src/features/projects/worktree-actions.tsx
+  s_ea1b7c2b013c94::t_7d80a2d6ccdbc3 36-40,42-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3258374206d1f3f767fdb2205c34610a36e14a7ddb8752ee3fd126ddab258543",
+  "prompts": {},
+  "sessions": {
+    "s_ea1b7c2b013c94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a1f-64f3-7420-8aa6-57723d6dcefe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
