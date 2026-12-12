@@ -1,0 +1,59 @@
+src/barktail-app.tsx
+  s_ea1b7c2b013c94::t_60189783fbe3f8 16-17,38,46,247,265-274
+scripts/plan-release.test.mjs
+  s_ea1b7c2b013c94::t_01992b9d2ab60a 1-7,9-77
+  s_ea1b7c2b013c94::t_c0b11631c556d2 8
+scripts/plan-release.mjs
+  s_ea1b7c2b013c94::t_c140554b3ab5fb 1-2,5-23,28-53,55-61
+  s_ea1b7c2b013c94::t_01992b9d2ab60a 3,24-27,54,62
+  s_ea1b7c2b013c94::t_c0b11631c556d2 4
+package.json
+  s_ea1b7c2b013c94::t_fb76ed31897a13 38,43
+src/features/updates/release-update-notice.tsx
+  s_ea1b7c2b013c94::t_60189783fbe3f8 1-40
+README.md
+  s_ea1b7c2b013c94::t_c140554b3ab5fb 11-12
+src-tauri/Cargo.toml
+  s_ea1b7c2b013c94::t_60189783fbe3f8 11
+.github/workflows/pull-requests.yml
+  s_ea1b7c2b013c94::t_b1cc9aea814f45 1,5-6,13
+  s_ea1b7c2b013c94::t_8e1d4ea664f9da 2-4,7-12,14-34
+src/features/updates/use-release-update.ts
+  s_ea1b7c2b013c94::t_60189783fbe3f8 1-24
+src-tauri/src/main.rs
+  s_ea1b7c2b013c94::t_60189783fbe3f8 7,319
+DEVELOPMENT.md
+  s_ea1b7c2b013c94::t_b1cc9aea814f45 43-44,46
+  s_ea1b7c2b013c94::t_216e222833ec1f 45,47
+  s_ea1b7c2b013c94::t_706f6d2d56a099 29-40,49-51
+  s_ea1b7c2b013c94::t_c140554b3ab5fb 41-42,48,52-53
+.github/workflows/release.yml
+  s_ea1b7c2b013c94::t_8e1d4ea664f9da 1-20,22-65,70-95
+  s_ea1b7c2b013c94::t_e7c97f5b73a095 66-69
+  s_ea1b7c2b013c94::t_6a84dcf9183eb9 21
+src-tauri/src/updates.rs
+  s_ea1b7c2b013c94::t_60189783fbe3f8 1-40,45-61,65-122
+  s_ea1b7c2b013c94::t_95d07a2311eba1 41-44,62-64
+src/features/projects/worktree-sidebar.tsx
+  s_ea1b7c2b013c94::t_60189783fbe3f8 2,23,115,190-191
+pnpm-lock.yaml
+  s_ea1b7c2b013c94::t_cd0cebe26807c2 233-235,248-250,786-789,1103-1106,1142-1146,2106-2107,2410-2411,2448-2452
+src-tauri/Cargo.lock
+  s_ea1b7c2b013c94::t_98b29aac29658e 122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cd1e34b03814648b98616441b2a9daf7b3f81c1aca91d2da6a9e1fdf596e6d5e",
+  "prompts": {},
+  "sessions": {
+    "s_ea1b7c2b013c94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a1f-64f3-7420-8aa6-57723d6dcefe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
