@@ -9,6 +9,8 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
+pnpm checks that each locked dependency was published at least three days ago.
+
 To send a test line using the initial default, run this from the checkout root.
 
 ```sh

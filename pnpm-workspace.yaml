@@ -1,3 +1,5 @@
+minimumReleaseAge: 4320
+
 permissions:
   esbuild:
     build: true
