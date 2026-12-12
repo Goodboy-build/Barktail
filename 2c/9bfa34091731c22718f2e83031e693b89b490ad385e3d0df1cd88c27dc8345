@@ -1,0 +1,46 @@
+src/features/logs/log-text.tsx
+  s_ea1b7c2b013c94::t_44318558a4791e 1-78,80-102,104-136,144
+  s_ea1b7c2b013c94::t_fc4b22602f789e 79
+  s_ea1b7c2b013c94::t_1448f59c9deee3 103,137-143
+src/features/logs/log-row.tsx
+  s_ea1b7c2b013c94::t_fc4b22602f789e 84-86,93-101
+  s_ea1b7c2b013c94::t_17be8653861754 3,8,35-38,40-49,52-56,108
+  s_ea1b7c2b013c94::t_311a1ca5661cc7 1,6,75,104,106,109
+docs/usage.md
+  s_ea1b7c2b013c94::t_311a1ca5661cc7 30
+  s_ea1b7c2b013c94::t_141c4a7ee08b3a 31
+src/features/logs/use-clipboard-copy.ts
+  s_ea1b7c2b013c94::t_17be8653861754 1-26
+src-tauri/src/main.rs
+  s_ea1b7c2b013c94::t_8ca2ae74d8cee4 162,169,184-185,276
+  s_ea1b7c2b013c94::t_3f2ce7d4469c77 178,255,262-263,269
+  s_ea1b7c2b013c94::t_1068694462012f 164,171,186
+  s_ea1b7c2b013c94::t_e7d8a8e6193eab 264-265
+  s_ea1b7c2b013c94::t_372011b38702d3 14,160-161,163,165-168,170,172-177,179-183,266-268,270-275,277-281
+src/features/logs/log-viewer.tsx
+  s_ea1b7c2b013c94::t_311a1ca5661cc7 55
+src/features/logs/cloud-log-details.tsx
+  s_ea1b7c2b013c94::t_311a1ca5661cc7 4,43,48,52-54
+  s_ea1b7c2b013c94::t_17be8653861754 6,13,29
+src/styles.css
+  s_ea1b7c2b013c94::t_fc4b22602f789e 106
+  s_ea1b7c2b013c94::t_311a1ca5661cc7 105
+  s_ea1b7c2b013c94::t_17be8653861754 93,107,109-123,143
+  s_ea1b7c2b013c94::t_99f63737c92605 108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2c9bfa34091731c22718f2e83031e693b89b490ad385e3d0df1cd88c27dc8345",
+  "prompts": {},
+  "sessions": {
+    "s_ea1b7c2b013c94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a1f-64f3-7420-8aa6-57723d6dcefe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
