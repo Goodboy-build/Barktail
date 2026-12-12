@@ -1,0 +1,46 @@
+src/features/logs/worktree-log-panel.tsx
+  s_ea1b7c2b013c94::t_21baad717b5ace 21,29-31
+  s_ea1b7c2b013c94::t_8616ea0b5548ff 1-2,36-40,76-98
+src/features/projects/workspace-empty-state.tsx
+  s_ea1b7c2b013c94::t_8bbb5e39c0a500 1-2,7-8,11,24
+  s_ea1b7c2b013c94::t_21baad717b5ace 3,9-10
+src/barktail-app.tsx
+  s_ea1b7c2b013c94::t_08ab910404193c 105-110,134
+  s_ea1b7c2b013c94::t_8bbb5e39c0a500 235-236,243,253-256,259-267
+src/features/projects/add-repository-button.tsx
+  s_ea1b7c2b013c94::t_8bbb5e39c0a500 1-17
+src/features/projects/use-workspace.ts
+  s_ea1b7c2b013c94::t_08ab910404193c 234-236
+docs/usage.md
+  s_ea1b7c2b013c94::t_08ab910404193c 15
+src/features/projects/worktree-sidebar.tsx
+  s_ea1b7c2b013c94::t_6fa945c09eae20 16,122
+  s_ea1b7c2b013c94::t_21baad717b5ace 40,50-62,114-117
+  s_ea1b7c2b013c94::t_e5817f9dd1240b 1,125-128
+  h_b13471b77746e9 70,174
+  s_ea1b7c2b013c94::t_8bbb5e39c0a500 4,22,113,129,187-189
+  s_ea1b7c2b013c94::t_98c41e218f6406 110-112
+  s_ea1b7c2b013c94::t_7b4e7c08092b65 118-121
+  s_ea1b7c2b013c94::t_779e3975cafea1 6-13,71,108-109,173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "695f2768a22ec59a919946075a369223a5de1a71a0fd5900e31028fd5c4d4ee2",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_ea1b7c2b013c94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a1f-64f3-7420-8aa6-57723d6dcefe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
