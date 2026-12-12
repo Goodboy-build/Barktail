@@ -11,17 +11,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/pull-requests.yml
-
   release:
     name: Publish macOS release
-    needs: test
+    if: github.ref == 'refs/heads/main'
     environment: production
     runs-on: macos-15
     permissions:
+      actions: read
+      checks: read
       contents: write
+      statuses: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -30,6 +29,10 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+      - name: Require passing checks on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-release-status.mjs
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
           cache: true
@@ -90,6 +93,7 @@ jobs:
             exit 1
           fi
           asset="$RUNNER_TEMP/Barktail-${TAG#v}-macos-universal.dmg"
+          node scripts/check-release-status.mjs
           main_ref=$(git ls-remote --exit-code origin refs/heads/main)
           if [[ "${main_ref%%$'\t'*}" != "$GITHUB_SHA" ]]; then
             echo 'A newer revision of main is available. Skipping release.'

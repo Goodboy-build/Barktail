@@ -44,7 +44,7 @@ Ad hoc signing requires no Apple Developer account, certificates, or signing sec
 
 Pull requests and pushes to `main`, including merges, run ESLint, the frontend build, Rust formatting and lint checks, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
 
-Once the workflow is on the default branch, start a release from **Actions → Release → Run workflow** and select `main`. After the checks pass, a required reviewer approves the `production` deployment so the publishing job can start. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+Start a release from **Actions → Release → Run workflow** and select `main`. Wait for the push-triggered Tests run and the other checks on that commit to succeed before requesting `production` approval. The release verifies those existing results before building the installer and again before publishing. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 The `production` environment requires no secrets. GitHub Actions supplies `GITHUB_TOKEN` automatically, and the publishing job grants it `contents: write` to create the tag and release. [GitHub token](https://docs.github.com/en/actions/concepts/security/github_token)
 
