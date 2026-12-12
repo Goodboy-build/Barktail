@@ -1,18 +1,18 @@
 ![Barktail. Live logs for Git worktrees. A dog's tail trails into colored Git branches.](.github/banner/barktail.png)
 
-Barktail is a macOS desktop log viewer for Git worktrees. Add your projects once and switch between checkouts to see each worktree’s live logs in one view.
+Barktail is a macOS desktop log viewer for Git worktrees. Watch live logs from several checkouts in resizable panes and pick up where you left off when the app reopens.
 
-![Barktail showing sample projects and worktrees in the sidebar and an expanded structured log entry in the viewer.](.github/screenshots/barktail.jpg)
+![Barktail showing pinned worktrees in the sidebar, two live log panes, and an expanded Cloud Logging entry.](.github/screenshots/barktail.jpg)
 
-[Watch the demo (MP4)](.github/demo/barktail.mp4)
+https://github.com/user-attachments/assets/06b1a662-ac50-47a7-a63b-d43c5479ad9f
 
 ## Get started
 
 1. Click **Add repository…** and choose any checkout of a local Git repository.
 2. Select a worktree in the sidebar. Barktail follows the `*.log` files in that checkout’s `tmp/logs` directory by default.
-3. Use **Log directories…** in the project menu to set a different repository default or override it for the selected worktree.
+3. Use a worktree’s **…** menu to rename or pin it, open it in a split pane, or override its log directory. Use **Log directories…** in the project menu to set the repository default.
 
-Barktail shows the source file on every row and preserves ANSI colors. Search and filter files, toggle wrapping, or expand a Google Cloud structured entry to see its timestamp and copy the original JSON.
+Barktail shows the source file on every row and preserves ANSI colors. Search and filter files, toggle wrapping, open links, copy a line, or expand a structured Cloud Logging entry to inspect its fields and copy the original JSON.
 
 ## Documentation
 
