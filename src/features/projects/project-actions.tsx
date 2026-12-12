@@ -22,7 +22,7 @@ export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: 
         <Ellipsis aria-hidden='true' />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align='end' sideOffset={4} className='z-20'>
+        <Menu.Positioner align='end' sideOffset={4} className='z-30'>
           <Menu.Popup className='min-w-40 rounded-lg border border-border bg-card p-1 shadow-lg'>
             <Menu.Item className={itemClass} onClick={onSettings}>Log directories…</Menu.Item>
             <Menu.Item className={itemClass} onClick={onRefresh}>Refresh worktrees</Menu.Item>

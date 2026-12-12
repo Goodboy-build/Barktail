@@ -19,7 +19,49 @@ struct SettingsFile {
     repositories: BTreeMap<PathBuf, RepositorySettings>,
     projects: Vec<SavedProject>,
     selection: Option<Selection>,
+    #[serde(deserialize_with = "deserialize_workspace_view")]
+    view: Option<WorkspaceView>,
     viewers: BTreeMap<PathBuf, BTreeMap<PathBuf, ViewerSettings>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    worktree_preferences: WorktreePreferencesByProject,
+}
+
+impl SettingsFile {
+    fn has_project(&self, common_dir: &Path) -> bool {
+        self.projects
+            .iter()
+            .any(|project| project.common_dir == common_dir)
+    }
+
+    fn worktree_settings(
+        &self,
+        common_dir: &Path,
+        root: &Path,
+    ) -> Result<(PathBuf, ViewerSettings), String> {
+        if !self.has_project(common_dir) {
+            return Err("Add this repository to Barktail before opening a worktree.".into());
+        }
+
+        let log_directory = self
+            .repositories
+            .get(common_dir)
+            .map(|saved| root.join(saved.directory_for(Some(root))))
+            .unwrap_or_else(|| root.join(DEFAULT_DIRECTORY));
+        let viewer = self
+            .viewers
+            .get(root)
+            .and_then(|directories| directories.get(&log_directory))
+            .cloned()
+            .unwrap_or_default();
+        Ok((log_directory, viewer))
+    }
+}
+
+pub struct SavedWorkspace {
+    pub projects: Vec<SavedProject>,
+    pub selection: Option<Selection>,
+    pub view: Option<WorkspaceView>,
+    pub worktree_preferences: WorktreePreferencesByProject,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -33,6 +75,144 @@ pub struct SavedProject {
 pub struct Selection {
     pub common_dir: PathBuf,
     pub root: PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    log_directory: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    viewer: Option<ViewerSettings>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum SplitLayout {
+    SideBySide,
+    Stacked,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum PaneLayout {
+    Pane {
+        id: String,
+    },
+    Split {
+        id: String,
+        direction: SplitLayout,
+        percent: u8,
+        first: Box<PaneLayout>,
+        second: Box<PaneLayout>,
+    },
+}
+
+impl PaneLayout {
+    fn clamp_dividers(&mut self) {
+        if let Self::Split {
+            percent,
+            first,
+            second,
+            ..
+        } = self
+        {
+            *percent = (*percent).clamp(25, 75);
+            first.clamp_dividers();
+            second.clamp_dividers();
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceView {
+    layout: PaneLayout,
+    active_pane: String,
+    panes: BTreeMap<String, Option<Selection>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum LegacyLogLayout {
+    Single,
+    SideBySide,
+    Stacked,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyWorkspaceView {
+    layout: LegacyLogLayout,
+    leading_pane: String,
+    active_pane: String,
+    split_percent: u8,
+    first: Option<Selection>,
+    second: Option<Selection>,
+}
+
+fn deserialize_workspace_view<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<WorkspaceView>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum SavedView {
+        Current(WorkspaceView),
+        Legacy(LegacyWorkspaceView),
+    }
+
+    Ok(
+        Option::<SavedView>::deserialize(deserializer)?.map(|view| match view {
+            SavedView::Current(view) => view,
+            SavedView::Legacy(view) => {
+                let mut panes =
+                    BTreeMap::from([("first".into(), view.first), ("second".into(), view.second)]);
+                let leaf = |id: String| PaneLayout::Pane { id };
+                let direction = match view.layout {
+                    LegacyLogLayout::Single => None,
+                    LegacyLogLayout::SideBySide => Some(SplitLayout::SideBySide),
+                    LegacyLogLayout::Stacked => Some(SplitLayout::Stacked),
+                };
+                let layout = if let Some(direction) = direction {
+                    let trailing = if view.leading_pane == "first" {
+                        "second"
+                    } else {
+                        "first"
+                    };
+                    PaneLayout::Split {
+                        id: "original-split".into(),
+                        direction,
+                        percent: view.split_percent.clamp(25, 75),
+                        first: Box::new(leaf(view.leading_pane)),
+                        second: Box::new(leaf(trailing.into())),
+                    }
+                } else {
+                    panes.retain(|pane, _| pane == &view.active_pane);
+                    leaf(view.active_pane.clone())
+                };
+                WorkspaceView {
+                    layout,
+                    active_pane: view.active_pane,
+                    panes,
+                }
+            }
+        }),
+    )
+}
+
+pub type WorktreePreferencesByProject = BTreeMap<PathBuf, BTreeMap<PathBuf, WorktreePreferences>>;
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct WorktreePreferences {
+    name: Option<String>,
+    pinned: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum WorktreePreferenceChange {
+    Rename { name: Option<String> },
+    Pin { pinned: bool },
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -171,9 +351,14 @@ impl SettingsStore {
         Ok(result)
     }
 
-    pub fn workspace(&self) -> Result<(Vec<SavedProject>, Option<Selection>), String> {
+    pub fn workspace(&self) -> Result<SavedWorkspace, String> {
         let settings = self.load()?;
-        Ok((settings.projects, settings.selection))
+        Ok(SavedWorkspace {
+            projects: settings.projects,
+            selection: settings.selection,
+            view: settings.view,
+            worktree_preferences: settings.worktree_preferences,
+        })
     }
 
     pub fn add_project(&self, common_dir: &Path, name: &str) -> Result<(), String> {
@@ -206,40 +391,79 @@ impl SettingsStore {
             {
                 settings.selection = None;
             }
+            if let Some(view) = &mut settings.view {
+                for pane in view.panes.values_mut() {
+                    if pane
+                        .as_ref()
+                        .is_some_and(|selection| selection.common_dir == common_dir)
+                    {
+                        *pane = None;
+                    }
+                }
+            }
             Ok(())
         })
     }
 
-    pub fn select_worktree(
+    pub fn save_workspace_view(&self, mut view: WorkspaceView) -> Result<(), String> {
+        self.update(|settings| {
+            for pane in view.panes.values_mut() {
+                if pane
+                    .as_ref()
+                    .is_some_and(|selection| !settings.has_project(&selection.common_dir))
+                {
+                    *pane = None;
+                }
+            }
+            view.layout.clamp_dividers();
+            settings.view = Some(view);
+            settings.selection = None;
+            Ok(())
+        })
+    }
+
+    pub fn worktree_settings(
         &self,
         common_dir: &Path,
         root: &Path,
     ) -> Result<(PathBuf, ViewerSettings), String> {
+        self.load()?.worktree_settings(common_dir, root)
+    }
+
+    pub fn save_worktree_preferences(
+        &self,
+        common_dir: &Path,
+        root: &Path,
+        change: WorktreePreferenceChange,
+    ) -> Result<WorktreePreferences, String> {
         self.update(|settings| {
-            if !settings
-                .projects
-                .iter()
-                .any(|project| project.common_dir == common_dir)
-            {
-                return Err("Add this repository to Barktail before opening a worktree.".into());
+            if !settings.has_project(common_dir) {
+                return Err("Add this repository to Barktail before editing its worktrees.".into());
             }
 
-            let log_directory = settings
-                .repositories
-                .get(common_dir)
-                .map(|saved| root.join(saved.directory_for(Some(root))))
-                .unwrap_or_else(|| root.join(DEFAULT_DIRECTORY));
-            let viewer = settings
-                .viewers
-                .get(root)
-                .and_then(|directories| directories.get(&log_directory))
-                .cloned()
-                .unwrap_or_default();
-            settings.selection = Some(Selection {
-                common_dir: common_dir.to_owned(),
-                root: root.to_owned(),
-            });
-            Ok((log_directory, viewer))
+            let worktrees = settings
+                .worktree_preferences
+                .entry(common_dir.to_owned())
+                .or_default();
+            let preferences = worktrees.entry(root.to_owned()).or_default();
+            match change {
+                WorktreePreferenceChange::Rename { name } => {
+                    preferences.name = name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned);
+                }
+                WorktreePreferenceChange::Pin { pinned } => preferences.pinned = pinned,
+            }
+            let saved = preferences.clone();
+            if saved.name.is_none() && !saved.pinned {
+                worktrees.remove(root);
+                if worktrees.is_empty() {
+                    settings.worktree_preferences.remove(common_dir);
+                }
+            }
+            Ok(saved)
         })
     }
 
@@ -493,7 +717,8 @@ mod tests {
         let legacy = serde_json::json!({
             "repositories": {
                 repo.to_str().unwrap(): { "default_directory": "server/logs", "overrides": {} }
-            }
+            },
+            "selection": { "commonDir": repo, "root": main }
         });
         fs::write(
             temp.path().join("log-directories.json"),
@@ -501,10 +726,12 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(store.workspace().unwrap().0[0].common_dir, repo);
+        let workspace = store.workspace().unwrap();
+        assert_eq!(workspace.projects[0].common_dir, repo);
+        assert!(workspace.worktree_preferences.is_empty());
         store.add_project(&other_repo, "Other").unwrap();
         store.add_project(&repo, "Main").unwrap();
-        let (directory, viewer) = store.select_worktree(&repo, &main).unwrap();
+        let (directory, viewer) = store.worktree_settings(&repo, &main).unwrap();
         assert_eq!(directory, logs);
         assert!(viewer.follow);
         assert!(viewer.wrap_lines);
@@ -550,12 +777,16 @@ mod tests {
         fs::write(temp.path().join("log-directories.json"), "{old").unwrap();
 
         let reopened = SettingsStore::new(temp.path().to_owned());
-        let (projects, selection) = reopened.workspace().unwrap();
+        let SavedWorkspace {
+            projects,
+            selection,
+            ..
+        } = reopened.workspace().unwrap();
         assert_eq!(projects.len(), 2);
         assert_eq!(projects[0].name, "Main");
         assert_eq!(projects[1].common_dir, other_repo);
         assert_eq!(selection.unwrap().root, main);
-        let (directory, viewer) = reopened.select_worktree(&repo, &main).unwrap();
+        let (directory, viewer) = reopened.worktree_settings(&repo, &main).unwrap();
         assert_eq!(directory, logs);
         assert!(!viewer.follow);
         assert!(!viewer.wrap_lines);
@@ -595,21 +826,134 @@ mod tests {
                 },
             )
             .unwrap();
-        store.select_worktree(&common_dir, &root).unwrap();
+        let file = config.join(CONFIG_NAME);
+        let mut settings: serde_json::Value =
+            serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        settings["view"] = serde_json::json!({
+            "layout": "stacked",
+            "leadingPane": "second",
+            "activePane": "first",
+            "splitPercent": 67,
+            "first": { "commonDir": common_dir, "root": root, "logDirectory": root.join("logs"), "viewer": { "follow": false } },
+            "second": { "commonDir": other, "root": other.parent().unwrap() },
+        });
+        fs::write(file, serde_json::to_vec(&settings).unwrap()).unwrap();
+
+        let mut restored = SettingsStore::new(config.clone())
+            .workspace()
+            .unwrap()
+            .view
+            .unwrap();
+        assert_eq!(restored.active_pane, "first");
+        assert!(
+            !restored.panes["first"]
+                .as_ref()
+                .unwrap()
+                .viewer
+                .as_ref()
+                .unwrap()
+                .follow
+        );
+        assert!(matches!(
+            &restored.layout,
+            PaneLayout::Split { direction: SplitLayout::Stacked, percent: 67, first, .. }
+                if matches!(first.as_ref(), PaneLayout::Pane { id } if id == "second")
+        ));
+
+        let third = PaneLayout::Pane { id: "third".into() };
+        restored.layout = PaneLayout::Split {
+            id: "new-split".into(),
+            direction: SplitLayout::SideBySide,
+            percent: 99,
+            first: Box::new(restored.layout),
+            second: Box::new(third),
+        };
+        restored.panes.insert(
+            "third".into(),
+            Some(Selection {
+                common_dir: common_dir.clone(),
+                root: root.clone(),
+                log_directory: None,
+                viewer: None,
+            }),
+        );
+        store.save_workspace_view(restored).unwrap();
 
         store.remove_project(&other).unwrap();
-        assert_eq!(store.workspace().unwrap().1.unwrap().root, root);
+        let view = store.workspace().unwrap().view.unwrap();
+        assert_eq!(view.panes["first"].as_ref().unwrap().root, root);
+        assert!(view.panes["second"].is_none());
+        assert_eq!(view.panes["third"].as_ref().unwrap().root, root);
+        assert!(matches!(view.layout, PaneLayout::Split { percent: 75, .. }));
         store.remove_project(&common_dir).unwrap();
         let reopened = SettingsStore::new(config);
-        let (projects, selection) = reopened.workspace().unwrap();
+        let SavedWorkspace { projects, view, .. } = reopened.workspace().unwrap();
         assert!(projects.is_empty());
-        assert!(selection.is_none());
-        assert!(reopened.select_worktree(&common_dir, &root).is_err());
+        assert!(view.unwrap().panes.values().all(Option::is_none));
+        assert!(reopened.worktree_settings(&common_dir, &root).is_err());
         assert!(common_dir.is_dir());
         assert_eq!(fs::read_to_string(&log).unwrap(), "keep this log\n");
 
         reopened.add_project(&common_dir, "Project").unwrap();
-        let (directory, _) = reopened.select_worktree(&common_dir, &root).unwrap();
+        let (directory, _) = reopened.worktree_settings(&common_dir, &root).unwrap();
         assert_eq!(directory, root.join("logs"));
+    }
+
+    #[test]
+    fn saves_names_and_pins_independently_for_each_worktree() {
+        let temp = tempdir().unwrap();
+        let store = SettingsStore::new(temp.path().to_owned());
+        let root = temp.path().join("project");
+        let linked = temp.path().join("linked");
+        let common_dir = root.join(".git");
+        store.add_project(&common_dir, "Project").unwrap();
+
+        store
+            .save_worktree_preferences(
+                &common_dir,
+                &linked,
+                WorktreePreferenceChange::Rename {
+                    name: Some("  API logs  ".into()),
+                },
+            )
+            .unwrap();
+        let saved = store
+            .save_worktree_preferences(
+                &common_dir,
+                &linked,
+                WorktreePreferenceChange::Pin { pinned: true },
+            )
+            .unwrap();
+        assert_eq!(saved.name.as_deref(), Some("API logs"));
+        assert!(saved.pinned);
+
+        let reopened = SettingsStore::new(temp.path().to_owned());
+        let workspace = reopened.workspace().unwrap();
+        let worktrees = &workspace.worktree_preferences[&common_dir];
+        assert!(!worktrees.contains_key(&root));
+        assert!(worktrees[&linked].pinned);
+        assert_eq!(worktrees[&linked].name.as_deref(), Some("API logs"));
+
+        let saved = reopened
+            .save_worktree_preferences(
+                &common_dir,
+                &linked,
+                WorktreePreferenceChange::Rename { name: None },
+            )
+            .unwrap();
+        assert!(saved.name.is_none());
+        assert!(saved.pinned);
+        reopened
+            .save_worktree_preferences(
+                &common_dir,
+                &linked,
+                WorktreePreferenceChange::Pin { pinned: false },
+            )
+            .unwrap();
+        assert!(reopened
+            .workspace()
+            .unwrap()
+            .worktree_preferences
+            .is_empty());
     }
 }

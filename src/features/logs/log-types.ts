@@ -22,7 +22,11 @@ export type ViewerChange =
   | { kind: 'wrapLines', enabled: boolean }
   | { kind: 'files', names: string[], enabled: boolean }
 
+export type LogPaneId = string
+export type SplitLayout = 'side-by-side' | 'stacked'
+
 export type Worktree = {
+  commonDir: string
   root: string
   logDirectory: string
   viewer: ViewerSettings

@@ -23,14 +23,15 @@ type SettingsDialog = {
   values: LogSettings
 }
 
+export function readLogSettings(commonDir: string, worktree: string | null) {
+  return invoke<LogSettings>('get_log_settings', { commonDir, worktree })
+}
+
 export function useLogSettings() {
   const [dialog, setDialog] = useState<SettingsDialog | null>(null)
 
   async function open(target: SettingsTarget) {
-    const values = await invoke<LogSettings>('get_log_settings', {
-      commonDir: target.commonDir,
-      worktree: target.worktreeRoot,
-    })
+    const values = await readLogSettings(target.commonDir, target.worktreeRoot)
     setDialog({ target, values })
   }
 

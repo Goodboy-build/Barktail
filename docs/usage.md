@@ -6,11 +6,19 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail lists each checkout’s branch, path, and status. It restores saved projects and reopens the last selected worktree when it is available.
 
+Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it at the top of its project or **Unpin worktree** to return it to its original order.
+
 Choose **Remove from sidebar** from a project’s actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
+
+## Split the log view
+
+Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click a pane’s header to target that pane for the next sidebar selection or split.
+
+Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its header and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
 
 ## Configure log directories
 
-Choose **Log directories…** from a project’s actions menu to set its repository default. If that project’s worktree is selected, the dialog also lets you set an override. Choose **Use repository default** and save to clear an override.
+Choose **Log directories…** from a project’s actions menu to set its repository default. To set an override for a checkout, open that worktree’s **…** menu and choose **Log directory override…**. Choose **Use repository default** and save to clear an override.
 
 If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the repository default to `tmp/logs`.
 
@@ -36,4 +44,4 @@ Click a recognized Google Cloud JSON log row to expand its message, metadata, an
 
 ## Local settings
 
-Barktail stores projects, log directory settings, and each stream’s visibility, follow, and wrapping preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.
+Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, and wrapping preferences in its local `config.json`. On macOS, the file is in `~/Library/Application Support/dev.barktail.desktop/`.

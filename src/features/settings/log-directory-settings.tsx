@@ -19,12 +19,11 @@ const inputClass = 'h-9 min-w-0 w-full rounded-md border border-input bg-backgro
 
 export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, busy, error, onClose, onSave }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [defaultDirectory, setDefaultDirectory] = useState(settings.defaultDirectory)
-  const [override, setOverride] = useState(settings.overrideDirectory ?? '')
+  const savedDirectory = worktreeRoot ? settings.overrideDirectory ?? '' : settings.defaultDirectory
+  const [directory, setDirectory] = useState(savedDirectory)
   const [picking, setPicking] = useState(false)
   const [pickerError, setPickerError] = useState('')
-  const defaultChanged = defaultDirectory !== settings.defaultDirectory
-  const overrideChanged = !!worktreeRoot && (override || null) !== settings.overrideDirectory
+  const changed = directory !== savedDirectory
 
   useEffect(() => {
     const element = dialog.current
@@ -37,7 +36,7 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
     setPicking(true)
     try {
       const folder = await open({ directory: true, multiple: false, title: 'Choose a worktree log folder' })
-      if (folder !== null) setOverride(folder)
+      if (folder !== null) setDirectory(folder)
     } catch (error) {
       setPickerError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -55,83 +54,62 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
         if (!busy && !picking) onClose()
       }}
     >
-      <form className='grid gap-5' onSubmit={(event) => {
+      <form className='grid grid-cols-1 gap-5' onSubmit={(event) => {
         event.preventDefault()
-        if (busy || picking || (!defaultChanged && !overrideChanged)) return
-        onSave({
-          defaultDirectory: defaultChanged ? defaultDirectory : undefined,
-          worktreeOverride: overrideChanged ? { directory: override || null } : undefined,
-        })
+        if (busy || picking || !changed) return
+        onSave(worktreeRoot ? { worktreeOverride: { directory: directory || null } } : { defaultDirectory: directory })
       }}>
         <div>
-          <h2 className='text-lg font-semibold' id='log-settings-title'>Log directories</h2>
+          <h2 className='text-lg font-semibold' id='log-settings-title'>{worktreeRoot ? 'Worktree log directory' : 'Log directories'}</h2>
           <p className='truncate text-sm text-muted-foreground' title={repositoryName}>{repositoryName}</p>
+          {worktreeRoot && <p className='truncate font-mono text-xs text-muted-foreground' title={worktreeRoot}>{worktreeRoot}</p>}
         </div>
 
         <div className='grid gap-1'>
-          <label htmlFor='repository-log-directory' className='text-sm font-medium'>Repository default</label>
-          <input
-            id='repository-log-directory'
-            className={inputClass}
-            value={defaultDirectory}
-            onChange={(event) => setDefaultDirectory(event.target.value)}
-            aria-describedby='repository-log-help'
-            disabled={busy || picking}
-            required
-            spellCheck={false}
-          />
-          <p id='repository-log-help' className='text-xs text-muted-foreground'>
-            Enter a path relative to the root of each worktree.
-          </p>
-        </div>
-
-        {worktreeRoot && (
-          <div className='grid gap-1 border-t border-border pt-4'>
-            <label htmlFor='worktree-log-directory' className='text-sm font-medium'>Worktree override</label>
-            <p className='truncate font-mono text-xs text-muted-foreground' title={worktreeRoot}>{worktreeRoot}</p>
-            <div className='mt-1 flex gap-2'>
-              <input
-                id='worktree-log-directory'
-                className={inputClass}
-                value={override}
-                placeholder='Inherits the repository default'
-                onChange={(event) => setOverride(event.target.value)}
-                aria-describedby='worktree-log-help'
-                disabled={busy || picking}
-                spellCheck={false}
-              />
+          <label htmlFor='log-directory' className='text-sm font-medium'>{worktreeRoot ? 'Worktree override' : 'Repository default'}</label>
+          <div className='flex items-center gap-2'>
+            <input
+              id='log-directory'
+              className={inputClass}
+              value={directory}
+              placeholder={worktreeRoot ? 'Inherits the repository default' : undefined}
+              onChange={(event) => setDirectory(event.target.value)}
+              aria-describedby='log-directory-help'
+              disabled={busy || picking}
+              required={!worktreeRoot}
+              spellCheck={false}
+            />
+            {worktreeRoot && (
               <Button
                 variant='ghost'
+                size='icon'
                 type='button'
+                aria-label='Browse for a log directory'
+                title='Browse for a log directory'
                 disabled={busy || picking}
                 onClick={pickOverride}
               >
                 <FolderOpen aria-hidden='true' />
-                Browse…
-              </Button>
-            </div>
-            <p id='worktree-log-help' className='text-xs text-muted-foreground'>
-              Enter a worktree-relative path or choose an absolute folder.
-            </p>
-            {override && (
-              <Button
-                className='mt-1 justify-self-start'
-                variant='ghost'
-                type='button'
-                disabled={busy || picking}
-                onClick={() => setOverride('')}
-              >
-                Use repository default
               </Button>
             )}
           </div>
-        )}
+          <p id='log-directory-help' className='text-xs text-muted-foreground'>
+            {worktreeRoot
+              ? 'Enter a worktree-relative path or choose an absolute folder.'
+              : 'Enter a path relative to the root of each worktree.'}
+          </p>
+          {worktreeRoot && directory && (
+            <Button className='mt-1 justify-self-start' variant='ghost' type='button' disabled={busy || picking} onClick={() => setDirectory('')}>
+              Use repository default
+            </Button>
+          )}
+        </div>
 
         {(error || pickerError) && <p className='notice' role='alert'>{error || pickerError}</p>}
 
-        <div className='flex justify-end gap-2 border-t border-border pt-4'>
+        <div className='flex flex-wrap justify-end gap-2 border-t border-border pt-4'>
           <Button type='button' variant='ghost' disabled={busy || picking} onClick={onClose}>Cancel</Button>
-          <Button type='submit' disabled={busy || picking || (!defaultChanged && !overrideChanged)}>
+          <Button type='submit' disabled={busy || picking || !changed}>
             {busy ? 'Saving…' : 'Save settings'}
           </Button>
         </div>

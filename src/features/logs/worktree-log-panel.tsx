@@ -18,11 +18,12 @@ function statusLabel(status: TailStatus | null) {
   }
 }
 
-export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer, onClear }: {
+export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onChangeViewer, onClear }: {
   worktree: Worktree
   status: TailStatus | null
   lines: LogLine[]
   busy: boolean
+  compact: boolean
   onChangeViewer: (change: ViewerChange) => void
   onClear: () => void
 }) {
@@ -33,16 +34,22 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
 
   return (
     <>
-      <dl className='worktree'>
-        <div>
-          <dt>Worktree</dt>
-          <dd title={worktree.root}>{worktree.root}</dd>
-        </div>
-        <div>
-          <dt>Log directory</dt>
-          <dd title={worktree.logDirectory}>{worktree.logDirectory}</dd>
-        </div>
-      </dl>
+      {compact ? (
+        <p className='mb-2 truncate px-1 font-mono text-xs text-muted-foreground' title={worktree.logDirectory}>
+          <span className='sr-only'>Log directory </span>{worktree.logDirectory}
+        </p>
+      ) : (
+        <dl className='worktree'>
+          <div>
+            <dt>Worktree</dt>
+            <dd title={worktree.root}>{worktree.root}</dd>
+          </div>
+          <div>
+            <dt>Log directory</dt>
+            <dd title={worktree.logDirectory}>{worktree.logDirectory}</dd>
+          </div>
+        </dl>
+      )}
 
       <section className='viewer' aria-label='Worktree logs'>
         <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1 text-xs'>

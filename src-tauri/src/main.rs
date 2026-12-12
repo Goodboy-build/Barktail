@@ -7,9 +7,12 @@ mod tail;
 
 use serde::Serialize;
 use settings::{
-    LogSettings, Selection, SettingsChanges, SettingsStore, ViewerChange, ViewerSettings,
+    LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, ViewerChange,
+    ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
+    WorktreePreferencesByProject,
 };
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
     process::Command,
     sync::{
@@ -25,20 +28,52 @@ use tauri::{ipc::Channel, Manager, State};
 const POLL_INTERVAL: Duration = Duration::from_millis(300);
 
 #[derive(Default)]
-struct ActiveTail(Mutex<Option<Sender<()>>>);
+struct ActiveTails(Mutex<HashMap<String, Sender<()>>>);
+
+impl ActiveTails {
+    fn start(
+        &self,
+        pane: String,
+        directory: PathBuf,
+        updates: Channel<TailUpdate>,
+    ) -> Result<(), String> {
+        let (stop, cancelled) = mpsc::channel();
+        let mut active = self.0.lock().map_err(|error| error.to_string())?;
+        thread::Builder::new()
+            .name("barktail-log-reader".into())
+            .spawn(move || stream_logs(&directory, updates, cancelled))
+            .map_err(|error| format!("Could not start the log reader: {error}"))?;
+
+        // Disconnect only the reader previously assigned to this pane.
+        active.insert(pane, stop);
+        Ok(())
+    }
+
+    fn stop(&self, pane: &str) -> Result<(), String> {
+        self.0
+            .lock()
+            .map_err(|error| error.to_string())?
+            .remove(pane);
+        Ok(())
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Worktree {
+    common_dir: PathBuf,
     root: PathBuf,
     log_directory: PathBuf,
     viewer: ViewerSettings,
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Workspace {
     repositories: Vec<repository::Repository>,
     selection: Option<Selection>,
+    view: Option<WorkspaceView>,
+    worktree_preferences: WorktreePreferencesByProject,
 }
 
 #[derive(Serialize)]
@@ -53,8 +88,9 @@ fn find_worktree(folder: &Path, settings: &SettingsStore) -> Result<Worktree, St
     let root = PathBuf::from(root);
 
     let common_dir = repository::common_dir(&root)?;
-    let (log_directory, viewer) = settings.select_worktree(&common_dir, &root)?;
+    let (log_directory, viewer) = settings.worktree_settings(&common_dir, &root)?;
     Ok(Worktree {
+        common_dir,
         log_directory,
         root,
         viewer,
@@ -65,7 +101,12 @@ fn find_worktree(folder: &Path, settings: &SettingsStore) -> Result<Worktree, St
 async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Workspace, String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let (projects, selection) = store.workspace()?;
+        let SavedWorkspace {
+            projects,
+            selection,
+            view,
+            worktree_preferences,
+        } = store.workspace()?;
         let repositories = projects
             .into_iter()
             .map(|project| repository::restore(project.common_dir, project.name))
@@ -73,6 +114,8 @@ async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Workspace,
         Ok(Workspace {
             repositories,
             selection,
+            view,
+            worktree_preferences,
         })
     })
     .await
@@ -123,6 +166,21 @@ async fn list_worktrees(common_dir: PathBuf) -> Result<Vec<repository::WorktreeE
     tauri::async_runtime::spawn_blocking(move || repository::list(&common_dir))
         .await
         .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn save_worktree_preferences(
+    common_dir: PathBuf,
+    root: PathBuf,
+    change: WorktreePreferenceChange,
+    settings: State<'_, SettingsStore>,
+) -> Result<WorktreePreferences, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.save_worktree_preferences(&common_dir, &root, change)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -185,16 +243,27 @@ async fn open_log_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn stop_tail(active: State<'_, ActiveTail>) -> Result<(), String> {
-    *active.0.lock().map_err(|error| error.to_string())? = None;
-    Ok(())
+fn stop_tail(pane: String, active: State<'_, ActiveTails>) -> Result<(), String> {
+    active.stop(&pane)
+}
+
+#[tauri::command]
+async fn save_workspace_view(
+    view: WorkspaceView,
+    settings: State<'_, SettingsStore>,
+) -> Result<(), String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || store.save_workspace_view(view))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
 async fn start_tail(
+    pane: String,
     folder: PathBuf,
     on_update: Channel<TailUpdate>,
-    active: State<'_, ActiveTail>,
+    active: State<'_, ActiveTails>,
     settings: State<'_, SettingsStore>,
 ) -> Result<Worktree, String> {
     let store = settings.inner().clone();
@@ -202,17 +271,7 @@ async fn start_tail(
         .await
         .map_err(|error| error.to_string())??;
 
-    let directory = worktree.log_directory.clone();
-    let (stop, cancelled) = mpsc::channel();
-    let mut active = active.0.lock().map_err(|error| error.to_string())?;
-
-    thread::Builder::new()
-        .name("barktail-log-reader".into())
-        .spawn(move || stream_logs(&directory, on_update, cancelled))
-        .map_err(|error| format!("Could not start the log reader: {error}"))?;
-
-    // Replacing the sender disconnects the previous reader's stop channel.
-    *active = Some(stop);
+    active.start(pane, worktree.log_directory.clone(), on_update)?;
     Ok(worktree)
 }
 
@@ -238,7 +297,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
-        .manage(ActiveTail::default())
+        .manage(ActiveTails::default())
         .setup(|app| {
             app.manage(SettingsStore::new(app.path().app_config_dir()?));
             Ok(())
@@ -249,10 +308,12 @@ fn main() {
             remove_repository,
             update_viewer_settings,
             list_worktrees,
+            save_worktree_preferences,
             get_log_settings,
             save_log_settings,
             inspect_cloud_log,
             open_log_url,
+            save_workspace_view,
             start_tail,
             stop_tail
         ])
@@ -263,6 +324,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use tauri::ipc::InvokeResponseBody;
+    use tempfile::tempdir;
 
     #[test]
     fn accepts_only_web_urls_from_logs() {
@@ -277,5 +341,66 @@ mod tests {
         ] {
             assert!(web_url(address).is_err(), "{address}");
         }
+    }
+
+    fn updates() -> (Channel<TailUpdate>, Receiver<InvokeResponseBody>) {
+        let (sender, receiver) = mpsc::channel();
+        let channel = Channel::new(move |update| {
+            let _ = sender.send(update);
+            Ok(())
+        });
+        (channel, receiver)
+    }
+
+    #[test]
+    fn stopping_and_replacing_a_pane_leaves_the_other_reader_running() {
+        let timeout = Duration::from_secs(5);
+        let temp = tempdir().unwrap();
+        let left = temp.path().join("left");
+        let right = temp.path().join("right");
+        fs::create_dir(&left).unwrap();
+        fs::create_dir(&right).unwrap();
+
+        let active = ActiveTails::default();
+        let (first, original) = updates();
+        let (second, survivor) = updates();
+        active.start("first".into(), left.clone(), first).unwrap();
+        active
+            .start("second".into(), right.clone(), second)
+            .unwrap();
+        let (third, third_updates) = updates();
+        active.start("third".into(), right.clone(), third).unwrap();
+        original.recv_timeout(timeout).unwrap();
+        survivor.recv_timeout(timeout).unwrap();
+        third_updates.recv_timeout(timeout).unwrap();
+
+        let (first, replacement) = updates();
+        active.start("first".into(), left, first).unwrap();
+        replacement.recv_timeout(timeout).unwrap();
+        assert!(matches!(
+            original.recv_timeout(timeout),
+            Err(RecvTimeoutError::Disconnected)
+        ));
+        active.stop("first").unwrap();
+        assert!(matches!(
+            replacement.recv_timeout(timeout),
+            Err(RecvTimeoutError::Disconnected)
+        ));
+
+        fs::write(right.join("app.log"), "still streaming\n").unwrap();
+        let InvokeResponseBody::Json(update) = survivor.recv_timeout(timeout).unwrap() else {
+            panic!("expected a JSON update");
+        };
+        assert!(update.contains("still streaming"));
+        let InvokeResponseBody::Json(third_update) = third_updates.recv_timeout(timeout).unwrap()
+        else {
+            panic!("expected a JSON update");
+        };
+        assert!(third_update.contains("still streaming"));
+        active.stop("second").unwrap();
+        assert!(matches!(
+            survivor.recv_timeout(timeout),
+            Err(RecvTimeoutError::Disconnected)
+        ));
     }
 }

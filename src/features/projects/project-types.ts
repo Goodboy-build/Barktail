@@ -8,6 +8,13 @@ export type WorktreeEntry = {
   prunable: boolean
 }
 
+export type WorktreePreferences = {
+  name: string | null
+  pinned: boolean
+}
+
+export type WorktreePreferencesByProject = Partial<Record<string, Partial<Record<string, WorktreePreferences>>>>
+
 export type Repository = {
   commonDir: string
   name: string
@@ -18,4 +25,8 @@ export type Repository = {
 
 export function canOpen(entry: WorktreeEntry) {
   return !entry.bare && !entry.missing && !entry.prunable
+}
+
+export function gitWorktreeLabel(entry: WorktreeEntry) {
+  return entry.detached ? 'Detached HEAD' : entry.branch ?? 'Worktree'
 }
