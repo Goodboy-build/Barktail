@@ -24,6 +24,10 @@ Let teams check a `bark.json` file into the repository root to define the defaul
 
 Add text search across log messages and log level filtering. Include and exclude patterns could also let a worktree follow custom filenames and archived logs.
 
+### Show Docker service logs
+
+Detect Docker and running containers or Compose services associated with each worktree. Add a Docker icon to the log viewer that users can toggle to include those service logs alongside local log files. Keep Docker logs off by default and disable the icon when Docker is unavailable or no running services match the worktree.
+
 ### Tunnel worktree services through a custom domain
 
 Let developers reach a service running in a worktree through a domain they own. Barktail could map a hostname to the service’s local port through a built-in tunnel or an ngrok integration.
