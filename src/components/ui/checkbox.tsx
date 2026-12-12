@@ -17,7 +17,10 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
       {...props}
     >
       <CheckboxPrimitive.Indicator data-slot='checkbox-indicator'>
-        <Check aria-hidden='true' className='size-3' />
+        <Check
+          aria-hidden='true'
+          className='size-3'
+        />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )

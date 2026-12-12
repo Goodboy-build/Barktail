@@ -36,7 +36,9 @@ export function useLogSettings() {
   }
 
   async function save(changes: SettingsChanges) {
-    if (!dialog) return null
+    if (!dialog) {
+      return null
+    }
 
     const { target } = dialog
     const saved = await invoke<LogSettings>('save_log_settings', {

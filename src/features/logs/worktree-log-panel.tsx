@@ -42,7 +42,10 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
   return (
     <>
       {compact ? (
-        <p className='mb-2 truncate px-1 font-mono text-xs text-muted-foreground' title={worktree.logDirectory}>
+        <p
+          className='mb-2 truncate px-1 font-mono text-xs text-muted-foreground'
+          title={worktree.logDirectory}
+        >
           <span className='sr-only'>Log directory </span>{worktree.logDirectory}
         </p>
       ) : (
@@ -58,7 +61,10 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
         </dl>
       )}
 
-      <section className='viewer' aria-label='Worktree logs'>
+      <section
+        className='viewer'
+        aria-label='Worktree logs'
+      >
         <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1 text-xs'>
           {files.length > 0 ? (
             <LogSourcePicker
@@ -68,17 +74,32 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
               onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
             />
           ) : (
-            <p role='status' className='flex min-h-8 items-center gap-2'>
-              <span aria-hidden='true' className='status-dot' />
+            <p
+              role='status'
+              className='flex min-h-8 items-center gap-2'
+            >
+              <span
+                aria-hidden='true'
+                className='status-dot'
+              />
               {statusLabel(status)}
             </p>
           )}
-          <div className='ml-auto flex items-center gap-1' role='group' aria-label='Log controls'>
+          <div
+            className='ml-auto flex items-center gap-1'
+            role='group'
+            aria-label='Log controls'
+          >
             <Tooltip.Provider>
               {controls.map(({ label, Icon, pressed, disabled, activate }) => (
                 <Tooltip.Root key={label}>
                   <Tooltip.Trigger
-                    render={<Button variant='ghost' size='icon' disabled={disabled} focusableWhenDisabled />}
+                    render={<Button
+                      variant='ghost'
+                      size='icon'
+                      disabled={disabled}
+                      focusableWhenDisabled
+                    />}
                     aria-label={label}
                     aria-pressed={pressed}
                     className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:opacity-50'
@@ -87,7 +108,10 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
                     <Icon aria-hidden='true' />
                   </Tooltip.Trigger>
                   <Tooltip.Portal>
-                    <Tooltip.Positioner sideOffset={6} className='z-30'>
+                    <Tooltip.Positioner
+                      sideOffset={6}
+                      className='z-30'
+                    >
                       <Tooltip.Popup className='rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground shadow-md'>
                         {label}
                       </Tooltip.Popup>
@@ -98,9 +122,16 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
             </Tooltip.Provider>
           </div>
         </div>
-        {warning && <p className='notice m-2' role='status'>{warning}</p>}
+        {warning && <p
+          className='notice m-2'
+          role='status'
+        >{warning}</p>}
         {visibleLines.length > 0 ? (
-          <LogViewer lines={visibleLines} follow={worktree.viewer.follow} wrapLines={worktree.viewer.wrapLines} />
+          <LogViewer
+            lines={visibleLines}
+            follow={worktree.viewer.follow}
+            wrapLines={worktree.viewer.wrapLines}
+          />
         ) : (
           <div className='log-empty'>
             {files.length === 0

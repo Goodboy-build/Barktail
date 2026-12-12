@@ -36,7 +36,9 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
     setPicking(true)
     try {
       const folder = await open({ directory: true, multiple: false, title: 'Choose a worktree log folder' })
-      if (folder !== null) setDirectory(folder)
+      if (folder !== null) {
+        setDirectory(folder)
+      }
     } catch (error) {
       setPickerError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -51,22 +53,41 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
       aria-labelledby='log-settings-title'
       onCancel={(event) => {
         event.preventDefault()
-        if (!busy && !picking) onClose()
+        if (!busy && !picking) {
+          onClose()
+        }
       }}
     >
-      <form className='grid grid-cols-1 gap-5' onSubmit={(event) => {
-        event.preventDefault()
-        if (busy || picking || !changed) return
-        onSave(worktreeRoot ? { worktreeOverride: { directory: directory || null } } : { defaultDirectory: directory })
-      }}>
+      <form
+        className='grid grid-cols-1 gap-5'
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (busy || picking || !changed) {
+            return
+          }
+          onSave(worktreeRoot ? { worktreeOverride: { directory: directory || null } } : { defaultDirectory: directory })
+        }}
+      >
         <div>
-          <h2 className='text-lg font-semibold' id='log-settings-title'>{worktreeRoot ? 'Worktree log directory' : 'Log directories'}</h2>
-          <p className='truncate text-sm text-muted-foreground' title={repositoryName}>{repositoryName}</p>
-          {worktreeRoot && <p className='truncate font-mono text-xs text-muted-foreground' title={worktreeRoot}>{worktreeRoot}</p>}
+          <h2
+            className='text-lg font-semibold'
+            id='log-settings-title'
+          >{worktreeRoot ? 'Worktree log directory' : 'Log directories'}</h2>
+          <p
+            className='truncate text-sm text-muted-foreground'
+            title={repositoryName}
+          >{repositoryName}</p>
+          {worktreeRoot && <p
+            className='truncate font-mono text-xs text-muted-foreground'
+            title={worktreeRoot}
+          >{worktreeRoot}</p>}
         </div>
 
         <div className='grid gap-1'>
-          <label htmlFor='log-directory' className='text-sm font-medium'>{worktreeRoot ? 'Worktree override' : 'Repository default'}</label>
+          <label
+            htmlFor='log-directory'
+            className='text-sm font-medium'
+          >{worktreeRoot ? 'Worktree override' : 'Repository default'}</label>
           <div className='flex items-center gap-2'>
             <input
               id='log-directory'
@@ -93,23 +114,43 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
               </Button>
             )}
           </div>
-          <p id='log-directory-help' className='text-xs text-muted-foreground'>
+          <p
+            id='log-directory-help'
+            className='text-xs text-muted-foreground'
+          >
             {worktreeRoot
               ? 'Enter a worktree-relative path or choose an absolute folder.'
               : 'Enter a path relative to the root of each worktree.'}
           </p>
           {worktreeRoot && directory && (
-            <Button className='mt-1 justify-self-start' variant='ghost' type='button' disabled={busy || picking} onClick={() => setDirectory('')}>
+            <Button
+              className='mt-1 justify-self-start'
+              variant='ghost'
+              type='button'
+              disabled={busy || picking}
+              onClick={() => setDirectory('')}
+            >
               Use repository default
             </Button>
           )}
         </div>
 
-        {(error || pickerError) && <p className='notice' role='alert'>{error || pickerError}</p>}
+        {(error || pickerError) && <p
+          className='notice'
+          role='alert'
+        >{error || pickerError}</p>}
 
         <div className='flex flex-wrap justify-end gap-2 border-t border-border pt-4'>
-          <Button type='button' variant='ghost' disabled={busy || picking} onClick={onClose}>Cancel</Button>
-          <Button type='submit' disabled={busy || picking || !changed}>
+          <Button
+            type='button'
+            variant='ghost'
+            disabled={busy || picking}
+            onClick={onClose}
+          >Cancel</Button>
+          <Button
+            type='submit'
+            disabled={busy || picking || !changed}
+          >
             {busy ? 'Saving…' : 'Save settings'}
           </Button>
         </div>

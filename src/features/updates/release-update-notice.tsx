@@ -24,17 +24,33 @@ export function ReleaseUpdateNotice({ update, onDismiss }: ReleaseUpdateNoticePr
   return (
     <div className='rounded-md border border-border bg-card p-2'>
       <div className='flex items-center justify-between gap-1'>
-        <p role='status' className='text-xs font-medium'>Update available</p>
-        <Button variant='ghost' size='icon' className='size-6 text-muted-foreground'
-            aria-label='Dismiss update notice' title='Dismiss update notice' onClick={onDismiss}>
+        <p
+          role='status'
+          className='text-xs font-medium'
+        >Update available</p>
+        <Button
+          variant='ghost'
+          size='icon'
+          className='size-6 text-muted-foreground'
+          aria-label='Dismiss update notice'
+          title='Dismiss update notice'
+          onClick={onDismiss}
+        >
           <X aria-hidden='true' />
         </Button>
       </div>
-      <Button variant='ghost' className='h-auto px-1 py-1 text-xs text-muted-foreground' onClick={() => void viewRelease()}>
+      <Button
+        variant='ghost'
+        className='h-auto px-1 py-1 text-xs text-muted-foreground'
+        onClick={() => void viewRelease()}
+      >
         View release v{update.version}
         <ExternalLink aria-hidden='true' />
       </Button>
-      {failedToOpen && <p role='alert' className='mt-1 text-xs text-(--error)'>Could not open GitHub in your browser.</p>}
+      {failedToOpen && <p
+        role='alert'
+        className='mt-1 text-xs text-(--error)'
+      >Could not open GitHub in your browser.</p>}
     </div>
   )
 }

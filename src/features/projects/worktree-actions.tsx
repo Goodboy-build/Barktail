@@ -33,13 +33,34 @@ export function WorktreeActions({ label, pinned, disabled, onRename, onPin, onSp
         <Ellipsis aria-hidden='true' />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align='end' sideOffset={4} className='z-30'>
+        <Menu.Positioner
+          align='end'
+          sideOffset={4}
+          className='z-30'
+        >
           <Menu.Popup className='min-w-36 rounded-lg border border-border bg-card p-1 shadow-lg'>
-            <Menu.Item className={itemClass} onClick={onRename}>Rename…</Menu.Item>
-            <Menu.Item className={itemClass} onClick={onPin}>{pinned ? 'Unpin worktree' : 'Pin worktree'}</Menu.Item>
-            <Menu.Item className={itemClass} onClick={onSettings}>Log directory override…</Menu.Item>
-            <Menu.Item className={itemClass} disabled={!onSplit} onClick={() => onSplit?.('stacked')}>Add below</Menu.Item>
-            <Menu.Item className={itemClass} disabled={!onSplit} onClick={() => onSplit?.('side-by-side')}>Add right</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              onClick={onRename}
+            >Rename…</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              onClick={onPin}
+            >{pinned ? 'Unpin worktree' : 'Pin worktree'}</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              onClick={onSettings}
+            >Log directory override…</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              disabled={!onSplit}
+              onClick={() => onSplit?.('stacked')}
+            >Add below</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              disabled={!onSplit}
+              onClick={() => onSplit?.('side-by-side')}
+            >Add right</Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

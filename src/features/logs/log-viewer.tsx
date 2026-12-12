@@ -36,11 +36,15 @@ export function LogViewer({ lines, follow, wrapLines }: LogViewerProps) {
   }, [list, wrapLines])
 
   useLayoutEffect(() => {
-    if (follow && !hasExpandedLine) list.scrollToEnd()
+    if (follow && !hasExpandedLine) {
+      list.scrollToEnd()
+    }
   }, [follow, hasExpandedLine, lines, list, wrapLines])
 
   useEffect(() => {
-    if (!selectedLine) return
+    if (!selectedLine) {
+      return
+    }
     let active = true
 
     function finish(inspection: CloudLogInspection) {
@@ -53,21 +57,36 @@ export function LogViewer({ lines, follow, wrapLines }: LogViewerProps) {
       (detail) => finish({ detail }),
       (error: unknown) => finish({ error: String(error) }),
     )
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [selectedLine])
 
   useLayoutEffect(() => {
-    if (!selectedLine || !inspection) return
+    if (!selectedLine || !inspection) {
+      return
+    }
     const panel = viewport.current?.querySelector('.log-details')
-    if (!panel) return
+    if (!panel) {
+      return
+    }
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     panel.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' })
   }, [selectedLine, inspection])
 
   return (
-    <div className='log-viewport' data-wrap-lines={wrapLines} ref={viewport} tabIndex={0} aria-label='Log output'>
-      <div className='log-rows' style={{ height: list.getTotalSize() }}>
+    <div
+      className='log-viewport'
+      data-wrap-lines={wrapLines}
+      ref={viewport}
+      tabIndex={0}
+      aria-label='Log output'
+    >
+      <div
+        className='log-rows'
+        style={{ height: list.getTotalSize() }}
+      >
         {list.getVirtualItems().map((row) => {
           const line = lines[row.index]
           const isExpanded = line.id === selectedLine?.id

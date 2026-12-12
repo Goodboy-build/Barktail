@@ -21,7 +21,11 @@ export function WorkspaceEmptyState({ starting, hasProjects, hasWorktrees, busy 
             : <>Add any checkout in a repository to follow its logs from <code>tmp/logs</code>.</>}
         </p>
       )}
-      {!starting && !hasProjects && onAdd && <AddRepositoryButton className='mt-2' busy={busy} onAdd={onAdd} />}
+      {!starting && !hasProjects && onAdd && <AddRepositoryButton
+        className='mt-2'
+        busy={busy}
+        onAdd={onAdd}
+      />}
     </section>
   )
 }

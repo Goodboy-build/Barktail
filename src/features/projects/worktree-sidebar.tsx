@@ -33,10 +33,18 @@ interface WorktreeSidebarProps {
 }
 
 function worktreeStatus(entry: WorktreeEntry) {
-  if (entry.bare) return 'Bare repository'
-  if (entry.missing) return 'Missing'
-  if (entry.prunable) return 'Unavailable'
-  if (entry.locked) return 'Locked'
+  if (entry.bare) {
+    return 'Bare repository'
+  }
+  if (entry.missing) {
+    return 'Missing'
+  }
+  if (entry.prunable) {
+    return 'Unavailable'
+  }
+  if (entry.locked) {
+    return 'Locked'
+  }
 }
 
 interface WorktreeRowProps {
@@ -69,8 +77,10 @@ function WorktreeRow({
   const status = worktreeStatus(entry)
 
   return (
-    <li className='group/worktree relative rounded-md hover:bg-accent data-selected:bg-accent'
-        data-selected={selected ? '' : undefined}>
+    <li
+      className='group/worktree relative rounded-md hover:bg-accent data-selected:bg-accent'
+      data-selected={selected ? '' : undefined}
+    >
       <Button
         variant='ghost'
         className='h-auto min-h-12 w-full justify-start gap-2 px-2 py-2 text-left aria-[current=true]:text-primary'
@@ -78,16 +88,28 @@ function WorktreeRow({
         disabled={disabled || !canOpen(entry)}
         onClick={onSelect}
       >
-        <Icon aria-hidden='true' className='self-start' />
+        <Icon
+          aria-hidden='true'
+          className='self-start'
+        />
         <span className='min-w-0 flex-1'>
-          <span className='block truncate' dir='auto'>{label}</span>
+          <span
+            className='block truncate'
+            dir='auto'
+          >{label}</span>
           {pinned && <span className='sr-only'>Pinned</span>}
           {label !== gitLabel && (
-            <span className='block truncate text-xs font-normal text-muted-foreground' dir='auto'>
+            <span
+              className='block truncate text-xs font-normal text-muted-foreground'
+              dir='auto'
+            >
               {gitLabel}
             </span>
           )}
-          <span className='block truncate font-mono text-xs font-normal text-muted-foreground' dir='auto'>
+          <span
+            className='block truncate font-mono text-xs font-normal text-muted-foreground'
+            dir='auto'
+          >
             {entry.root}
           </span>
           {status && <span className='block text-xs font-normal text-muted-foreground'>{status}</span>}
@@ -126,10 +148,16 @@ export function WorktreeSidebar({
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
       <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
-        <GitFork className='size-5 shrink-0 text-primary' aria-hidden='true' />
+        <GitFork
+          className='size-5 shrink-0 text-primary'
+          aria-hidden='true'
+        />
         <h1 className='text-lg font-semibold'>Barktail</h1>
       </header>
-      <nav className='min-h-0 flex-1 overflow-y-auto' aria-label='Projects and worktrees'>
+      <nav
+        className='min-h-0 flex-1 overflow-y-auto'
+        aria-label='Projects and worktrees'
+      >
         {repositories.map((repository) => {
           const { commonDir, name, worktrees, unavailable } = repository
           const preferences = worktreePreferences[commonDir]
@@ -151,10 +179,19 @@ export function WorktreeSidebar({
           )
 
           return (
-            <section key={commonDir} className='border-b border-border last:border-b-0'>
+            <section
+              key={commonDir}
+              className='border-b border-border last:border-b-0'
+            >
               <div className='flex items-center gap-2 pt-2 pr-2 pl-3 md:pl-4'>
-                <FolderGit2 className='size-4 shrink-0 text-muted-foreground' aria-hidden='true' />
-                <h2 className='flex-1 truncate text-sm font-semibold' title={commonDir}>{name}</h2>
+                <FolderGit2
+                  className='size-4 shrink-0 text-muted-foreground'
+                  aria-hidden='true'
+                />
+                <h2
+                  className='flex-1 truncate text-sm font-semibold'
+                  title={commonDir}
+                >{name}</h2>
                 <ProjectActions
                   name={name}
                   busy={busy}
@@ -164,21 +201,34 @@ export function WorktreeSidebar({
                 />
               </div>
               {unavailable && (
-                <p className='px-3 pb-2 text-xs text-muted-foreground' title={unavailable}>
+                <p
+                  className='px-3 pb-2 text-xs text-muted-foreground'
+                  title={unavailable}
+                >
                   Repository unavailable
                 </p>
               )}
-              <ul className='space-y-1 px-2 pb-2' aria-label={name}>
+              <ul
+                className='space-y-1 px-2 pb-2'
+                aria-label={name}
+              >
                 {(pinned.length ? pinned : unpinned).map(renderWorktree)}
               </ul>
               {pinned.length > 0 && unpinned.length > 0 && (
                 <details className='group/other px-2 pb-2'>
                   <summary
-                    className='flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
-                    <ChevronRight className='size-4 shrink-0 group-open/other:rotate-90' aria-hidden='true' />
+                    className='flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'
+                  >
+                    <ChevronRight
+                      className='size-4 shrink-0 group-open/other:rotate-90'
+                      aria-hidden='true'
+                    />
                     <span>Other worktrees ({unpinned.length})</span>
                   </summary>
-                  <ul className='mt-1 space-y-1' aria-label='Other worktrees'>
+                  <ul
+                    className='mt-1 space-y-1'
+                    aria-label='Other worktrees'
+                  >
                     {unpinned.map(renderWorktree)}
                   </ul>
                 </details>
@@ -189,7 +239,11 @@ export function WorktreeSidebar({
       </nav>
       <div className='grid shrink-0 gap-2 border-t border-border p-2'>
         {updateNotice}
-        <AddRepositoryButton className='w-full' busy={busy} onAdd={onAdd} />
+        <AddRepositoryButton
+          className='w-full'
+          busy={busy}
+          onAdd={onAdd}
+        />
       </div>
     </aside>
   )

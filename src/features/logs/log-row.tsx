@@ -28,7 +28,11 @@ const LogTimestamp = memo(function LogTimestamp({ timestamp }: LogTimestampProps
 
   return (
     <>
-      <time className='whitespace-nowrap text-muted-foreground' dateTime={date.toISOString()} title={timestamp}>
+      <time
+        className='whitespace-nowrap text-muted-foreground'
+        dateTime={date.toISOString()}
+        title={timestamp}
+      >
         {timestampFormat.format(date)}
       </time>
       {' '}
@@ -57,8 +61,14 @@ function CopyLogLine({ text }: CopyLogLineProps) {
         void copy(text.includes('\x1b') ? Anser.ansiToText(text, { hyperlinks: true }) : text)
       }}
     >
-      <Icon aria-hidden='true' className='size-3.5' />
-      <span className='sr-only' role='status'>{feedback}</span>
+      <Icon
+        aria-hidden='true'
+        className='size-3.5'
+      />
+      <span
+        className='sr-only'
+        role='status'
+      >{feedback}</span>
     </button>
   )
 }
@@ -96,7 +106,10 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
         data-expanded={expanded ? '' : undefined}
         onClick={entry ? () => onToggleDetails(line) : undefined}
       >
-        <span className='log-source' title={line.source}>{line.source}</span>
+        <span
+          className='log-source'
+          title={line.source}
+        >{line.source}</span>
         <span className='log-message'>
           {entry ? (
             <>
@@ -107,17 +120,27 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
                 aria-expanded={expanded}
                 aria-controls={expanded ? detailsId : undefined}
               >
-                <ChevronRight className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')} aria-hidden='true' />
+                <ChevronRight
+                  className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')}
+                  aria-hidden='true'
+                />
               </button>
               {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
               {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
               <LogText text={entry.message} />
             </>
-          ) : <LogText text={line.text} highlightLevel />}
+          ) : <LogText
+            text={line.text}
+            highlightLevel
+          />}
         </span>
         <CopyLogLine text={line.text} />
       </div>
-      {expanded && <CloudLogDetails id={detailsId} line={line} inspection={inspection} />}
+      {expanded && <CloudLogDetails
+        id={detailsId}
+        line={line}
+        inspection={inspection}
+      />}
     </div>
   )
 })

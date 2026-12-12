@@ -27,7 +27,9 @@ function textRuns(text: string, highlightLevel: boolean): TextRun[] {
   }
 
   const level = highlightLevel ? levelPattern.exec(text) : null
-  if (!level) return [{ content: text }]
+  if (!level) {
+    return [{ content: text }]
+  }
 
   return [
     { content: text.slice(0, level.index) },
@@ -38,7 +40,9 @@ function textRuns(text: string, highlightLevel: boolean): TextRun[] {
 
 function urlLength(candidate: string) {
   const trailing = /[.,;:!?)\]}]+$/.exec(candidate)
-  if (!trailing) return candidate.length
+  if (!trailing) {
+    return candidate.length
+  }
 
   // Keep balanced brackets in paths and IPv6 addresses. Leave surrounding punctuation in the log.
   const excess = new Map<string, number>(closingBrackets.map(([close, open]) =>
@@ -49,7 +53,9 @@ function urlLength(candidate: string) {
     const character = candidate[end - 1]
     const count = excess.get(character)
     if (count !== undefined) {
-      if (count <= 0) break
+      if (count <= 0) {
+        break
+      }
       excess.set(character, count - 1)
     }
     end--
@@ -95,12 +101,17 @@ function LogLink({ href, children }: LogLinkProps) {
         rel='noreferrer'
         onClick={open}
         onAuxClick={(event) => {
-          if (event.button === 1) open(event)
+          if (event.button === 1) {
+            open(event)
+          }
         }}
       >
         {children}
       </a>
-      {failed && <span className='text-(--error)' role='alert'> Could not open link.</span>}
+      {failed && <span
+        className='text-(--error)'
+        role='alert'
+      > Could not open link.</span>}
     </>
   )
 }
@@ -120,7 +131,11 @@ function linkify(runs: TextRun[]) {
       if (position < next) {
         const segment = plainText.slice(position, next)
         children.push(style || className
-          ? <span key={position} style={style} className={className}>{segment}</span>
+          ? <span
+            key={position}
+            style={style}
+            className={className}
+          >{segment}</span>
           : segment)
       }
       position = next
@@ -135,7 +150,10 @@ function linkify(runs: TextRun[]) {
   const children: ReactNode[] = []
   for (const { start, end, href } of webLinks(plainText)) {
     children.push(...renderTo(start))
-    children.push(<LogLink key={'link-' + start} href={href}>{renderTo(end)}</LogLink>)
+    children.push(<LogLink
+      key={'link-' + start}
+      href={href}
+    >{renderTo(end)}</LogLink>)
   }
   children.push(...renderTo(plainText.length))
   return children

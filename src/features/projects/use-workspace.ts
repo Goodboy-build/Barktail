@@ -43,7 +43,9 @@ function isAvailable(repositories: Repository[], selection: Selection) {
 }
 
 function initialSelection({ repositories, selection }: SavedWorkspace) {
-  if (selection && isAvailable(repositories, selection)) return selection
+  if (selection && isAvailable(repositories, selection)) {
+    return selection
+  }
   const available = repositories.find((entry) => entry.initialRoot)
   return available?.initialRoot ? { commonDir: available.commonDir, root: available.initialRoot } : null
 }
@@ -74,7 +76,9 @@ export function useWorkspace(suspendRefresh: boolean) {
     async function restore() {
       try {
         const saved = await invoke<SavedWorkspace>('load_workspace')
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         setRepositories(saved.repositories)
         setWorktreePreferences(saved.worktreePreferences)
 
@@ -82,26 +86,40 @@ export function useWorkspace(suspendRefresh: boolean) {
         const restored: WorkspaceView = { ...next, panes: {} }
         const results = await Promise.allSettled(Object.entries(next.panes).map(async ([pane, selection]) => {
           restored.panes[pane] = null
-          if (!selection || !isAvailable(saved.repositories, selection)) return
+          if (!selection || !isAvailable(saved.repositories, selection)) {
+            return
+          }
           restored.panes[pane] = selectionFor(await start(pane, selection.root, selection))
         }))
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         setView(restored)
         const failure = results.find((result) => result.status === 'rejected')
-        if (failure) throw failure.reason
+        if (failure) {
+          throw failure.reason
+        }
       } catch (error) {
-        if (!cancelled) setError(error instanceof Error ? error.message : String(error))
+        if (!cancelled) {
+          setError(error instanceof Error ? error.message : String(error))
+        }
       } finally {
-        if (!cancelled) setStarting(false)
+        if (!cancelled) {
+          setStarting(false)
+        }
       }
     }
 
     void restore()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [start])
 
   const runAction = useCallback(async (action: () => Promise<void>) => {
-    if (starting || busyRef.current) return
+    if (starting || busyRef.current) {
+      return
+    }
     busyRef.current = true
     setBusy(true)
     setError('')
@@ -127,7 +145,9 @@ export function useWorkspace(suspendRefresh: boolean) {
   function addRepository() {
     void runAction(async () => {
       const folder = await open({ directory: true, multiple: false, title: 'Add a Git repository' })
-      if (folder === null) return
+      if (folder === null) {
+        return
+      }
 
       const next = await invoke<Repository>('open_repository', { folder })
       setRepositories((current) =>
@@ -155,7 +175,9 @@ export function useWorkspace(suspendRefresh: boolean) {
 
       const panes = { ...view.panes }
       for (const [pane, stream] of Object.entries(streams)) {
-        if (stream?.worktree.commonDir !== repositoryId) continue
+        if (stream?.worktree.commonDir !== repositoryId) {
+          continue
+        }
         await stop(pane)
         panes[pane] = null
       }
@@ -173,7 +195,9 @@ export function useWorkspace(suspendRefresh: boolean) {
   }
 
   function activatePane(pane: LogPaneId) {
-    if (pane === activePane) return
+    if (pane === activePane) {
+      return
+    }
     void runAction(() => saveView({ ...view, activePane: pane }))
   }
 
@@ -192,9 +216,13 @@ export function useWorkspace(suspendRefresh: boolean) {
 
   function closePane(pane: LogPaneId) {
     const remaining = removePane(layout, pane)
-    if (!remaining) return
+    if (!remaining) {
+      return
+    }
     void runAction(async () => {
-      if (streams[pane]) await stop(pane)
+      if (streams[pane]) {
+        await stop(pane)
+      }
       const panes = { ...view.panes }
       delete panes[pane]
       await saveView({
@@ -206,7 +234,9 @@ export function useWorkspace(suspendRefresh: boolean) {
   }
 
   function movePane(source: LogPaneId, target: LogPaneId, zone: PaneDropZone) {
-    if (source === target || !Object.hasOwn(view.panes, source) || !Object.hasOwn(view.panes, target)) return
+    if (source === target || !Object.hasOwn(view.panes, source) || !Object.hasOwn(view.panes, target)) {
+      return
+    }
     void runAction(async () => {
       if (zone === 'center') {
         await saveView({ ...view, layout: swapPanes(layout, source, target) })
@@ -214,7 +244,9 @@ export function useWorkspace(suspendRefresh: boolean) {
       }
 
       const remaining = removePane(layout, source)
-      if (!remaining) return
+      if (!remaining) {
+        return
+      }
       const direction = zone === 'top' || zone === 'bottom' ? 'stacked' : 'side-by-side'
       const before = zone === 'top' || zone === 'left'
       await saveView({ ...view, layout: replaceNode(remaining, target, (node) => splitPane(node, source, direction, before)) })
@@ -251,7 +283,9 @@ export function useWorkspace(suspendRefresh: boolean) {
 
   function refreshWorktrees(repositoryId?: string) {
     const targets = repositoryId ? repositories.filter((entry) => entry.commonDir === repositoryId) : repositories
-    if (targets.length === 0) return
+    if (targets.length === 0) {
+      return
+    }
 
     void runAction(async () => {
       const results = await Promise.all(targets.map(refreshRepository))
@@ -260,9 +294,13 @@ export function useWorkspace(suspendRefresh: boolean) {
       let stopped = false
       for (const [pane, stream] of Object.entries(streams)) {
         const worktree = stream?.worktree
-        if (!worktree) continue
+        if (!worktree) {
+          continue
+        }
         const project = refreshed.get(worktree.commonDir)
-        if (!project || project.unavailable) continue
+        if (!project || project.unavailable) {
+          continue
+        }
         const stillAvailable = project.worktrees.some((entry) => entry.root === worktree.root && canOpen(entry))
         if (!stillAvailable) {
           await stop(pane)
@@ -272,14 +310,18 @@ export function useWorkspace(suspendRefresh: boolean) {
       }
 
       setRepositories((current) => current.map((entry) => refreshed.get(entry.commonDir) ?? entry))
-      if (stopped) await saveView({ ...view, panes })
+      if (stopped) {
+        await saveView({ ...view, panes })
+      }
     })
   }
 
   const refreshOnFocus = useEffectEvent(() => refreshWorktrees())
 
   useEffect(() => {
-    if (suspendRefresh) return
+    if (suspendRefresh) {
+      return
+    }
     const refresh = () => refreshOnFocus()
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
