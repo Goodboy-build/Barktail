@@ -4,6 +4,7 @@ mod cloud_logging;
 mod repository;
 mod settings;
 mod tail;
+mod updates;
 
 use serde::Serialize;
 use settings::{
@@ -315,6 +316,7 @@ fn main() {
             save_log_settings,
             inspect_cloud_log,
             open_log_url,
+            updates::check_for_update,
             save_workspace_view,
             start_tail,
             stop_tail

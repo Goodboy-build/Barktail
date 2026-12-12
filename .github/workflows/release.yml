@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/pull-requests.yml
+
+  release:
+    name: Publish macOS release
+    needs: test
+    environment: production
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v5
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+
+      - name: Plan release from Conventional Commits
+        id: plan
+        shell: bash
+        run: |
+          main_ref=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "${main_ref%%$'\t'*}" != "$GITHUB_SHA" ]]; then
+            echo 'A newer revision of main is available. Skipping release.'
+            exit 0
+          fi
+
+          plan=$(node scripts/plan-release.mjs)
+          tag=$(jq -r '.tag // empty' <<< "$plan")
+          if [[ -z "$tag" ]]; then
+            echo 'No Conventional Commits requiring a release.'
+            exit 0
+          fi
+
+          jq -r '.notes' <<< "$plan" > "$RUNNER_TEMP/release-notes.md"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build universal macOS installer
+        if: steps.plan.outputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          CARGO_TARGET_DIR: ${{ runner.temp }}/barktail-target
+        run: |
+          version=${TAG#v}
+          config=$(jq -cn --arg version "$version" '{
+            version: $version,
+            bundle: {macOS: {signingIdentity: "-"}}
+          }')
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          pnpm tauri build --ci --target universal-apple-darwin --bundles dmg --config "$config" -- --locked
+
+          dmgs=("$CARGO_TARGET_DIR"/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          if [[ ${#dmgs[@]} -ne 1 || ! -s "${dmgs[0]}" ]]; then
+            echo 'Expected one macOS disk image from Tauri.' >&2
+            exit 1
+          fi
+          cp "${dmgs[0]}" "$RUNNER_TEMP/Barktail-$version-macos-universal.dmg"
+
+      - name: Publish tag and GitHub release
+        if: steps.plan.outputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          tag_ref=$(git ls-remote --tags origin "refs/tags/$TAG")
+          if [[ -n "$tag_ref" ]]; then
+            echo "Release tag $TAG already exists." >&2
+            exit 1
+          fi
+          asset="$RUNNER_TEMP/Barktail-${TAG#v}-macos-universal.dmg"
+          gh release create "$TAG" "$asset#macOS installer (Apple Silicon and Intel)" \
+            --target "$GITHUB_SHA" --title "Barktail $TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --latest
