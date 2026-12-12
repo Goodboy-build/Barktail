@@ -9,6 +9,8 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
+pnpm checks that each locked dependency was published at least three days ago.
+
 To send a test line using the initial default, run this from the checkout root.
 
 ```sh
@@ -25,6 +27,31 @@ pnpm tauri build --bundles app
 ```
 
 The bundle is written to `src-tauri/target/release/bundle/macos/Barktail.app`.
+
+Build an installer for Apple Silicon and Intel using the same ad hoc signing as CI.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+pnpm tauri build --ci --target universal-apple-darwin --bundles dmg \
+  --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}' -- --locked
+```
+
+The DMG is written to `src-tauri/target/universal-apple-darwin/release/bundle/dmg/` and uses the version from `src-tauri/tauri.conf.json`.
+
+Ad hoc signing requires no Apple Developer account, certificates, or signing secrets. macOS may ask users to approve the downloaded app on first launch in **System Settings → Privacy & Security**. [Tauri ad hoc signing](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing) · [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
+
+## CI and releases
+
+Pull requests and pushes to `main`, including merges, run ESLint, the frontend build, Rust formatting and lint checks, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
+
+Once the workflow is on the default branch, start a release from **Actions → Release → Run workflow** and select `main`. After the checks pass, a required reviewer approves the `production` deployment so the publishing job can start. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+The `production` environment requires no secrets. GitHub Actions supplies `GITHUB_TOKEN` automatically, and the publishing job grants it `contents: write` to create the tag and release. [GitHub token](https://docs.github.com/en/actions/concepts/security/github_token)
+
+- The first release uses the version in `src-tauri/tauri.conf.json`. Subsequent releases use the highest stable tag on `main` and the Conventional Commits since that tag. Breaking changes bump the major version, `feat:` bumps minor, and `fix:`, `perf:`, and `revert:` bump patch. A run skips publishing when there are no qualifying commits. Use a Conventional Commit title when squash merging. [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+- Run `node scripts/plan-release.mjs` to preview the tag and release notes from the current checkout. It prints `null` when the commit history has no changes that qualify for a release.
+- CI builds the universal macOS DMG with the planned version, then publishes the installer and generated changelog to GitHub Releases. The `vX.Y.Z` tag points to the tested commit and is the only Git ref created by the release.
+- At startup, Barktail checks the latest public GitHub release and shows **Update available** when it finds a newer version with a macOS installer. **View release** opens the download page in the browser. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 
 ## Architecture
 

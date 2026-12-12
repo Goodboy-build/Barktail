@@ -4,6 +4,7 @@ mod cloud_logging;
 mod repository;
 mod settings;
 mod tail;
+mod updates;
 
 use serde::Serialize;
 use settings::{
@@ -220,12 +221,12 @@ fn web_url(input: &str) -> Result<tauri::Url, String> {
     if matches!(url.scheme(), "http" | "https") && url.has_host() {
         Ok(url)
     } else {
-        Err("Only HTTP and HTTPS links can be opened from logs.".into())
+        Err("Only HTTP and HTTPS links can be opened.".into())
     }
 }
 
 #[tauri::command]
-async fn open_log_url(url: String) -> Result<(), String> {
+async fn open_web_url(url: String) -> Result<(), String> {
     let url = web_url(&url)?;
     tauri::async_runtime::spawn_blocking(move || {
         let output = Command::new("/usr/bin/open")
@@ -314,7 +315,8 @@ fn main() {
             get_log_settings,
             save_log_settings,
             inspect_cloud_log,
-            open_log_url,
+            open_web_url,
+            updates::check_for_update,
             save_workspace_view,
             start_tail,
             stop_tail
@@ -331,7 +333,7 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    fn accepts_only_web_urls_from_logs() {
+    fn accepts_only_web_urls() {
         for address in ["http://localhost:3000", "https://[::1]:8080/path?q=1#top"] {
             assert!(web_url(address).is_ok(), "{address}");
         }
