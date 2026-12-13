@@ -1,0 +1,43 @@
+docs/usage.md
+  s_3fa35c2b533a4e::t_5aa842f674aeab 38
+src/features/logs/__tests__/log-file-search.test.ts
+  s_3fa35c2b533a4e::t_30de7bd9b786da 1-21
+src/features/logs/log-source-picker.tsx
+  s_3fa35c2b533a4e::t_ee65565ea0dbfe 153-155,165,167-170
+  s_3fa35c2b533a4e::t_f0868ecc691059 3-4,7,31,68-100,126,128-131,139-143,146-152,156-164,166,171-176
+  s_3fa35c2b533a4e::t_5aa842f674aeab 10-12,14,16,20-29,32-34,36,41,50,107,115
+  s_3fa35c2b533a4e::t_5e171aac23d925 35,37-38
+DEVELOPMENT.md
+  s_3fa35c2b533a4e::t_34ad73ffde561a 45
+  s_3fa35c2b533a4e::t_30de7bd9b786da 71
+src/features/logs/worktree-log-panel.tsx
+  s_3fa35c2b533a4e::t_5aa842f674aeab 1,3,5,23-35,47-49,51-56,91-101,103-127,177
+.github/workflows/pull-requests.yml
+  s_3fa35c2b533a4e::t_30de7bd9b786da 33
+src/features/logs/log-file-search.ts
+  s_3fa35c2b533a4e::t_5aa842f674aeab 1-31,34-42
+  s_3fa35c2b533a4e::t_0683a82b07d081 32-33
+src/components/ui/input.tsx
+  s_3fa35c2b533a4e::t_f0868ecc691059 1-20
+package.json
+  s_3fa35c2b533a4e::t_34ad73ffde561a 11
+  s_3fa35c2b533a4e::t_c4342710c07ddb 47-48
+pnpm-lock.yaml
+  s_3fa35c2b533a4e::t_615034b236e7ac 260-262,1004-1009,1099-1112,1133-1136,1165-1168,1214-1216,1280-1282,1287-1290,1535-1538,1631-1633,1644-1651,1739-1779,1785-1789,2381-2387,2513-2523,2541-2542,2573-2574,2611-2612,2727-2730,2733-2734,2915-2916,3015-3016,3023-3026,3088-3108,3113-3114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "642e3cc669ab1daff17c490d7b0684ce4be4468fe9acbba8161ba54745ff434b",
+  "prompts": {},
+  "sessions": {
+    "s_3fa35c2b533a4e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2716d-e113-7ac1-b8de-1ff7943cd267",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
