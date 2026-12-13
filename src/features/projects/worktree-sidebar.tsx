@@ -1,5 +1,4 @@
 import { ChevronRight, CircleDot, FolderGit2, GitBranch, GitFork, Pin } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from './add-repository-button'
@@ -20,7 +19,6 @@ interface WorktreeSidebarProps {
   activeRepositoryId: string | null
   selectedRoot?: string
   busy: boolean
-  updateNotice: ReactNode
   onAdd: () => void
   onSelect: (repositoryId: string, root: string) => void
   onRename: (repositoryId: string, entry: WorktreeEntry) => void
@@ -134,7 +132,6 @@ export function WorktreeSidebar({
   activeRepositoryId,
   selectedRoot,
   busy,
-  updateNotice,
   onAdd,
   onSelect,
   onRename,
@@ -237,8 +234,7 @@ export function WorktreeSidebar({
           )
         })}
       </nav>
-      <div className='grid shrink-0 gap-2 border-t border-border p-2'>
-        {updateNotice}
+      <div className='shrink-0 border-t border-border p-2'>
         <AddRepositoryButton
           className='w-full'
           busy={busy}

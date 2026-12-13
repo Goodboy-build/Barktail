@@ -13,8 +13,6 @@ import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
 import { WorktreeSidebar } from '@/features/projects/worktree-sidebar'
 import { LogDirectorySettings } from '@/features/settings/log-directory-settings'
 import { readLogSettings, useLogSettings, type SettingsChanges } from '@/features/settings/use-log-settings'
-import { ReleaseUpdateNotice } from '@/features/updates/release-update-notice'
-import { useReleaseUpdate } from '@/features/updates/use-release-update'
 import { cn } from '@/lib/utils'
 
 const dropPreview = {
@@ -35,7 +33,6 @@ const dropGuides = [
 
 export function App() {
   const settings = useLogSettings()
-  const { update, dismissUpdate } = useReleaseUpdate()
   const [renameTarget, setRenameTarget] = useState<{ commonDir: string, entry: WorktreeEntry } | null>(null)
   const workspace = useWorkspace(settings.dialog !== null || renameTarget !== null)
   const { activePane, activeStream, busy, layout, repositories, runAction, streams } = workspace
@@ -43,10 +40,6 @@ export function App() {
   const split = layout.kind === 'split'
   const minimum = split ? minimumPaneSize(layout) : undefined
   const hasWorktrees = repositories.some((entry) => !entry.unavailable && entry.worktrees.some(canOpen))
-  const updateNotice = update && <ReleaseUpdateNotice
-    update={update}
-    onDismiss={dismissUpdate}
-  />
 
   function openLogSettings(project: Repository, worktreeRoot: string | null = null) {
     void runAction(() => settings.open({
@@ -279,7 +272,6 @@ export function App() {
             activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
             selectedRoot={activeStream?.worktree?.root}
             busy={busy}
-            updateNotice={updateNotice}
             onAdd={workspace.addRepository}
             onSelect={workspace.selectWorktree}
             onRename={showRenameWorktree}
@@ -300,16 +292,13 @@ export function App() {
           </div>
         </div>
       ) : (
-        <>
-          <WorkspaceEmptyState
-            starting={workspace.starting}
-            hasProjects={false}
-            hasWorktrees={false}
-            busy={busy}
-            onAdd={workspace.addRepository}
-          />
-          {updateNotice && <div className='mx-auto w-64 p-2'>{updateNotice}</div>}
-        </>
+        <WorkspaceEmptyState
+          starting={workspace.starting}
+          hasProjects={false}
+          hasWorktrees={false}
+          busy={busy}
+          onAdd={workspace.addRepository}
+        />
       )}
     </main>
   )

@@ -4,6 +4,7 @@ mod cloud_logging;
 mod repository;
 mod settings;
 mod tail;
+#[cfg(target_os = "macos")]
 mod updates;
 
 use serde::Serialize;
@@ -225,22 +226,24 @@ fn web_url(input: &str) -> Result<tauri::Url, String> {
     }
 }
 
+fn open_in_browser(url: &str) -> Result<(), String> {
+    let url = web_url(url)?;
+    let output = Command::new("/usr/bin/open")
+        .arg(url.as_str())
+        .output()
+        .map_err(|error| format!("Could not open the link: {error}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err("Could not open the link in your browser.".into())
+    }
+}
+
 #[tauri::command]
 async fn open_web_url(url: String) -> Result<(), String> {
-    let url = web_url(&url)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let output = Command::new("/usr/bin/open")
-            .arg(url.as_str())
-            .output()
-            .map_err(|error| format!("Could not open the link: {error}"))?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err("Could not open the link in your browser.".into())
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || open_in_browser(&url))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -302,7 +305,13 @@ fn main() {
         .setup(|app| {
             let directory = app.path().home_dir()?.join(".barktail");
             let previous_directory = app.path().app_config_dir()?;
-            app.manage(SettingsStore::new(directory).with_previous_directory(previous_directory));
+            app.manage(
+                SettingsStore::new(directory.clone()).with_previous_directory(previous_directory),
+            );
+            #[cfg(target_os = "macos")]
+            if let Err(error) = updates::start(app.handle(), directory.join("update-notices")) {
+                eprintln!("Could not start Barktail update checks ({error}).");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -316,7 +325,6 @@ fn main() {
             save_log_settings,
             inspect_cloud_log,
             open_web_url,
-            updates::check_for_update,
             save_workspace_view,
             start_tail,
             stop_tail
