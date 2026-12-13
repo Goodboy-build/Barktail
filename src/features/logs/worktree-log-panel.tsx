@@ -135,7 +135,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
         ) : (
           <div className='log-empty'>
             {files.length === 0
-              ? 'Barktail will start streaming when .log files appear in this directory.'
+              ? 'Barktail watches for .log files in this directory and up to two folder levels below it.'
               : files.every((file) => disabledFiles.has(file))
                 ? 'Choose a file to show its logs.'
                 : 'New lines from visible files will appear here.'}

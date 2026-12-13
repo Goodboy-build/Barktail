@@ -12,6 +12,7 @@ const READ_BYTES: u64 = 64 * 1024;
 const RECENT_LINES: usize = 100;
 const MAX_LINE_BYTES: usize = 16 * 1024;
 const CHECKPOINT_BYTES: usize = 32;
+const MAX_SUBDIRECTORY_DEPTH: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -41,8 +42,8 @@ pub struct Tail {
 
 impl Tail {
     pub fn poll(&mut self, directory: &Path) -> (Status, Vec<Line>) {
-        let paths = match log_paths(directory) {
-            Ok(paths) => paths,
+        let scan = match log_paths(directory) {
+            Ok(scan) => scan,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 self.files.clear();
                 return (Status::WaitingForDirectory, Vec::new());
@@ -53,15 +54,27 @@ impl Tail {
             }
         };
 
-        self.files
-            .retain(|path, _| paths.binary_search(path).is_ok());
+        // Keep offsets for directories that could not be scanned this time.
+        self.files.retain(|path, _| {
+            scan.paths.binary_search(path).is_ok()
+                || scan
+                    .unreadable_directories
+                    .iter()
+                    .any(|(folder, _)| path.starts_with(folder))
+        });
         let mut lines = Vec::new();
-        let mut files = Vec::with_capacity(paths.len());
-        let mut warning = None;
+        let mut files = Vec::with_capacity(scan.paths.len());
+        let mut warning = scan.unreadable_directories.first().map(|(folder, error)| {
+            let folder = folder.strip_prefix(directory).unwrap_or(folder);
+            format!("Could not list log files in {}: {error}", folder.display())
+        });
 
-        // Files seen in the same scan are read in filename order.
-        for path in &paths {
-            let source = path.file_name().unwrap_or_default().to_string_lossy();
+        // Files seen in the same scan are read in path order.
+        for path in &scan.paths {
+            let source = path
+                .strip_prefix(directory)
+                .unwrap_or(path)
+                .to_string_lossy();
             match self.read_log(path) {
                 Ok(new_lines) => lines.extend(new_lines.into_iter().map(|text| Line {
                     source: source.to_string(),
@@ -100,17 +113,55 @@ impl Tail {
     }
 }
 
-fn log_paths(directory: &Path) -> io::Result<Vec<PathBuf>> {
-    let mut paths = Vec::new();
+#[derive(Default)]
+struct LogPaths {
+    paths: Vec<PathBuf>,
+    unreadable_directories: Vec<(PathBuf, io::Error)>,
+}
+
+fn log_paths(directory: &Path) -> io::Result<LogPaths> {
+    let directory = directory.components().as_path();
+    if fs::symlink_metadata(directory)?.is_symlink() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotADirectory,
+            "The configured log directory is a symbolic link.",
+        ));
+    }
+
+    let mut scan = LogPaths::default();
+    scan_log_directory(directory, MAX_SUBDIRECTORY_DEPTH, &mut scan)?;
+    scan.paths.sort_unstable();
+    Ok(scan)
+}
+
+fn scan_log_directory(
+    directory: &Path,
+    remaining_depth: usize,
+    scan: &mut LogPaths,
+) -> io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
         let path = entry.path();
-        if path.extension() == Some(OsStr::new("log")) && entry.file_type()?.is_file() {
-            paths.push(path);
+        if file_type.is_dir() && remaining_depth > 0 {
+            match scan_log_directory(&path, remaining_depth - 1, scan) {
+                Ok(()) => {}
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                    ) => {}
+                Err(error) => scan.unreadable_directories.push((path, error)),
+            }
+        } else if file_type.is_file() && path.extension() == Some(OsStr::new("log")) {
+            scan.paths.push(path);
         }
     }
-    paths.sort_unstable();
-    Ok(paths)
+    Ok(())
 }
 
 struct FileTail {
@@ -252,6 +303,80 @@ mod tests {
         assert!(tail.poll(&directory).1.is_empty());
         api.write_all(b"\x90\x95\r\n").unwrap();
         assert_eq!(tail.poll(&directory).1[0].text, "request 🐕");
+    }
+
+    #[test]
+    fn discovers_and_tails_nested_logs_with_matching_filenames() {
+        let directory = tempdir().unwrap();
+        let root = directory.path();
+        fs::write(root.join("app.log"), "root ready\n").unwrap();
+        let mut tail = Tail::default();
+        let (root_status, lines) = tail.poll(root);
+        assert_eq!(lines[0].source, "app.log");
+
+        let relative_log = Path::new("services").join("api").join("app.log");
+        let nested_log = root.join(&relative_log);
+        fs::create_dir_all(nested_log.parent().unwrap()).unwrap();
+        let service_log = Path::new("services").join("app.log");
+        fs::write(root.join(&service_log), "services ready\n").unwrap();
+        fs::write(&nested_log, "api ready\n").unwrap();
+        fs::write(nested_log.with_extension("log.1"), "old log\n").unwrap();
+        let archive = root.join("services").join("api").join("archive");
+        fs::create_dir(&archive).unwrap();
+        fs::write(archive.join("app.log"), "archive log\n").unwrap();
+        let source = relative_log.to_str().unwrap();
+        let service_source = service_log.to_str().unwrap();
+
+        let (status, lines) = tail.poll(root);
+        assert_eq!(
+            status,
+            Status::Watching {
+                files: vec!["app.log".into(), source.into(), service_source.into()],
+                warning: None,
+            }
+        );
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].source, source);
+        assert_eq!(lines[0].text, "api ready");
+        assert_eq!(lines[1].source, service_source);
+        assert_eq!(lines[1].text, "services ready");
+
+        OpenOptions::new()
+            .append(true)
+            .open(&nested_log)
+            .unwrap()
+            .write_all(b"request received\n")
+            .unwrap();
+        let (_, lines) = tail.poll(root);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].source, source);
+        assert_eq!(lines[0].text, "request received");
+
+        fs::remove_dir_all(root.join("services")).unwrap();
+        let (status, lines) = tail.poll(root);
+        assert_eq!(status, root_status);
+        assert!(lines.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn skips_symlinks_during_log_discovery() {
+        use std::os::unix::fs::symlink;
+
+        let directory = tempdir().unwrap();
+        let external = tempdir().unwrap();
+        let external_log = external.path().join("app.log");
+        fs::write(&external_log, "external log\n").unwrap();
+        symlink(&external_log, directory.path().join("linked.log")).unwrap();
+        let linked_directory = directory.path().join("external");
+        symlink(external.path(), &linked_directory).unwrap();
+        symlink(directory.path(), directory.path().join("loop")).unwrap();
+
+        assert!(log_paths(directory.path()).unwrap().paths.is_empty());
+        assert!(matches!(
+            Tail::default().poll(&linked_directory.join(".")).0,
+            Status::Unavailable { .. }
+        ));
     }
 
     #[test]
