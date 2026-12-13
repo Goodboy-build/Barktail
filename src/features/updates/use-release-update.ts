@@ -15,9 +15,13 @@ export function useReleaseUpdate() {
     let mounted = true
     startupCheck ??= invoke<ReleaseUpdate | null>('check_for_update').catch(() => null)
     void startupCheck.then((release) => {
-      if (mounted) setUpdate(release)
+      if (mounted) {
+        setUpdate(release)
+      }
     })
-    return () => { mounted = false }
+    return () => {
+      mounted = false
+    }
   }, [])
 
   return { update, dismissUpdate: () => setUpdate(null) }

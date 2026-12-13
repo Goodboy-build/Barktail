@@ -9,7 +9,11 @@ interface AddRepositoryButtonProps {
 
 export function AddRepositoryButton({ busy, onAdd, className }: AddRepositoryButtonProps) {
   return (
-    <Button className={className} disabled={busy} onClick={onAdd}>
+    <Button
+      className={className}
+      disabled={busy}
+      onClick={onAdd}
+    >
       <FolderOpen aria-hidden='true' />
       Add repository…
     </Button>

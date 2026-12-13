@@ -14,8 +14,11 @@ function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): Viewer
     case 'files': {
       const disabled = new Set(viewer.disabledFiles)
       for (const name of change.names) {
-        if (change.enabled) disabled.delete(name)
-        else disabled.add(name)
+        if (change.enabled) {
+          disabled.delete(name)
+        } else {
+          disabled.add(name)
+        }
       }
       return { ...viewer, disabledFiles: [...disabled] }
     }
@@ -44,26 +47,37 @@ export function useLogStreams() {
         id: nextId.current++,
         receivedAt: index >= animateFrom ? receivedAt : undefined,
       }))
-      if (incoming.length > 0) receivedLines = true
+      if (incoming.length > 0) {
+        receivedLines = true
+      }
       setStreams((current) => {
         const stream = current[pane]
-        if (!stream) return current
+        if (!stream) {
+          return current
+        }
         const lines = incoming.length ? [...stream.lines, ...incoming].slice(-HISTORY_LIMIT) : stream.lines
         return { ...current, [pane]: { ...stream, status: update.status, lines } }
       })
     }
 
     const onUpdate = new Channel<TailUpdate>((update) => {
-      if (!started) pending.push(update)
-      else if (channels.current.get(pane) === onUpdate) receiveUpdate(update)
+      if (!started) {
+        pending.push(update)
+      } else if (channels.current.get(pane) === onUpdate) {
+        receiveUpdate(update)
+      }
     })
 
     const next = await invoke<Worktree>('start_tail', { pane, folder, onUpdate })
-    if (saved?.viewer && next.logDirectory === saved.logDirectory) next.viewer = saved.viewer
+    if (saved?.viewer && next.logDirectory === saved.logDirectory) {
+      next.viewer = saved.viewer
+    }
     channels.current.set(pane, onUpdate)
     setStreams((current) => ({ ...current, [pane]: { worktree: next, status: null, lines: [] } }))
     started = true
-    for (const update of pending) receiveUpdate(update)
+    for (const update of pending) {
+      receiveUpdate(update)
+    }
     pending.length = 0
     return next
   }, [])
@@ -80,14 +94,18 @@ export function useLogStreams() {
 
   async function updateViewer(pane: LogPaneId, change: ViewerChange) {
     const worktree = streams[pane]?.worktree
-    if (!worktree) return
+    if (!worktree) {
+      return
+    }
     const { root, logDirectory } = worktree
     await invoke('update_viewer_settings', { root, logDirectory, change })
     // Panes on the same worktree share saved defaults and keep their current controls independent.
     const next = { ...worktree, viewer: applyViewerChange(worktree.viewer, change) }
     setStreams((current) => {
       const stream = current[pane]
-      if (stream?.worktree !== worktree) return current
+      if (stream?.worktree !== worktree) {
+        return current
+      }
       return { ...current, [pane]: { ...stream, worktree: next } }
     })
     return next

@@ -25,33 +25,63 @@ export function CloudLogDetails({ id, line, inspection }: CloudLogDetailsProps) 
   ] : []
 
   return (
-    <section id={id} className='log-details' aria-labelledby={id + '-title'}>
+    <section
+      id={id}
+      className='log-details'
+      aria-labelledby={id + '-title'}
+    >
       <div className='flex items-center justify-between gap-3 border-b border-border px-3 py-1'>
-        <h3 id={id + '-title'} className='text-xs font-medium text-muted-foreground'>Cloud Logging entry</h3>
-        <Button variant='ghost' className='h-8 text-xs' disabled={copyStatus === 'copying'} onClick={() => void copy(line.text)}>
+        <h3
+          id={id + '-title'}
+          className='text-xs font-medium text-muted-foreground'
+        >Cloud Logging entry</h3>
+        <Button
+          variant='ghost'
+          className='h-8 text-xs'
+          disabled={copyStatus === 'copying'}
+          onClick={() => void copy(line.text)}
+        >
           {copyStatus === 'copied' ? <Check aria-hidden='true' /> : <Copy aria-hidden='true' />}
           {copyStatus === 'copied' ? 'Copied' : 'Copy JSON'}
         </Button>
       </div>
-      <span className='sr-only' role='status'>{copyStatus === 'copied' && 'JSON copied to clipboard'}</span>
+      <span
+        className='sr-only'
+        role='status'
+      >{copyStatus === 'copied' && 'JSON copied to clipboard'}</span>
       {copyStatus === 'failed' && (
-        <p className='px-3 pt-2 text-xs text-(--error)' role='alert'>Could not copy JSON to the clipboard.</p>
+        <p
+          className='px-3 pt-2 text-xs text-(--error)'
+          role='alert'
+        >Could not copy JSON to the clipboard.</p>
       )}
       <div className='max-h-[min(38dvh,24rem)] overflow-auto p-3'>
-        {!inspection && <p className='text-xs text-muted-foreground' role='status'>Loading entry…</p>}
-        {inspection && 'error' in inspection && <p className='text-xs text-(--error)' role='alert'>{inspection.error}</p>}
+        {!inspection && <p
+          className='text-xs text-muted-foreground'
+          role='status'
+        >Loading entry…</p>}
+        {inspection && 'error' in inspection && <p
+          className='text-xs text-(--error)'
+          role='alert'
+        >{inspection.error}</p>}
         {detail && (
           <>
             <p className='whitespace-pre-wrap wrap-anywhere text-sm'><LogText text={detail.message} /></p>
             <dl className='my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs'>
               {fields.map(({ label, value, className }) => value && (
-                <div key={label} className='contents'>
+                <div
+                  key={label}
+                  className='contents'
+                >
                   <dt className='text-muted-foreground'>{label}</dt>
                   <dd className={'wrap-anywhere font-mono ' + (className ?? '')}><LogText text={value} /></dd>
                 </div>
               ))}
             </dl>
-            <pre aria-label='Entry JSON' className='overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-xs'>
+            <pre
+              aria-label='Entry JSON'
+              className='overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-xs'
+            >
               <LogText text={detail.json} />
             </pre>
           </>

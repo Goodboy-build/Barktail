@@ -32,13 +32,19 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
   }
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (busy || event.button !== 0 || drag.current) return
+    if (busy || event.button !== 0 || drag.current) {
+      return
+    }
 
     const handle = event.currentTarget
     const grid = handle.parentElement
-    if (!grid) return
+    if (!grid) {
+      return
+    }
     const size = (stacked ? grid.clientHeight : grid.clientWidth) - dividerSize
-    if (size <= 0) return
+    if (size <= 0) {
+      return
+    }
 
     const handleBounds = handle.getBoundingClientRect()
     const gridBounds = grid.getBoundingClientRect()
@@ -50,27 +56,39 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current
-    if (!current || current.pointerId !== event.pointerId) return
+    if (!current || current.pointerId !== event.pointerId) {
+      return
+    }
     current.current = clampPercent(current.percent + 100 * (coordinate(event) - current.start) / current.size)
     setPreview(current.current)
   }
 
   function finishDrag(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current
-    if (!current || current.pointerId !== event.pointerId) return
+    if (!current || current.pointerId !== event.pointerId) {
+      return
+    }
     drag.current = null
     setPreview(null)
     onResize(current.current)
   }
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (busy) return
+    if (busy) {
+      return
+    }
     let next: number
-    if (event.key === (stacked ? 'ArrowUp' : 'ArrowLeft')) next = split.percent - 5
-    else if (event.key === (stacked ? 'ArrowDown' : 'ArrowRight')) next = split.percent + 5
-    else if (event.key === 'Home') next = minimum
-    else if (event.key === 'End') next = maximum
-    else return
+    if (event.key === (stacked ? 'ArrowUp' : 'ArrowLeft')) {
+      next = split.percent - 5
+    } else if (event.key === (stacked ? 'ArrowDown' : 'ArrowRight')) {
+      next = split.percent + 5
+    } else if (event.key === 'Home') {
+      next = minimum
+    } else if (event.key === 'End') {
+      next = maximum
+    } else {
+      return
+    }
     event.preventDefault()
     onResize(clampPercent(next))
   }
@@ -106,12 +124,17 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
         onPointerCancel={finishDrag}
         onLostPointerCapture={finishDrag}
         onKeyDown={handleKey}
-        onDoubleClick={() => { if (!busy) onResize(50) }}
+        onDoubleClick={() => {
+          if (!busy) {
+            onResize(50)
+          }
+        }}
       >
         <span className={cn(
           'rounded-full bg-border group-hover:bg-muted-foreground group-focus-visible:bg-primary',
           stacked ? 'h-0.5 w-8' : 'h-8 w-0.5',
-        )} />
+        )}
+        />
       </div>
       {children[1]}
     </div>

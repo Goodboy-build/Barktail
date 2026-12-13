@@ -1,13 +1,17 @@
 import ts from 'typescript'
 
 function isComponent(node) {
-  if (node.id?.type === 'Identifier' && /^[A-Z]/.test(node.id.name)) return true
+  if (node.id?.type === 'Identifier' && /^[A-Z]/.test(node.id.name)) {
+    return true
+  }
 
   let expression = node
   while (expression.parent?.type === 'CallExpression' && expression.parent.arguments[0] === expression) {
     const callee = expression.parent.callee
     const wrapper = callee.type === 'MemberExpression' && !callee.computed ? callee.property : callee
-    if (wrapper.type !== 'Identifier' || !['memo', 'forwardRef'].includes(wrapper.name)) break
+    if (wrapper.type !== 'Identifier' || !['memo', 'forwardRef'].includes(wrapper.name)) {
+      break
+    }
     expression = expression.parent
   }
 
@@ -29,13 +33,17 @@ export default {
 
     function checkProps(node) {
       const [props] = node.params
-      if (!props || !isComponent(node)) return
+      if (!props || !isComponent(node)) {
+        return
+      }
 
       const annotation = (props.typeAnnotation ?? props.left?.typeAnnotation)?.typeAnnotation
       let symbol
       if (annotation?.type === 'TSTypeReference') {
         symbol = checker.getSymbolAtLocation(esTreeNodeToTSNodeMap.get(annotation.typeName))
-        if (symbol?.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
+        if (symbol?.flags & ts.SymbolFlags.Alias) {
+          symbol = checker.getAliasedSymbol(symbol)
+        }
       } else if (!annotation) {
         const type = getTypeAtLocation(props)
         symbol = type.aliasSymbol ?? type.getSymbol()

@@ -43,7 +43,10 @@ export function App() {
   const split = layout.kind === 'split'
   const minimum = split ? minimumPaneSize(layout) : undefined
   const hasWorktrees = repositories.some((entry) => !entry.unavailable && entry.worktrees.some(canOpen))
-  const updateNotice = update && <ReleaseUpdateNotice update={update} onDismiss={dismissUpdate} />
+  const updateNotice = update && <ReleaseUpdateNotice
+    update={update}
+    onDismiss={dismissUpdate}
+  />
 
   function openLogSettings(project: Repository, worktreeRoot: string | null = null) {
     void runAction(() => settings.open({
@@ -56,17 +59,25 @@ export function App() {
   function saveLogSettings(changes: SettingsChanges) {
     void runAction(async () => {
       const result = await settings.save(changes)
-      if (!result) return
+      if (!result) {
+        return
+      }
 
       const { target, saved } = result
       const restarted = await Promise.allSettled(Object.entries(streams).map(async ([pane, stream]) => {
         const worktree = stream?.worktree
-        if (worktree?.commonDir !== target.commonDir) return
-        if (target.worktreeRoot && worktree.root !== target.worktreeRoot) return
+        if (worktree?.commonDir !== target.commonDir) {
+          return
+        }
+        if (target.worktreeRoot && worktree.root !== target.worktreeRoot) {
+          return
+        }
         const current = worktree.root === target.worktreeRoot
           ? saved
           : await readLogSettings(target.commonDir, worktree.root)
-        if (current.effectiveDirectory !== worktree.logDirectory) await workspace.startStream(pane, worktree.root)
+        if (current.effectiveDirectory !== worktree.logDirectory) {
+          await workspace.startStream(pane, worktree.root)
+        }
       }))
 
       const failure = restarted.find((result) => result.status === 'rejected')
@@ -82,7 +93,9 @@ export function App() {
   }
 
   function renameWorktree(name: string | null) {
-    if (!renameTarget) return
+    if (!renameTarget) {
+      return
+    }
     const { commonDir, entry } = renameTarget
     void runAction(async () => {
       await workspace.saveWorktreePreferences(commonDir, entry.root, { kind: 'rename', name })
@@ -108,8 +121,12 @@ export function App() {
         data-active={pane === activePane}
         onClickCapture={(event) => {
           const target = event.target
-          if (!split || !(target instanceof Element) || !event.currentTarget.contains(target)) return
-          if (target.closest('[data-pane-header], button[aria-pressed]')) return
+          if (!split || !(target instanceof Element) || !event.currentTarget.contains(target)) {
+            return
+          }
+          if (target.closest('[data-pane-header], button[aria-pressed]')) {
+            return
+          }
           workspace.activatePane(pane)
         }}
         className={cn(
@@ -118,7 +135,10 @@ export function App() {
         )}
       >
         {dropZone && (
-          <div aria-hidden='true' className='pointer-events-none absolute inset-0 z-10 rounded-lg bg-background/55'>
+          <div
+            aria-hidden='true'
+            className='pointer-events-none absolute inset-0 z-10 rounded-lg bg-background/55'
+          >
             <div className={cn('absolute rounded-lg border-2 border-primary bg-primary/15', dropPreview[dropZone])} />
             {dropGuides.map(({ zone, label, position }) => (
               <span
@@ -135,7 +155,10 @@ export function App() {
           </div>
         )}
         {split && (
-          <div className='mb-1 flex items-center gap-1' data-pane-header=''>
+          <div
+            className='mb-1 flex items-center gap-1'
+            data-pane-header=''
+          >
             <Button
               variant='ghost'
               aria-label={'Select pane for ' + paneName}
@@ -149,7 +172,9 @@ export function App() {
               onPointerCancel={paneDrag.finish}
               onLostPointerCapture={paneDrag.finish}
               onClick={(event) => {
-                if (paneDrag.allowClick(event)) workspace.activatePane(pane)
+                if (paneDrag.allowClick(event)) {
+                  workspace.activatePane(pane)
+                }
               }}
             >
               <GripHorizontal aria-hidden='true' />
@@ -195,9 +220,16 @@ export function App() {
   }
 
   function renderLayout(node: PaneLayout) {
-    if (node.kind === 'pane') return renderPane(node.id)
+    if (node.kind === 'pane') {
+      return renderPane(node.id)
+    }
     return (
-      <SplitLogPanes key={node.id} split={node} busy={busy} onResize={(percent) => workspace.resizeSplit(node.id, percent)}>
+      <SplitLogPanes
+        key={node.id}
+        split={node}
+        busy={busy}
+        onResize={(percent) => workspace.resizeSplit(node.id, percent)}
+      >
         {[renderLayout(node.first), renderLayout(node.second)]}
       </SplitLogPanes>
     )
@@ -233,7 +265,10 @@ export function App() {
         />
       )}
       {!settings.dialog && !renameTarget && workspace.error && (
-        <p className='notice mx-4 mt-2 whitespace-pre-line' role='alert'>{workspace.error}</p>
+        <p
+          className='notice mx-4 mt-2 whitespace-pre-line'
+          role='alert'
+        >{workspace.error}</p>
       )}
 
       {repositories.length > 0 ? (
@@ -256,7 +291,10 @@ export function App() {
             onRemove={workspace.removeRepository}
           />
           <div className='min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-4'>
-            <div className='flex h-full' style={{ minWidth: minimum?.width, minHeight: minimum?.height }}>
+            <div
+              className='flex h-full'
+              style={{ minWidth: minimum?.width, minHeight: minimum?.height }}
+            >
               {renderLayout(layout)}
             </div>
           </div>

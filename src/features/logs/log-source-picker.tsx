@@ -25,17 +25,33 @@ export function LogSourcePicker({ files, disabledFiles, busy, onChange }: LogSou
 
   return (
     <Popover.Root onOpenChange={(open) => {
-      if (!open) setQuery('')
-    }}>
+      if (!open) {
+        setQuery('')
+      }
+    }}
+    >
       <Popover.Trigger
-        render={<Button variant='ghost' className='h-8 gap-2 px-2 text-xs' />}
+        render={<Button
+          variant='ghost'
+          className='h-8 gap-2 px-2 text-xs'
+        />}
       >
-        <span aria-hidden='true' className={count > 0 ? 'status-dot live' : 'status-dot'} />
+        <span
+          aria-hidden='true'
+          className={count > 0 ? 'status-dot live' : 'status-dot'}
+        />
         {label}
-        <ChevronDown aria-hidden='true' className='size-3.5 text-muted-foreground' />
+        <ChevronDown
+          aria-hidden='true'
+          className='size-3.5 text-muted-foreground'
+        />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align='start' sideOffset={6} className='z-20'>
+        <Popover.Positioner
+          align='start'
+          sideOffset={6}
+          className='z-20'
+        >
           <Popover.Popup
             initialFocus={searchInput}
             className='flex max-h-80 w-72 flex-col rounded-lg border border-border bg-card p-1.5 shadow-lg'
@@ -70,7 +86,10 @@ export function LogSourcePicker({ files, disabledFiles, busy, onChange }: LogSou
             </div>
             <div className='min-h-0 overflow-y-auto pt-1'>
               {matchingFiles.length === 0 && (
-                <p role='status' className='px-2 py-2 text-xs text-muted-foreground'>No matching files</p>
+                <p
+                  role='status'
+                  className='px-2 py-2 text-xs text-muted-foreground'
+                >No matching files</p>
               )}
               {matchingFiles.map((file) => (
                 <label

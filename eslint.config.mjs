@@ -14,9 +14,22 @@ export default defineConfig(
     extends: [js.configs.recommended],
     plugins: { '@stylistic': stylistic },
     rules: {
+      curly: ['error', 'all'],
+      '@stylistic/brace-style': ['error', '1tbs'],
+      '@stylistic/indent': ['error', 2],
+      '@stylistic/no-trailing-spaces': 'error',
       '@stylistic/semi': ['error', 'never'],
       '@stylistic/quotes': ['error', 'single'],
       '@stylistic/jsx-quotes': ['error', 'prefer-single'],
+    },
+  },
+  {
+    files: ['**/*.{jsx,tsx}'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    rules: {
+      '@stylistic/jsx-first-prop-new-line': ['error', 'multiline-multiprop'],
+      '@stylistic/jsx-max-props-per-line': ['error', { maximum: 1 }],
+      '@stylistic/jsx-closing-bracket-location': ['error', 'line-aligned'],
     },
   },
   {

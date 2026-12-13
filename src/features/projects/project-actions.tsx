@@ -16,7 +16,10 @@ export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: 
   return (
     <Menu.Root>
       <Menu.Trigger
-        render={<Button variant='ghost' size='icon' />}
+        render={<Button
+          variant='ghost'
+          size='icon'
+        />}
         aria-label={'Project actions for ' + name}
         title='Project actions'
         disabled={busy}
@@ -24,11 +27,24 @@ export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: 
         <Ellipsis aria-hidden='true' />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align='end' sideOffset={4} className='z-30'>
+        <Menu.Positioner
+          align='end'
+          sideOffset={4}
+          className='z-30'
+        >
           <Menu.Popup className='min-w-40 rounded-lg border border-border bg-card p-1 shadow-lg'>
-            <Menu.Item className={itemClass} onClick={onSettings}>Log directories…</Menu.Item>
-            <Menu.Item className={itemClass} onClick={onRefresh}>Refresh worktrees</Menu.Item>
-            <Menu.Item className={itemClass} onClick={onRemove}>Remove from sidebar</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              onClick={onSettings}
+            >Log directories…</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              onClick={onRefresh}
+            >Refresh worktrees</Menu.Item>
+            <Menu.Item
+              className={itemClass}
+              onClick={onRemove}
+            >Remove from sidebar</Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

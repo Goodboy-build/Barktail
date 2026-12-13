@@ -31,13 +31,19 @@ function planRelease() {
 
   for (let index = 0; index + 1 < log.length; index += 2) {
     const [sha, message] = [log[index], log[index + 1]]
-    if (!message.trim()) continue
+    if (!message.trim()) {
+      continue
+    }
 
     const { type, scope, subject, notes } = parser.parse(message)
-    if (!type || !subject) continue
+    if (!type || !subject) {
+      continue
+    }
 
     const group = groups.find((group) => group.type === (notes.length ? 'breaking' : type.toLowerCase()))
-    if (!group) continue
+    if (!group) {
+      continue
+    }
 
     const summary = scope ? `**${scope}** ${subject}` : subject
     const details = notes.map((note) => note.text.trim())
@@ -47,11 +53,15 @@ function planRelease() {
   }
 
   const populated = groups.filter((group) => group.entries.length)
-  if (!populated.length) return null
+  if (!populated.length) {
+    return null
+  }
 
   const config = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'))
   const version = previousTag ? inc(previousTag, populated[0].bump) : config.version
-  if (!version || valid(version) !== version || prerelease(version)) throw new Error('Expected a stable release version.')
+  if (!version || valid(version) !== version || prerelease(version)) {
+    throw new Error('Expected a stable release version.')
+  }
 
   return {
     tag: `v${version}`,
