@@ -29,13 +29,13 @@ export function createLogFileMatcher(search: string): (file: string) => boolean 
     return (file) => file.toLowerCase().includes(search)
   }
 
-  // Allow the filename to continue past the text typed so far.
+  // Allow the last path segment to continue past the text typed so far.
   const pattern = (search + '*').split('/').map((segment) => segment.split(/\*+/))
-  if (pattern.length === 1) {
-    return (file) => matchesPathSegment(file.slice(file.lastIndexOf('/') + 1).toLowerCase(), pattern[0])
-  }
   return (file) => {
     const segments = file.toLowerCase().split('/')
+    if (pattern.length === 1) {
+      return segments.some((segment) => matchesPathSegment(segment, pattern[0]))
+    }
     return segments.length === pattern.length
       && pattern.every((parts, index) => matchesPathSegment(segments[index], parts))
   }

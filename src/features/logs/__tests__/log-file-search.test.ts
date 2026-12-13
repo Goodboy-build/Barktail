@@ -14,6 +14,12 @@ test('scopes partial wildcard searches to the requested directory', () => {
   expect(files.filter(createLogFileMatcher('services/*/app.lo'))).toEqual(['services/api/app.log'])
 })
 
+test('matches folder names with a wildcard', () => {
+  const files = ['services/api.log', 'archive/services/worker.log', 'frontend/app.log']
+
+  expect(files.filter(createLogFileMatcher('services*'))).toEqual(['services/api.log', 'archive/services/worker.log'])
+})
+
 test('finds log files by parts of their relative paths', () => {
   const files = ['api.log', 'services/api.log', 'services/worker.log']
 

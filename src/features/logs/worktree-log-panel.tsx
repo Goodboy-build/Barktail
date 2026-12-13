@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { ArrowDownToLine, Eraser, TextWrap, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -45,15 +45,20 @@ interface WorktreeLogPanelProps {
 
 export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onChangeViewer, onClear }: WorktreeLogPanelProps) {
   const [query, setQuery] = useState('')
+  const filePickerTrigger = useRef<HTMLButtonElement>(null)
+  const fileStatus = useRef<HTMLParagraphElement>(null)
   const search = query.trim().toLowerCase()
-  const matchesFile = createLogFileMatcher(search)
+  const matchesFile = useMemo(() => createLogFileMatcher(search), [search])
   const files = status?.kind === 'watching' ? status.files : []
   const matchingFiles = search ? files.filter(matchesFile) : files
-  const disabledFiles = new Set(worktree.viewer.disabledFiles)
+  const disabledFiles = useMemo(() => new Set(worktree.viewer.disabledFiles), [worktree.viewer.disabledFiles])
   const visibleFileCount = matchingFiles.filter((file) => !disabledFiles.has(file)).length
-  const visibleLines = !search && disabledFiles.size === 0
-    ? lines
-    : lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
+  const visibleLines = useMemo(() => {
+    if (!search && disabledFiles.size === 0) {
+      return lines
+    }
+    return lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
+  }, [lines, search, disabledFiles, matchesFile])
   const warning = status?.kind === 'watching' ? status.warning : status?.kind === 'unavailable' ? status.message : null
   const controls = [
     { label: 'Follow latest', Icon: ArrowDownToLine, pressed: worktree.viewer.follow, disabled: busy, activate: () => onChangeViewer({ kind: 'follow', enabled: !worktree.viewer.follow }) },
@@ -97,12 +102,15 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
                 disabledFiles={disabledFiles}
                 query={query}
                 busy={busy}
+                triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
                 onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
               />
             ) : (
               <p
+                ref={fileStatus}
                 role='status'
+                tabIndex={-1}
                 className='flex min-h-8 items-center gap-2'
               >
                 <span
@@ -119,7 +127,11 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
                 aria-label='Clear file filter'
                 title='Clear file filter'
                 className='text-muted-foreground'
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('')
+                  const focusTarget = filePickerTrigger.current ?? fileStatus.current
+                  focusTarget?.focus()
+                }}
               >
                 <X aria-hidden='true' />
               </Button>

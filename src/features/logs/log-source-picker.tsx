@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { ChevronDown, Search, X } from 'lucide-react'
@@ -13,6 +13,7 @@ interface LogSourcePickerProps {
   disabledFiles: ReadonlySet<string>
   query: string
   busy: boolean
+  triggerRef: Ref<HTMLButtonElement>
   onQueryChange: (query: string) => void
   onChange: (files: string[], enabled: boolean) => void
 }
@@ -24,6 +25,7 @@ export function LogSourcePicker({
   disabledFiles,
   query,
   busy,
+  triggerRef,
   onQueryChange,
   onChange,
 }: LogSourcePickerProps) {
@@ -40,6 +42,7 @@ export function LogSourcePicker({
   return (
     <Popover.Root>
       <Popover.Trigger
+        ref={triggerRef}
         render={<Button
           variant='ghost'
           className='h-8 gap-2 px-2 text-xs'
