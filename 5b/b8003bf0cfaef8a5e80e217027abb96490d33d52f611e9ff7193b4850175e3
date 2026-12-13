@@ -1,0 +1,23 @@
+src-tauri/src/main.rs
+  s_fb59960a51604f::t_5687f40e0d379a 363-365
+src-tauri/src/tail.rs
+  s_fb59960a51604f::t_5687f40e0d379a 124-138,281-285,289,324,380-381,384-386,393-397,402,425
+docs/usage.md
+  s_fb59960a51604f::t_5687f40e0d379a 33-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5bb8003bf0cfaef8a5e80e217027abb96490d33d52f611e9ff7193b4850175e3",
+  "prompts": {},
+  "sessions": {
+    "s_fb59960a51604f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27100-8e3e-7b01-9b0f-585cea8077c8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
