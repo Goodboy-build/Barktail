@@ -1,0 +1,28 @@
+src-tauri/src/tail.rs
+  s_fb59960a51604f::t_e72f9a8ddb96e8 45-46,58-64,66-73,116-122,129-130,133-138,141,144-148,160,164,308-319,322-323,329-333,335-337,343-351,354-362,364-370,373-375,380
+  s_fb59960a51604f::t_80701e43ae9bb0 74-77
+  s_fb59960a51604f::t_1c5007391b7834 15,123-128,131-132,139-140,150-159,161,320-321,324-326,328,334,338,341-342,363,371-372,376-379
+  s_fb59960a51604f::t_bba6303157166c 57,327,339-340,352-353
+  s_fb59960a51604f::t_47d6f7ef9bfe27 381
+docs/usage.md
+  s_fb59960a51604f::t_bba6303157166c 36
+  s_fb59960a51604f::t_1c5007391b7834 35
+src/features/logs/worktree-log-panel.tsx
+  s_fb59960a51604f::t_1c5007391b7834 138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5d358463aa398105bc8be9e13ca974eda87e2fb3e4c683f0fcd36367f61abfde",
+  "prompts": {},
+  "sessions": {
+    "s_fb59960a51604f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27100-8e3e-7b01-9b0f-585cea8077c8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
