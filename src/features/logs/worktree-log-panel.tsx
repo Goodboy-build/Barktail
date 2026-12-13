@@ -132,7 +132,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
             follow={worktree.viewer.follow}
             wrapLines={worktree.viewer.wrapLines}
           />
-        ) : (
+        ) : status?.kind === 'watching' && (
           <div className='log-empty'>
             {files.length === 0
               ? 'Barktail watches for .log files in this directory and up to two folder levels below it.'
