@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { ArrowDownToLine, Eraser, TextWrap } from 'lucide-react'
+import { ArrowDownToLine, Eraser, TextWrap, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { createLogFileMatcher } from './log-file-search'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
 import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
@@ -18,6 +20,19 @@ function statusLabel(status: TailStatus | null) {
   }
 }
 
+function emptyLogMessage(fileCount: number, matchCount: number, visibleFileCount: number) {
+  if (fileCount === 0) {
+    return 'Barktail watches for .log files in this directory and up to two folder levels below it.'
+  }
+  if (matchCount === 0) {
+    return 'No log files match the filter.'
+  }
+  if (visibleFileCount === 0) {
+    return 'Choose a file to show its logs.'
+  }
+  return 'New lines from visible files will appear here.'
+}
+
 interface WorktreeLogPanelProps {
   worktree: Worktree
   status: TailStatus | null
@@ -29,9 +44,16 @@ interface WorktreeLogPanelProps {
 }
 
 export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onChangeViewer, onClear }: WorktreeLogPanelProps) {
-  const disabledFiles = new Set(worktree.viewer.disabledFiles)
-  const visibleLines = disabledFiles.size === 0 ? lines : lines.filter((line) => !disabledFiles.has(line.source))
+  const [query, setQuery] = useState('')
+  const search = query.trim().toLowerCase()
+  const matchesFile = createLogFileMatcher(search)
   const files = status?.kind === 'watching' ? status.files : []
+  const matchingFiles = search ? files.filter(matchesFile) : files
+  const disabledFiles = new Set(worktree.viewer.disabledFiles)
+  const visibleFileCount = matchingFiles.filter((file) => !disabledFiles.has(file)).length
+  const visibleLines = !search && disabledFiles.size === 0
+    ? lines
+    : lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
   const warning = status?.kind === 'watching' ? status.warning : status?.kind === 'unavailable' ? status.message : null
   const controls = [
     { label: 'Follow latest', Icon: ArrowDownToLine, pressed: worktree.viewer.follow, disabled: busy, activate: () => onChangeViewer({ kind: 'follow', enabled: !worktree.viewer.follow }) },
@@ -66,25 +88,43 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
         aria-label='Worktree logs'
       >
         <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1 text-xs'>
-          {files.length > 0 ? (
-            <LogSourcePicker
-              files={files}
-              disabledFiles={disabledFiles}
-              busy={busy}
-              onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
-            />
-          ) : (
-            <p
-              role='status'
-              className='flex min-h-8 items-center gap-2'
-            >
-              <span
-                aria-hidden='true'
-                className='status-dot'
+          <div className='flex items-center gap-1'>
+            {files.length > 0 ? (
+              <LogSourcePicker
+                fileCount={files.length}
+                matchingFiles={matchingFiles}
+                visibleFileCount={visibleFileCount}
+                disabledFiles={disabledFiles}
+                query={query}
+                busy={busy}
+                onQueryChange={setQuery}
+                onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
               />
-              {statusLabel(status)}
-            </p>
-          )}
+            ) : (
+              <p
+                role='status'
+                className='flex min-h-8 items-center gap-2'
+              >
+                <span
+                  aria-hidden='true'
+                  className='status-dot'
+                />
+                {statusLabel(status)}
+              </p>
+            )}
+            {search && (
+              <Button
+                variant='ghost'
+                size='icon'
+                aria-label='Clear file filter'
+                title='Clear file filter'
+                className='text-muted-foreground'
+                onClick={() => setQuery('')}
+              >
+                <X aria-hidden='true' />
+              </Button>
+            )}
+          </div>
           <div
             className='ml-auto flex items-center gap-1'
             role='group'
@@ -134,11 +174,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, compact, onCha
           />
         ) : status?.kind === 'watching' && (
           <div className='log-empty'>
-            {files.length === 0
-              ? 'Barktail watches for .log files in this directory and up to two folder levels below it.'
-              : files.every((file) => disabledFiles.has(file))
-                ? 'Choose a file to show its logs.'
-                : 'New lines from visible files will appear here.'}
+            {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
           </div>
         )}
       </section>

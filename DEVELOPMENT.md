@@ -42,7 +42,7 @@ Ad hoc signing requires no Apple Developer account, certificates, or signing sec
 
 ## CI and releases
 
-Pull requests and pushes to `main`, including merges, run ESLint, the frontend build, Rust formatting and lint checks, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
+Pull requests and pushes to `main`, including merges, run ESLint, the frontend build and tests, Rust formatting and lint checks, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
 
 Start a release from **Actions → Release → Run workflow** and select `main`. Wait for the push-triggered Tests run and the other checks on that commit to succeed before requesting `production` approval. The release verifies those existing results before building the installer and again before publishing. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
@@ -68,6 +68,7 @@ Barktail uses Tauri 2, Rust, React, TypeScript, and Vite.
 - Name frontend files in `src/` with kebab-case, such as `worktree-sidebar.tsx`. Keep React component names in PascalCase.
 - Use single quotes in JavaScript, TypeScript, and JSX. Omit optional semicolons.
 - Run `pnpm lint` to check frontend code, including TypeScript and React Hooks rules. Run `pnpm lint:fix` to apply automatic fixes.
+- Run `pnpm test` for frontend tests. Put tests in a `__tests__` directory alongside the code they cover.
 
 ## Smoke checks
 
