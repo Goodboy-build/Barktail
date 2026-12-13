@@ -360,8 +360,9 @@ mod tests {
     fn stopping_and_replacing_a_pane_leaves_the_other_reader_running() {
         let timeout = Duration::from_secs(5);
         let temp = tempdir().unwrap();
-        let left = temp.path().join("left");
-        let right = temp.path().join("right");
+        let root = temp.path().canonicalize().unwrap();
+        let left = root.join("left");
+        let right = root.join("right");
         fs::create_dir(&left).unwrap();
         fs::create_dir(&right).unwrap();
 

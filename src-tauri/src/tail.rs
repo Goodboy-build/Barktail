@@ -121,11 +121,21 @@ struct LogPaths {
 
 fn log_paths(directory: &Path) -> io::Result<LogPaths> {
     let directory = directory.components().as_path();
-    if fs::symlink_metadata(directory)?.is_symlink() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotADirectory,
-            "The configured log directory is a symbolic link.",
-        ));
+    let prefixes: Vec<_> = directory
+        .ancestors()
+        .filter(|path| !path.as_os_str().is_empty())
+        .collect();
+    // Check parents before accessing any entries inside them.
+    for path in prefixes.into_iter().rev() {
+        if fs::symlink_metadata(path)?.is_symlink() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotADirectory,
+                format!(
+                    "The log directory path contains a symbolic link at {}.",
+                    path.display()
+                ),
+            ));
+        }
     }
 
     let mut scan = LogPaths::default();
@@ -268,11 +278,15 @@ fn file_identity(metadata: &Metadata) -> FileIdentity {
 mod tests {
     use super::*;
     use std::{fs::OpenOptions, io::Write};
-    use tempfile::tempdir;
+
+    fn temp_log_directory() -> tempfile::TempDir {
+        let parent = std::env::temp_dir().canonicalize().unwrap();
+        tempfile::tempdir_in(parent).unwrap()
+    }
 
     #[test]
     fn waits_for_directory_and_reads_appends_without_replaying() {
-        let workspace = tempdir().unwrap();
+        let workspace = temp_log_directory();
         let directory = workspace.path().join("tmp").join("logs");
         let mut tail = Tail::default();
         assert_eq!(tail.poll(&directory).0, Status::WaitingForDirectory);
@@ -307,7 +321,7 @@ mod tests {
 
     #[test]
     fn discovers_and_tails_nested_logs_with_matching_filenames() {
-        let directory = tempdir().unwrap();
+        let directory = temp_log_directory();
         let root = directory.path();
         fs::write(root.join("app.log"), "root ready\n").unwrap();
         let mut tail = Tail::default();
@@ -363,25 +377,29 @@ mod tests {
     fn skips_symlinks_during_log_discovery() {
         use std::os::unix::fs::symlink;
 
-        let directory = tempdir().unwrap();
-        let external = tempdir().unwrap();
+        let directory = temp_log_directory();
+        let external = temp_log_directory();
         let external_log = external.path().join("app.log");
         fs::write(&external_log, "external log\n").unwrap();
+        let external_logs = external.path().join("logs");
+        fs::create_dir(&external_logs).unwrap();
+        fs::write(external_logs.join("app.log"), "nested log\n").unwrap();
         symlink(&external_log, directory.path().join("linked.log")).unwrap();
         let linked_directory = directory.path().join("external");
         symlink(external.path(), &linked_directory).unwrap();
         symlink(directory.path(), directory.path().join("loop")).unwrap();
 
         assert!(log_paths(directory.path()).unwrap().paths.is_empty());
-        assert!(matches!(
-            Tail::default().poll(&linked_directory.join(".")).0,
-            Status::Unavailable { .. }
-        ));
+        for path in [linked_directory.join("."), linked_directory.join("logs")] {
+            let (status, lines) = Tail::default().poll(&path);
+            assert!(matches!(status, Status::Unavailable { .. }));
+            assert!(lines.is_empty());
+        }
     }
 
     #[test]
     fn reads_new_content_after_rotation_or_truncation() {
-        let directory = tempdir().unwrap();
+        let directory = temp_log_directory();
         let log = directory.path().join("api.log");
         let mut tail = Tail::default();
         fs::write(&log, "first entry\nunfinished").unwrap();
@@ -404,7 +422,7 @@ mod tests {
 
     #[test]
     fn backfills_recent_lines_and_caps_partial_lines() {
-        let directory = tempdir().unwrap();
+        let directory = temp_log_directory();
         let log = directory.path().join("api.log");
         let mut contents = (0..20_000)
             .map(|i| format!("line {i}\n"))

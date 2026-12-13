@@ -30,6 +30,8 @@ If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the r
 
 The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app.
 
+Barktail reports a log directory as unavailable if its path contains a symlink.
+
 ## Read the live stream
 
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
