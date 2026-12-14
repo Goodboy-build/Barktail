@@ -4,9 +4,11 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 ## Open a project or worktree
 
-Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail lists each checkout’s branch, path, and status. It restores saved projects and reopens the last selected worktree when it is available.
+Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail lists each checkout on one line with its branch or display name and how long ago its logs last changed. The icon colour shows its Git state: orange for uncommitted changes, green for staged changes, blue for unpushed commits, and grey when it’s clean. Hover over a worktree for its full branch, the Git state in words, and when its logs changed. Barktail checks this every 10 seconds while it’s visible. It restores saved projects and reopens the last selected worktree when it is available.
 
-Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project. When a project has pins, expand **Other worktrees** to see its unpinned checkouts.
+Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
+
+Worktrees whose logs changed in the last 24 hours appear under **Recently active**, newest first. The rest appear under **Other worktrees**, where clean worktrees are folded away behind **N clean worktrees** when the project also has pinned or recently active worktrees. Click it to show them, and Barktail remembers your choice per project. The selected worktree always stays visible. While your pointer or keyboard focus is in the sidebar, worktrees keep their place, and they move to their new group when you leave it.
 
 Choose **Remove from sidebar** from a project’s actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
 
