@@ -5,9 +5,9 @@ import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from './add-repository-button'
 import { ProjectActions } from './project-actions'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from './project-types'
-import { useWorktreeActivity } from './use-worktree-activity'
+import { isRecentlyActive, useWorktreeActivity } from './use-worktree-activity'
 import { OtherWorktrees } from './other-worktrees'
-import { isRecentlyActive, WorktreeRow } from './worktree-row'
+import { WorktreeRow } from './worktree-row'
 
 interface WorktreeSidebarProps {
   repositories: Repository[]

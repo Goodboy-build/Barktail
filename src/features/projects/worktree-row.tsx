@@ -11,11 +11,9 @@ import {
   type WorktreeEntry,
   type WorktreePreferences
 } from './project-types'
+import { DAY, HOUR, MINUTE } from './use-worktree-activity'
 import { WorktreeActions } from './worktree-actions'
 
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
 
 const stateColors = {
   changes: 'text-(--git-changes)',
@@ -54,7 +52,7 @@ function folderName(root: string) {
 }
 
 /** The row title: a custom name, else the branch without its type prefix, else the folder. */
-export function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePreferences) {
+function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePreferences) {
   if (preferences?.name) {
     return preferences.name
   }
@@ -167,11 +165,6 @@ function ageColor(elapsed: number) {
     return 'text-[#c8c8c8]'
   }
   return 'text-muted-foreground'
-}
-
-/** Logs that changed within a day count as recently active. */
-export function isRecentlyActive(now: number, activity?: WorktreeActivity) {
-  return activity?.logsChangedAt != null && now - activity.logsChangedAt < DAY
 }
 
 interface WorktreeRowProps {
