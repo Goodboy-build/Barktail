@@ -1,5 +1,5 @@
 import { canOpen, gitWorktreeLabel, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
-import type { GitState, WorktreeActivity } from './sidebar-types'
+import type { ActivityByRoot, GitState, Placement, WorktreeActivity } from './sidebar-types'
 
 export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
@@ -85,6 +85,33 @@ export function gitTone(git: GitState): GitTone {
 /** A worktree is clean once Git reports nothing uncommitted, untracked or unpushed. */
 export function isClean(activity?: WorktreeActivity) {
   return !!activity?.git && gitTone(activity.git) === 'clean'
+}
+
+/** Where each worktree belongs right now, from the latest activity read. */
+export function placementOf(activity: ActivityByRoot, now: number): Placement {
+  const entries = Object.values(activity).flatMap((entry) => entry ? [entry] : [])
+  return {
+    recent: entries
+      .filter((entry) => isRecentlyActive(now, entry))
+      .sort((a, b) => (b.logsChangedAt ?? 0) - (a.logsChangedAt ?? 0))
+      .map((entry) => entry.root),
+    clean: entries.filter((entry) => isClean(entry)).map((entry) => entry.root),
+  }
+}
+
+/** Splits a project's worktrees into Pinned, Recently active (in placement order) and the rest. */
+export function groupWorktrees(
+  worktrees: WorktreeEntry[],
+  preferences: Partial<Record<string, WorktreePreferences>> | undefined,
+  placement: Placement
+) {
+  const pinned = worktrees.filter((entry) => preferences?.[entry.root]?.pinned)
+  const unpinned = worktrees.filter((entry) => !preferences?.[entry.root]?.pinned)
+  const recent = unpinned
+    .filter((entry) => placement.recent.includes(entry.root))
+    .sort((a, b) => placement.recent.indexOf(a.root) - placement.recent.indexOf(b.root))
+  const other = unpinned.filter((entry) => !recent.includes(entry))
+  return { pinned, recent, other }
 }
 
 export function worktreeStatus(entry: WorktreeEntry) {

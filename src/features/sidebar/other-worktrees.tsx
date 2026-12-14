@@ -2,12 +2,17 @@ import { ChevronDown } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import type { WorktreeEntry } from '@/features/projects/project-types'
+import { WorktreeGroup } from './worktree-group'
 
 const STORAGE_PREFIX = 'barktail.showCleanWorktrees:'
 
 interface OtherWorktreesProps {
   repositoryId: string
   entries: WorktreeEntry[]
+  /** False when Other worktrees is the project's only group: then nothing is folded and no heading shows. */
+  foldable: boolean
+  /** The list's accessible name while the heading is hidden. */
+  listLabel: string
   /** The worktree open in the active pane, which stays listed even when it's clean. */
   selectedRoot?: string
   isClean: (entry: WorktreeEntry) => boolean
@@ -23,9 +28,9 @@ function readOpen(repositoryId: string) {
 }
 
 /** Other worktrees, with the clean ones folded away so unfinished work stays in view. */
-export function OtherWorktrees({ repositoryId, entries, selectedRoot, isClean, render }: OtherWorktreesProps) {
+export function OtherWorktrees({ repositoryId, entries, foldable, listLabel, selectedRoot, isClean, render }: OtherWorktreesProps) {
   const [open, setOpen] = useState(() => readOpen(repositoryId))
-  const clean = entries.filter((entry) => entry.root !== selectedRoot && isClean(entry))
+  const clean = foldable ? entries.filter((entry) => entry.root !== selectedRoot && isClean(entry)) : []
   const visible = open ? entries : entries.filter((entry) => !clean.includes(entry))
 
   function toggle() {
@@ -39,11 +44,13 @@ export function OtherWorktrees({ repositoryId, entries, selectedRoot, isClean, r
   }
 
   return (
-    <section aria-label='Other worktrees'>
-      <h3 className='px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>
-        Other worktrees
-      </h3>
-      {visible.length > 0 && <ul className='space-y-px'>{visible.map(render)}</ul>}
+    <WorktreeGroup
+      label='Other worktrees'
+      showLabel={foldable}
+      listLabel={listLabel}
+      entries={visible}
+      render={render}
+    >
       {clean.length > 0 && (
         <button
           type='button'
@@ -58,6 +65,6 @@ export function OtherWorktrees({ repositoryId, entries, selectedRoot, isClean, r
           {open ? 'Hide clean worktrees' : clean.length === 1 ? '1 clean worktree' : `${clean.length} clean worktrees`}
         </button>
       )}
-    </section>
+    </WorktreeGroup>
   )
 }

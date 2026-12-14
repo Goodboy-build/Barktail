@@ -1,13 +1,11 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { Repository } from '@/features/projects/project-types'
-import type { WorktreeActivity } from './sidebar-types'
+import type { ActivityByRoot, WorktreeActivity } from './sidebar-types'
 
 const REFRESH_INTERVAL_MS = 10_000
 // A Git call that never answers must not hold back every later refresh.
 const READ_TIMEOUT_MS = 30_000
-
-export type ActivityByRoot = Partial<Record<string, WorktreeActivity>>
 
 type ActivityState = {
   activity: ActivityByRoot

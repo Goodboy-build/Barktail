@@ -13,3 +13,11 @@ export type WorktreeActivity = {
   git: GitState | null
   logsChangedAt: number | null
 }
+
+/** Which worktrees sit in Recently active, newest first, and which are clean enough to fold away. */
+export type Placement = {
+  recent: string[]
+  clean: string[]
+}
+
+export type ActivityByRoot = Partial<Record<string, WorktreeActivity>>

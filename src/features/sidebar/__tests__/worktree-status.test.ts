@@ -7,9 +7,11 @@ import {
   ageTone,
   gitLines,
   gitTone,
+  groupWorktrees,
   isClean,
   isRecentlyActive,
   longAge,
+  placementOf,
   shortAge,
   worktreeDetails,
   worktreeTitle
@@ -133,4 +135,29 @@ test.each([
   [DAY_MS, 'old'],
 ])('colours a log age of %i ms as %s', (elapsed, tone) => {
   expect(ageTone(elapsed)).toBe(tone)
+})
+
+test('places recently active worktrees newest first and lists the clean ones', () => {
+  const now = 10 * DAY_MS
+  const placement = placementOf({
+    '/w/old': { root: '/w/old', git: clean, logsChangedAt: now - 2 * DAY_MS },
+    '/w/new': { root: '/w/new', git: { ...clean, unstaged: 1 }, logsChangedAt: now - MINUTE_MS },
+    '/w/mid': { root: '/w/mid', git: null, logsChangedAt: now - HOUR_MS },
+    '/w/quiet': { root: '/w/quiet', git: clean, logsChangedAt: null },
+  }, now)
+  expect(placement.recent).toEqual(['/w/new', '/w/mid'])
+  expect(placement.clean).toEqual(['/w/old', '/w/quiet'])
+})
+
+test('groups pinned, recently active and other worktrees, keeping each in one group', () => {
+  const at = (root: string) => ({ ...entry, root })
+  const worktrees = [at('/w/a'), at('/w/b'), at('/w/c'), at('/w/d')]
+  const groups = groupWorktrees(
+    worktrees,
+    { '/w/a': { name: null, pinned: true } },
+    { recent: ['/w/c', '/w/a', '/w/b'], clean: [] }
+  )
+  expect(groups.pinned.map((w) => w.root)).toEqual(['/w/a'])
+  expect(groups.recent.map((w) => w.root)).toEqual(['/w/c', '/w/b'])
+  expect(groups.other.map((w) => w.root)).toEqual(['/w/d'])
 })
