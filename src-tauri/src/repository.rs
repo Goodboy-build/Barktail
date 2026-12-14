@@ -2,9 +2,15 @@ use serde::Serialize;
 use std::{
     ffi::OsStr,
     fs,
+    io::{self, Read},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Output, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
+
+/// Longer than any healthy Git call here, short enough that a hung one doesn't pile up.
+const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,10 +56,9 @@ pub fn git_lossy(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
 }
 
 fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
-    let output = Command::new("git")
-        .current_dir(folder)
-        .args(args)
-        .output()
+    let mut command = Command::new("git");
+    command.current_dir(folder).args(args);
+    let output = run_with_timeout(command, GIT_TIMEOUT)
         .map_err(|error| format!("Could not run Git in {}: {error}", folder.display()))?;
 
     if !output.status.success() {
@@ -63,6 +68,51 @@ fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
         ));
     }
     Ok(output.stdout)
+}
+
+/// Runs a command and kills it once it outlives the timeout, so a hung Git can't keep a thread and
+/// a process alive on every sidebar refresh.
+fn run_with_timeout(mut command: Command, timeout: Duration) -> io::Result<Output> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Drain both pipes while waiting, so a large output can't fill a pipe and stall the child.
+    let stdout = read_in_background(child.stdout.take());
+    let stderr = read_in_background(child.stderr.take());
+
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("it took longer than {} seconds", timeout.as_secs()),
+            ));
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
 }
 
 pub fn open(folder: &Path) -> Result<Repository, String> {
@@ -181,6 +231,27 @@ mod tests {
     fn run(folder: &Path, args: &[&str]) {
         let args = args.iter().map(OsStr::new).collect::<Vec<_>>();
         git(folder, &args).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_a_command_that_outlives_its_timeout() {
+        let mut command = Command::new("sleep");
+        command.arg("5");
+        let started = Instant::now();
+        let error = run_with_timeout(command, Duration::from_millis(200)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reads_output_larger_than_a_pipe_buffer() {
+        let mut command = Command::new("head");
+        command.args(["-c", "300000", "/dev/zero"]);
+        let output = run_with_timeout(command, Duration::from_secs(10)).unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout.len(), 300_000);
     }
 
     #[test]
