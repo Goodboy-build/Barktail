@@ -5,9 +5,15 @@ import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from './add-repository-button'
 import { ProjectActions } from './project-actions'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from './project-types'
-import { isRecentlyActive, useWorktreeActivity } from './use-worktree-activity'
+import { isClean, isRecentlyActive, useWorktreeActivity } from './use-worktree-activity'
 import { OtherWorktrees } from './other-worktrees'
 import { WorktreeRow } from './worktree-row'
+
+/** Which worktrees sit in Recently active, in order, and which are clean enough to fold away. */
+interface Placement {
+  recent: string[]
+  clean: string[]
+}
 
 interface WorktreeSidebarProps {
   repositories: Repository[]
@@ -42,14 +48,26 @@ export function WorktreeSidebar({
   onRefresh,
   onRemove
 }: WorktreeSidebarProps) {
-  const { activity, checkedAt } = useWorktreeActivity(repositories)
-  // While the pointer is over the sidebar, keep Recently active as it was so rows never move under it.
-  const [heldRecent, setHeldRecent] = useState<string[] | null>(null)
-  const latestRecent = Object.values(activity)
-    .flatMap((entry) => (entry && isRecentlyActive(checkedAt, entry) ? [entry] : []))
-    .sort((a, b) => (b.logsChangedAt ?? 0) - (a.logsChangedAt ?? 0))
-    .map((entry) => entry.root)
-  const recentOrder = heldRecent ?? latestRecent
+  const { activity, failed, checkedAt } = useWorktreeActivity(repositories)
+  const latest: Placement = {
+    recent: Object.values(activity)
+      .flatMap((entry) => (entry && isRecentlyActive(checkedAt, entry) ? [entry] : []))
+      .sort((a, b) => (b.logsChangedAt ?? 0) - (a.logsChangedAt ?? 0))
+      .map((entry) => entry.root),
+    clean: Object.values(activity).flatMap((entry) => (entry && isClean(entry) ? [entry.root] : []))
+  }
+  // While the pointer or keyboard focus is in the sidebar, keep each row in the group and fold it was in,
+  // so rows don't move under the cursor or lose focus. Git colours and ages still update.
+  const [held, setHeld] = useState<Placement | null>(null)
+  const [pointerInside, setPointerInside] = useState(false)
+  const [focusInside, setFocusInside] = useState(false)
+  const placement = held ?? latest
+
+  function hold(pointer: boolean, focus: boolean) {
+    setPointerInside(pointer)
+    setFocusInside(focus)
+    setHeld(pointer || focus ? (held ?? latest) : null)
+  }
 
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
@@ -64,8 +82,14 @@ export function WorktreeSidebar({
         <nav
           className='min-h-0 flex-1 overflow-y-auto'
           aria-label='Projects and worktrees'
-          onPointerEnter={() => setHeldRecent(latestRecent)}
-          onPointerLeave={() => setHeldRecent(null)}
+          onPointerEnter={() => hold(true, focusInside)}
+          onPointerLeave={() => hold(false, focusInside)}
+          onFocus={() => hold(pointerInside, true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              hold(pointerInside, false)
+            }
+          }}
         >
           {repositories.map((repository) => {
             const { commonDir, name, worktrees, unavailable } = repository
@@ -73,8 +97,9 @@ export function WorktreeSidebar({
             const pinned = worktrees.filter((entry) => preferences?.[entry.root]?.pinned)
             const unpinned = worktrees.filter((entry) => !preferences?.[entry.root]?.pinned)
             const recent = unpinned
-              .filter((entry) => recentOrder.includes(entry.root))
-              .sort((a, b) => recentOrder.indexOf(a.root) - recentOrder.indexOf(b.root))
+              .filter((entry) => placement.recent.includes(entry.root))
+              .sort((a, b) => placement.recent.indexOf(a.root) - placement.recent.indexOf(b.root))
+            const selectedHere = commonDir === activeRepositoryId ? selectedRoot : undefined
             const other = unpinned.filter((entry) => !recent.includes(entry))
             const groups = [
               { label: 'Pinned', entries: pinned },
@@ -87,8 +112,9 @@ export function WorktreeSidebar({
                 entry={entry}
                 preferences={preferences?.[entry.root]}
                 activity={activity[entry.root]}
+                unreadable={!!unavailable || failed.includes(commonDir)}
                 now={checkedAt}
-                selected={commonDir === activeRepositoryId && entry.root === selectedRoot}
+                selected={entry.root === selectedHere}
                 disabled={busy || !!unavailable}
                 onSelect={() => onSelect(commonDir, entry.root)}
                 onRename={() => onRename(commonDir, entry)}
@@ -134,7 +160,8 @@ export function WorktreeSidebar({
                       key={label}
                       repositoryId={commonDir}
                       entries={entries}
-                      activity={activity}
+                      selectedRoot={selectedHere}
+                      isClean={(entry) => placement.clean.includes(entry.root)}
                       render={renderWorktree}
                     />
                   ) : groups.length > 1 ? (

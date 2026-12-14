@@ -2,20 +2,16 @@ import { ChevronDown } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import type { WorktreeEntry } from './project-types'
-import type { ActivityByRoot } from './use-worktree-activity'
 
 const STORAGE_PREFIX = 'barktail.showCleanWorktrees:'
 
 interface OtherWorktreesProps {
   repositoryId: string
   entries: WorktreeEntry[]
-  activity: ActivityByRoot
+  /** The worktree open in the active pane, which stays listed even when it's clean. */
+  selectedRoot?: string
+  isClean: (entry: WorktreeEntry) => boolean
   render: (entry: WorktreeEntry) => ReactNode
-}
-
-function hasWork(activity: ActivityByRoot, entry: WorktreeEntry) {
-  const git = activity[entry.root]?.git
-  return !git || git.staged + git.unstaged + git.untracked + git.conflicted + git.unpushed > 0
 }
 
 function readOpen(repositoryId: string) {
@@ -27,9 +23,9 @@ function readOpen(repositoryId: string) {
 }
 
 /** Other worktrees, with the clean ones folded away so unfinished work stays in view. */
-export function OtherWorktrees({ repositoryId, entries, activity, render }: OtherWorktreesProps) {
+export function OtherWorktrees({ repositoryId, entries, selectedRoot, isClean, render }: OtherWorktreesProps) {
   const [open, setOpen] = useState(() => readOpen(repositoryId))
-  const clean = entries.filter((entry) => !hasWork(activity, entry))
+  const clean = entries.filter((entry) => entry.root !== selectedRoot && isClean(entry))
   const visible = open ? entries : entries.filter((entry) => !clean.includes(entry))
 
   function toggle() {

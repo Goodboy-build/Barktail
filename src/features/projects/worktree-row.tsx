@@ -89,12 +89,12 @@ function gitTone(git: GitState): GitTone {
   return 'clean'
 }
 
-function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity): DetailLine[] {
+function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity, unreadable?: boolean): DetailLine[] {
   if (!canOpen(entry)) {
     return []
   }
   if (!activity) {
-    return [{ text: 'Checking Git…' }]
+    return [{ text: unreadable ? 'Git state unavailable' : 'Checking Git…' }]
   }
   const { git } = activity
   if (!git) {
@@ -163,6 +163,8 @@ interface WorktreeRowProps {
   entry: WorktreeEntry
   preferences?: WorktreePreferences
   activity?: WorktreeActivity
+  /** The repository's Git state couldn't be read, so a missing state won't arrive. */
+  unreadable?: boolean
   now: number
   selected: boolean
   disabled: boolean
@@ -177,6 +179,7 @@ export function WorktreeRow({
   entry,
   preferences,
   activity,
+  unreadable,
   now,
   selected,
   disabled,
@@ -190,7 +193,7 @@ export function WorktreeRow({
   const Icon = pinned ? Pin : entry.detached ? CircleDot : GitBranch
   const title = worktreeTitle(entry, preferences)
   const status = worktreeStatus(entry)
-  const lines = gitLines(entry, activity)
+  const lines = gitLines(entry, activity, unreadable)
   const tone = activity?.git ? gitTone(activity.git) : 'clean'
   const changedAt = activity?.logsChangedAt
   const elapsed = changedAt == null ? null : Math.max(0, now - changedAt)
