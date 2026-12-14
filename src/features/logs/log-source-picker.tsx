@@ -66,7 +66,7 @@ export function LogSourcePicker({
         >
           <Popover.Popup
             initialFocus={searchInput}
-            className='flex max-h-80 w-72 flex-col rounded-lg border border-border bg-card p-1.5 shadow-lg'
+            className='popover-surface flex max-h-80 w-72 flex-col rounded-lg border border-border bg-card p-1.5 shadow-xl shadow-black/60'
           >
             <Popover.Title className='shrink-0 px-2 py-1 text-xs font-medium text-muted-foreground'>Visible log files</Popover.Title>
             <div className='relative m-1 shrink-0'>
