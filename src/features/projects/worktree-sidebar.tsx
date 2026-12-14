@@ -5,6 +5,7 @@ import { AddRepositoryButton } from './add-repository-button'
 import { ProjectActions } from './project-actions'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from './project-types'
 import { useWorktreeActivity } from './use-worktree-activity'
+import { OtherWorktrees } from './other-worktrees'
 import { isRecentlyActive, WorktreeRow } from './worktree-row'
 
 interface WorktreeSidebarProps {
@@ -116,7 +117,15 @@ export function WorktreeSidebar({
                   </p>
                 )}
                 <div className='px-2 pb-2'>
-                  {groups.map(({ label, entries }) => groups.length > 1 ? (
+                  {groups.map(({ label, entries }) => groups.length > 1 && label === 'Other worktrees' ? (
+                    <OtherWorktrees
+                      key={label}
+                      repositoryId={commonDir}
+                      entries={entries}
+                      activity={activity}
+                      render={renderWorktree}
+                    />
+                  ) : groups.length > 1 ? (
                     <section
                       key={label}
                       aria-label={label}
