@@ -4,7 +4,7 @@ export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
 export const DAY_MS = 24 * HOUR_MS
 
-export type GitTone = 'changes' | 'staged' | 'unpushed' | 'clean'
+export type GitTone = 'changes' | 'staged' | 'unpushed' | 'clean' | 'unknown'
 export type AgeTone = 'fresh' | 'recent' | 'old'
 
 export type DetailLine = {
@@ -29,6 +29,7 @@ export const gitToneClasses: Record<GitTone, { icon: string, dot: string }> = {
   staged: { icon: 'text-(--git-staged)', dot: 'bg-(--git-staged)' },
   unpushed: { icon: 'text-(--git-unpushed)', dot: 'bg-(--git-unpushed)' },
   clean: { icon: 'text-muted-foreground', dot: 'bg-muted-foreground' },
+  unknown: { icon: 'text-muted-foreground/40', dot: 'bg-muted-foreground/40' },
 }
 
 export const ageToneClasses: Record<AgeTone, string> = {
@@ -85,18 +86,7 @@ export function worktreeStatus(entry: WorktreeEntry) {
   }
 }
 
-export function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity, unreadable?: boolean): DetailLine[] {
-  if (!canOpen(entry)) {
-    return []
-  }
-  if (!activity) {
-    return [{ text: unreadable ? 'Git state unavailable' : 'Checking Git…' }]
-  }
-  const { git } = activity
-  if (!git) {
-    return [{ text: 'Could not read the Git state' }]
-  }
-
+function describeGit(entry: WorktreeEntry, git: GitState): DetailLine[] {
   const lines: DetailLine[] = []
   if (git.conflicted) {
     lines.push({ tone: 'changes', text: plural(git.conflicted, 'file with conflicts', 'files with conflicts') })
@@ -108,13 +98,32 @@ export function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity, unre
     lines.push({ tone: 'changes', text: plural(git.unstaged, 'file changed, not staged', 'files changed, not staged') })
   }
   if (git.untracked) {
-    lines.push({ tone: 'changes', text: plural(git.untracked, 'new file, not tracked', 'new files, not tracked') })
+    lines.push({ tone: 'changes', text: plural(git.untracked, 'new file or folder, not tracked', 'new files or folders, not tracked') })
   }
   if (git.unpushed) {
     lines.push({ tone: 'unpushed', text: plural(git.unpushed, 'commit not pushed', 'commits not pushed') })
   }
   if (!lines.length) {
-    lines.push({ tone: 'clean', text: entry.detached ? 'Clean' : 'Clean, everything pushed' })
+    lines.push({ tone: 'clean', text: entry.detached || !git.hasRemote ? 'Clean' : 'Clean, everything pushed' })
+  }
+  return lines
+}
+
+export function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity, unreadable?: boolean): DetailLine[] {
+  if (!canOpen(entry)) {
+    return []
+  }
+  if (!activity) {
+    return [{ text: unreadable ? 'Git state unavailable' : 'Checking Git…' }]
+  }
+  const { git } = activity
+  if (!git) {
+    return [{ text: 'Could not read the Git state' }]
+  }
+  const lines = describeGit(entry, git)
+  if (unreadable) {
+    // The last read of this repository failed, so these lines come from an earlier one.
+    lines.push({ text: 'May be out of date: Git could not be read just now' })
   }
   return lines
 }
@@ -146,7 +155,7 @@ export function worktreeDetails(entry: WorktreeEntry, activity: WorktreeActivity
     status: worktreeStatus(entry),
     lines: gitLines(entry, activity, unreadable),
     logLine: !activity || !canOpen(entry) ? null : elapsed == null ? 'No log files yet' : 'Logs changed ' + longAge(elapsed),
-    tone: activity?.git ? gitTone(activity.git) : 'clean',
+    tone: activity?.git ? gitTone(activity.git) : 'unknown',
     elapsed,
   }
 }

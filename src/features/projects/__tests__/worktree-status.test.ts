@@ -4,6 +4,7 @@ import {
   DAY_MS,
   HOUR_MS,
   MINUTE_MS,
+  ageTone,
   gitLines,
   gitTone,
   isClean,
@@ -23,7 +24,7 @@ const entry: WorktreeEntry = {
   missing: false,
   prunable: false,
 }
-const clean = { staged: 0, unstaged: 0, untracked: 0, conflicted: 0, unpushed: 0 }
+const clean = { staged: 0, unstaged: 0, untracked: 0, conflicted: 0, unpushed: 0, hasRemote: true }
 
 test('titles a worktree by its custom name, its branch without the first segment, or its folder', () => {
   expect(worktreeTitle(entry, { name: 'API tracing', pinned: false })).toBe('API tracing')
@@ -49,11 +50,11 @@ test('only counts a worktree as clean once its Git state is known', () => {
 })
 
 test('describes each kind of change and says when everything is pushed', () => {
-  const activity = { root: entry.root, git: { staged: 1, unstaged: 2, untracked: 1, conflicted: 0, unpushed: 3 }, logsChangedAt: null }
+  const activity = { root: entry.root, git: { ...clean, staged: 1, unstaged: 2, untracked: 1, unpushed: 3 }, logsChangedAt: null }
   expect(gitLines(entry, activity).map((line) => line.text)).toEqual([
     '1 file staged',
     '2 files changed, not staged',
-    '1 new file, not tracked',
+    '1 new file or folder, not tracked',
     '3 commits not pushed',
   ])
   expect(gitLines(entry, { ...activity, git: clean })).toEqual([{ tone: 'clean', text: 'Clean, everything pushed' }])
@@ -97,4 +98,38 @@ test('builds the row details from the Git state and log age', () => {
     elapsed: 4 * MINUTE_MS,
   })
   expect(worktreeDetails({ ...entry, branch: null, detached: true }, undefined, false, now).heading).toBe('Detached at a1b2c3d')
+})
+
+test('only says everything is pushed when there is a remote and a branch', () => {
+  const activity = { root: entry.root, git: clean, logsChangedAt: null }
+  expect(gitLines({ ...entry, detached: true, branch: null }, activity)).toEqual([{ tone: 'clean', text: 'Clean' }])
+  expect(gitLines(entry, { ...activity, git: { ...clean, hasRemote: false } })).toEqual([{ tone: 'clean', text: 'Clean' }])
+})
+
+test('says when the Git state could not be read or may be out of date', () => {
+  expect(gitLines(entry, { root: entry.root, git: null, logsChangedAt: null })).toEqual([{ text: 'Could not read the Git state' }])
+  expect(gitLines(entry, { root: entry.root, git: { ...clean, unpushed: 1 }, logsChangedAt: null }, true)).toEqual([
+    { tone: 'unpushed', text: '1 commit not pushed' },
+    { text: 'May be out of date: Git could not be read just now' },
+  ])
+})
+
+test('uses an unknown tone until the Git state is known', () => {
+  expect(worktreeDetails(entry, undefined, false, 0).tone).toBe('unknown')
+  expect(worktreeDetails(entry, { root: entry.root, git: null, logsChangedAt: null }, false, 0).tone).toBe('unknown')
+})
+
+test('says when a worktree has no log files yet', () => {
+  const details = worktreeDetails(entry, { root: entry.root, git: clean, logsChangedAt: null }, false, 0)
+  expect(details.logLine).toBe('No log files yet')
+  expect(details.elapsed).toBeNull()
+})
+
+test.each([
+  [HOUR_MS - 1, 'fresh'],
+  [HOUR_MS, 'recent'],
+  [DAY_MS - 1, 'recent'],
+  [DAY_MS, 'old'],
+])('colours a log age of %i ms as %s', (elapsed, tone) => {
+  expect(ageTone(elapsed)).toBe(tone)
 })

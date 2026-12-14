@@ -40,6 +40,16 @@ impl WorktreeEntry {
 }
 
 pub fn git(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
+    String::from_utf8(run_git(folder, args)?)
+        .map_err(|_| "Git returned a path or branch with invalid UTF-8.".into())
+}
+
+/// Runs Git like `git`, but replaces invalid UTF-8 instead of failing, for output whose paths are only counted.
+pub fn git_lossy(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
+    Ok(String::from_utf8_lossy(&run_git(folder, args)?).into_owned())
+}
+
+fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
     let output = Command::new("git")
         .current_dir(folder)
         .args(args)
@@ -52,8 +62,7 @@ pub fn git(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    String::from_utf8(output.stdout)
-        .map_err(|_| "Git returned a path or branch with invalid UTF-8.".into())
+    Ok(output.stdout)
 }
 
 pub fn open(folder: &Path) -> Result<Repository, String> {

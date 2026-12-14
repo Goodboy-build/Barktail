@@ -26,6 +26,8 @@ pub struct GitState {
     conflicted: u32,
     /// Commits that are not on the upstream branch, or on any remote when there is none.
     unpushed: u32,
+    /// Whether the repository has a remote, so a clean worktree can be called pushed.
+    has_remote: bool,
 }
 
 struct Status {
@@ -82,7 +84,8 @@ fn has_remotes(common_dir: &Path) -> bool {
 
 fn git_state(root: &Path, has_remotes: bool) -> Result<GitState, String> {
     // Optional locks would make a background refresh compete with the user's own Git commands.
-    let output = repository::git(
+    // Only the record kinds are read, so a file name that isn't valid UTF-8 must not fail the read.
+    let output = repository::git_lossy(
         root,
         &[
             "--no-optional-locks".as_ref(),
@@ -98,6 +101,7 @@ fn git_state(root: &Path, has_remotes: bool) -> Result<GitState, String> {
         has_upstream,
         has_commits,
     } = parse_status(&output);
+    state.has_remote = has_remotes || has_upstream;
 
     if !has_upstream && has_commits && has_remotes {
         let count = repository::git(
@@ -232,6 +236,7 @@ mod tests {
                 untracked: 2,
                 conflicted: 1,
                 unpushed: 2,
+                has_remote: false,
             }
         );
     }
@@ -271,8 +276,23 @@ mod tests {
                 untracked: 1,
                 conflicted: 0,
                 unpushed: 2,
+                has_remote: true,
             }
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn counts_files_whose_names_are_not_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let fixture = tempdir().unwrap();
+        let root = fixture.path();
+        run(root, &["init", "-b", "main"]);
+        fs::write(root.join(OsStr::from_bytes(b"latin1-\xe9.txt")), "new").unwrap();
+
+        let state = git_state(root, false).unwrap();
+        assert_eq!(state.untracked, 1);
     }
 
     #[test]

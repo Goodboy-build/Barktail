@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Repository, WorktreeActivity } from './project-types'
 
 const REFRESH_INTERVAL_MS = 10_000
+// A Git call that never answers must not hold back every later refresh.
+const READ_TIMEOUT_MS = 30_000
 
 export type ActivityByRoot = Partial<Record<string, WorktreeActivity>>
 
@@ -10,6 +12,13 @@ type ActivityState = {
   activity: ActivityByRoot
   /** Repositories whose last read failed, by common dir. */
   failed: string[]
+}
+
+function withTimeout<T>(promise: Promise<T>) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('Git took too long to answer')), READ_TIMEOUT_MS)
+    promise.then(resolve, reject).finally(() => window.clearTimeout(timer))
+  })
 }
 
 /** Reads each worktree's Git state and log age, and keeps them fresh while Barktail is visible. */
@@ -23,7 +32,8 @@ export function useWorktreeActivity(repositories: Repository[]) {
 
   const read = useEffectEvent(() => Promise.all(available.map(async (repository) => ({
     repository,
-    entries: await invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }).catch(() => null)
+    entries: await withTimeout(invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }))
+      .catch(() => null)
   }))))
 
   useEffect(() => {

@@ -15,6 +15,8 @@ export type GitState = {
   untracked: number
   conflicted: number
   unpushed: number
+  /** Whether the repository has a remote, so a clean worktree can be called pushed. */
+  hasRemote: boolean
 }
 
 export type WorktreeActivity = {
