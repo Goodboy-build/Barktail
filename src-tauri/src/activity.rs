@@ -277,7 +277,8 @@ mod tests {
 
     #[test]
     fn finds_when_logs_last_changed() {
-        let fixture = tempdir().unwrap();
+        // Log discovery rejects symlinked folders, and macOS keeps temp dirs under the /var symlink.
+        let fixture = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
         let logs = fixture.path().join("logs");
         assert_eq!(logs_changed_at(&logs), None);
 
