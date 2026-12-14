@@ -5,9 +5,11 @@ import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from './add-repository-button'
 import { ProjectActions } from './project-actions'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from './project-types'
-import { isClean, isRecentlyActive, useWorktreeActivity } from './use-worktree-activity'
+import { useWorktreeActivity } from './use-worktree-activity'
 import { OtherWorktrees } from './other-worktrees'
 import { WorktreeRow } from './worktree-row'
+import { isClean, isRecentlyActive, type WorktreeDetails } from './worktree-status'
+import { WorktreeTooltip } from './worktree-tooltip'
 
 /** Which worktrees sit in Recently active, in order, and which are clean enough to fold away. */
 interface Placement {
@@ -49,6 +51,7 @@ export function WorktreeSidebar({
   onRemove
 }: WorktreeSidebarProps) {
   const { activity, failed, checkedAt } = useWorktreeActivity(repositories)
+  const [rowTooltip] = useState(() => Tooltip.createHandle<WorktreeDetails>())
   const latest: Placement = {
     recent: Object.values(activity)
       .flatMap((entry) => (entry && isRecentlyActive(checkedAt, entry) ? [entry] : []))
@@ -114,6 +117,7 @@ export function WorktreeSidebar({
                 activity={activity[entry.root]}
                 unreadable={!!unavailable || failed.includes(commonDir)}
                 now={checkedAt}
+                tooltip={rowTooltip}
                 selected={entry.root === selectedHere}
                 disabled={busy || !!unavailable}
                 onSelect={() => onSelect(commonDir, entry.root)}
@@ -186,6 +190,7 @@ export function WorktreeSidebar({
             )
           })}
         </nav>
+        <WorktreeTooltip handle={rowTooltip} />
       </Tooltip.Provider>
       <div className='shrink-0 border-t border-border p-2'>
         <AddRepositoryButton

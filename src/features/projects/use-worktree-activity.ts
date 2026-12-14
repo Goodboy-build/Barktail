@@ -2,29 +2,14 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { Repository, WorktreeActivity } from './project-types'
 
-const REFRESH_INTERVAL = 10_000
-
-export const MINUTE = 60_000
-export const HOUR = 60 * MINUTE
-export const DAY = 24 * HOUR
+const REFRESH_INTERVAL_MS = 10_000
 
 export type ActivityByRoot = Partial<Record<string, WorktreeActivity>>
 
-interface ActivityState {
+type ActivityState = {
   activity: ActivityByRoot
   /** Repositories whose last read failed, by common dir. */
   failed: string[]
-}
-
-/** Logs that changed within a day count as recently active. */
-export function isRecentlyActive(now: number, activity?: WorktreeActivity) {
-  return activity?.logsChangedAt != null && now - activity.logsChangedAt < DAY
-}
-
-/** A worktree is clean once Git reports nothing uncommitted, untracked or unpushed. */
-export function isClean(activity?: WorktreeActivity) {
-  const git = activity?.git
-  return !!git && git.staged + git.unstaged + git.untracked + git.conflicted + git.unpushed === 0
 }
 
 /** Reads each worktree's Git state and log age, and keeps them fresh while Barktail is visible. */
@@ -72,7 +57,7 @@ export function useWorktreeActivity(repositories: Repository[]) {
     }
 
     void refresh()
-    const timer = window.setInterval(refresh, REFRESH_INTERVAL)
+    const timer = window.setInterval(refresh, REFRESH_INTERVAL_MS)
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     return () => {

@@ -45,3 +45,18 @@ export function canOpen(entry: WorktreeEntry) {
 export function gitWorktreeLabel(entry: WorktreeEntry) {
   return entry.detached ? 'Detached HEAD' : entry.branch ?? 'Worktree'
 }
+
+function folderName(root: string) {
+  return root.split(/[\\/]/).filter(Boolean).pop() ?? root
+}
+
+/** The sidebar title: a custom name, else the branch without its first segment, else the folder. */
+export function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePreferences) {
+  if (preferences?.name) {
+    return preferences.name
+  }
+  if (entry.detached || !entry.branch) {
+    return folderName(entry.root)
+  }
+  return entry.branch.slice(entry.branch.indexOf('/') + 1) || entry.branch
+}
