@@ -14,7 +14,6 @@ import {
 import { DAY, HOUR, MINUTE } from './use-worktree-activity'
 import { WorktreeActions } from './worktree-actions'
 
-
 const stateColors = {
   changes: 'text-(--git-changes)',
   staged: 'text-(--git-staged)',
