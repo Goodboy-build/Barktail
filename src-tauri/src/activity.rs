@@ -7,13 +7,11 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-/// What changed in a worktree, shown next to it in the sidebar.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeActivity {
     root: PathBuf,
     git: Option<GitState>,
-    /// Milliseconds since the Unix epoch when a log file last changed.
     logs_changed_at: Option<u64>,
 }
 
@@ -24,9 +22,7 @@ pub struct GitState {
     unstaged: u32,
     untracked: u32,
     conflicted: u32,
-    /// Commits that are not on the upstream branch, or on any remote when there is none.
     unpushed: u32,
-    /// Whether the repository has a remote, so a clean worktree can be called pushed.
     has_remote: bool,
 }
 
@@ -48,7 +44,6 @@ pub fn collect(
     let log_directories = settings.log_directories(common_dir, &roots)?;
     let has_remotes = has_remotes(common_dir);
 
-    // Each worktree runs its own Git processes, so read them side by side.
     Ok(thread::scope(|scope| {
         let readers = roots
             .into_iter()
@@ -153,7 +148,6 @@ fn parse_status(output: &str) -> Status {
                     status.state.unstaged += 1;
                 }
                 if kind == "2" {
-                    // A rename or copy is followed by the original path.
                     fields.next();
                 }
             }
@@ -297,7 +291,6 @@ mod tests {
 
     #[test]
     fn finds_when_logs_last_changed() {
-        // Log discovery rejects symlinked folders, and macOS keeps temp dirs under the /var symlink.
         let fixture = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
         let logs = fixture.path().join("logs");
         assert_eq!(logs_changed_at(&logs), None);

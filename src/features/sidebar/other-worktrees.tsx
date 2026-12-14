@@ -9,11 +9,8 @@ const STORAGE_PREFIX = 'barktail.showCleanWorktrees:'
 interface OtherWorktreesProps {
   repositoryId: string
   entries: WorktreeEntry[]
-  /** False when Other worktrees is the project's only group: then nothing is folded and no heading shows. */
   foldable: boolean
-  /** The list's accessible name while the heading is hidden. */
   listLabel: string
-  /** The worktree open in the active pane, which stays listed even when it's clean. */
   selectedRoot?: string
   isClean: (entry: WorktreeEntry) => boolean
   render: (entry: WorktreeEntry) => ReactNode
@@ -27,7 +24,6 @@ function readOpen(repositoryId: string) {
   }
 }
 
-/** Other worktrees, with the clean ones folded away so unfinished work stays in view. */
 export function OtherWorktrees({ repositoryId, entries, foldable, listLabel, selectedRoot, isClean, render }: OtherWorktreesProps) {
   const [open, setOpen] = useState(() => readOpen(repositoryId))
   const clean = foldable ? entries.filter((entry) => entry.root !== selectedRoot && isClean(entry)) : []
@@ -39,7 +35,7 @@ export function OtherWorktrees({ repositoryId, entries, foldable, listLabel, sel
     try {
       localStorage.setItem(STORAGE_PREFIX + repositoryId, String(next))
     } catch {
-      // The section still toggles when storage is unavailable.
+      // Folding still works without storage, it just isn't remembered.
     }
   }
 

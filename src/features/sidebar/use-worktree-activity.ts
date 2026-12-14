@@ -9,7 +9,6 @@ const READ_TIMEOUT_MS = 30_000
 
 type ActivityState = {
   activity: ActivityByRoot
-  /** Repositories whose last read failed, by common dir. */
   failed: string[]
 }
 
@@ -20,7 +19,6 @@ function withTimeout<T>(promise: Promise<T>) {
   })
 }
 
-/** Reads each worktree's Git state and log age, and keeps them fresh while Barktail is visible. */
 export function useWorktreeActivity(repositories: Repository[]) {
   const [state, setState] = useState<ActivityState>({ activity: {}, failed: [] })
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
@@ -49,7 +47,6 @@ export function useWorktreeActivity(repositories: Repository[]) {
         if (cancelled) {
           return
         }
-        // A failed read keeps the repository's last known state instead of dropping its rows.
         setState((previous) => ({
           activity: Object.fromEntries(next.flatMap(({ repository, entries }) => entries
             ? entries.map((entry) => [entry.root, entry])

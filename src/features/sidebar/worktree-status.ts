@@ -13,18 +13,15 @@ export type DetailLine = {
   text: string
 }
 
-/** What a worktree row shows, and the details its tooltip adds. */
 export type WorktreeDetails = {
   heading: string
   status?: string
   lines: DetailLine[]
   logLine: string | null
   tone: GitTone
-  /** Milliseconds since the newest log file changed, or null without log files. */
   elapsed: number | null
 }
 
-/** Tailwind classes per Git tone: the row icon's colour and the tooltip dot's fill. */
 export const gitToneClasses: Record<GitTone, { icon: string, dot: string }> = {
   changes: { icon: 'text-(--git-changes)', dot: 'bg-(--git-changes)' },
   staged: { icon: 'text-(--git-staged)', dot: 'bg-(--git-staged)' },
@@ -53,7 +50,6 @@ function folderName(root: string) {
   return root.split(/[\\/]/).filter(Boolean).pop() ?? root
 }
 
-/** The sidebar title: a custom name, else the branch without its first segment, else the folder. */
 export function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePreferences) {
   if (preferences?.name) {
     return preferences.name
@@ -64,7 +60,6 @@ export function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePrefer
   return entry.branch.slice(entry.branch.indexOf('/') + 1) || entry.branch
 }
 
-/** Logs that changed within a day count as recently active. */
 export function isRecentlyActive(now: number, activity?: WorktreeActivity) {
   return activity?.logsChangedAt != null && now - activity.logsChangedAt < DAY_MS
 }
@@ -82,12 +77,10 @@ export function gitTone(git: GitState): GitTone {
   return 'clean'
 }
 
-/** A worktree is clean once Git reports nothing uncommitted, untracked or unpushed. */
 export function isClean(activity?: WorktreeActivity) {
   return !!activity?.git && gitTone(activity.git) === 'clean'
 }
 
-/** Where each worktree belongs right now, from the latest activity read. */
 export function placementOf(activity: ActivityByRoot, now: number): Placement {
   const entries = Object.values(activity).flatMap((entry) => entry ? [entry] : [])
   return {
@@ -99,7 +92,6 @@ export function placementOf(activity: ActivityByRoot, now: number): Placement {
   }
 }
 
-/** Splits a project's worktrees into Pinned, Recently active (in placement order) and the rest. */
 export function groupWorktrees(
   worktrees: WorktreeEntry[],
   preferences: Partial<Record<string, WorktreePreferences>> | undefined,
@@ -165,19 +157,16 @@ export function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity, unre
   }
   const lines = describeGit(entry, git)
   if (unreadable) {
-    // The last read of this repository failed, so these lines come from an earlier one.
     lines.push({ text: 'May be out of date: Git could not be read just now' })
   }
   return lines
 }
 
-/** A compact age for the row, such as "now", "5m", "3h" or "2d". */
 export function shortAge(elapsed: number) {
   const unit = AGE_UNITS.find(({ ms }) => elapsed >= ms)
   return unit ? Math.floor(elapsed / unit.ms) + unit.short : 'now'
 }
 
-/** A spelled-out age for the tooltip and screen readers, such as "5 minutes ago". */
 export function longAge(elapsed: number) {
   const unit = AGE_UNITS.find(({ ms }) => elapsed >= ms)
   return unit ? plural(Math.floor(elapsed / unit.ms), unit.one, unit.many) + ' ago' : 'just now'

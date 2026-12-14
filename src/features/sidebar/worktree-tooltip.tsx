@@ -6,7 +6,6 @@ interface WorktreeTooltipProps {
   handle: Tooltip.Handle<WorktreeDetails>
 }
 
-/** One tooltip shared by every worktree row, showing the hovered row's branch, Git state and log age. */
 export function WorktreeTooltip({ handle }: WorktreeTooltipProps) {
   return (
     <Tooltip.Root handle={handle}>

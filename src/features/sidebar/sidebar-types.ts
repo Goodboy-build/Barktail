@@ -4,7 +4,6 @@ export type GitState = {
   untracked: number
   conflicted: number
   unpushed: number
-  /** Whether the repository has a remote, so a clean worktree can be called pushed. */
   hasRemote: boolean
 }
 
@@ -14,7 +13,6 @@ export type WorktreeActivity = {
   logsChangedAt: number | null
 }
 
-/** Which worktrees sit in Recently active, newest first, and which are clean enough to fold away. */
 export type Placement = {
   recent: string[]
   clean: string[]

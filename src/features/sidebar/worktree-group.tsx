@@ -4,20 +4,15 @@ import type { WorktreeEntry } from '@/features/projects/project-types'
 
 interface WorktreeGroupProps {
   label: string
-  /** False when the project has only one group, which then needs no heading. */
   showLabel: boolean
-  /** The list's accessible name while the heading is hidden. */
   listLabel: string
   entries: WorktreeEntry[]
   render: (entry: WorktreeEntry) => ReactNode
   children?: ReactNode
 }
 
-/**
- * One group of worktree rows. It renders the same elements whether or not the heading shows, so a
- * project gaining or losing a group doesn't remount the rows and drop keyboard focus.
- */
 export function WorktreeGroup({ label, showLabel, listLabel, entries, render, children }: WorktreeGroupProps) {
+  // The same elements render with or without the heading, so rows keep focus when a project gains a group.
   return (
     <section aria-label={showLabel ? label : undefined}>
       {showLabel && (

@@ -20,7 +20,6 @@ interface WorktreeRowProps {
   entry: WorktreeEntry
   preferences?: WorktreePreferences
   activity?: WorktreeActivity
-  /** The repository's Git state couldn't be read, so a missing state won't arrive. */
   unreadable: boolean
   now: number
   tooltip: Tooltip.Handle<WorktreeDetails>

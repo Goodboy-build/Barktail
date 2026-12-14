@@ -14,11 +14,9 @@ interface ProjectSectionProps {
   preferences?: Partial<Record<string, WorktreePreferences>>
   activity: ActivityByRoot
   placement: Placement
-  /** The project's last Git read failed, or the repository is unavailable. */
   unreadable: boolean
   now: number
   tooltip: Tooltip.Handle<WorktreeDetails>
-  /** The worktree open in the active pane, when it belongs to this project. */
   selectedRoot?: string
   busy: boolean
   onSelect: (root: string) => void
@@ -31,7 +29,6 @@ interface ProjectSectionProps {
   onRemove: () => void
 }
 
-/** One project in the sidebar: its header and its worktrees, grouped into Pinned, Recently active and Other. */
 export function ProjectSection({
   repository,
   preferences,

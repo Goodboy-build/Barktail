@@ -9,7 +9,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Longer than any healthy Git call here, short enough that a hung one doesn't pile up.
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Serialize)]
@@ -50,7 +49,6 @@ pub fn git(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
         .map_err(|_| "Git returned a path or branch with invalid UTF-8.".into())
 }
 
-/// Runs Git like `git`, but replaces invalid UTF-8 instead of failing, for output whose paths are only counted.
 pub fn git_lossy(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&run_git(folder, args)?).into_owned())
 }
@@ -70,8 +68,6 @@ fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 
-/// Runs a command and kills it once it outlives the timeout, so a hung Git can't keep a thread and
-/// a process alive on every sidebar refresh.
 fn run_with_timeout(mut command: Command, timeout: Duration) -> io::Result<Output> {
     let mut child = command
         .stdin(Stdio::null())
