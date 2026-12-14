@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { worktreeTitle, type WorktreeEntry } from '../project-types'
+import { worktreeTitle, type WorktreeEntry } from '@/features/projects/project-types'
 import {
   DAY_MS,
   HOUR_MS,

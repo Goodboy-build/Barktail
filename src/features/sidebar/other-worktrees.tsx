@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import type { WorktreeEntry } from './project-types'
+import type { WorktreeEntry } from '@/features/projects/project-types'
 
 const STORAGE_PREFIX = 'barktail.showCleanWorktrees:'
 

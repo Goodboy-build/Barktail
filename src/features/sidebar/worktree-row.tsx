@@ -9,7 +9,7 @@ import {
   type WorktreeActivity,
   type WorktreeEntry,
   type WorktreePreferences
-} from './project-types'
+} from '@/features/projects/project-types'
 import { WorktreeActions } from './worktree-actions'
 import {
   ageToneClasses,

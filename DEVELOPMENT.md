@@ -64,7 +64,7 @@ Barktail uses Tauri 2, Rust, React, TypeScript, and Vite.
 
 ## Frontend conventions
 
-- Keep project, log, and log settings code in their respective folders under `src/features/`. Shared UI lives in `src/components/`.
+- Keep project, sidebar, log, and log settings code in their respective folders under `src/features/`. Shared UI lives in `src/components/`.
 - Name frontend files in `src/` with kebab-case, such as `worktree-sidebar.tsx`. Keep React component names in PascalCase.
 - Use single quotes in JavaScript, TypeScript, and JSX. Omit optional semicolons.
 - Run `pnpm lint` to check frontend code, including TypeScript and React Hooks rules. Run `pnpm lint:fix` to apply automatic fixes.

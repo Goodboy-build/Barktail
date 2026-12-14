@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import type { Repository, WorktreeActivity } from './project-types'
+import type { Repository, WorktreeActivity } from '@/features/projects/project-types'
 
 const REFRESH_INTERVAL_MS = 10_000
 // A Git call that never answers must not hold back every later refresh.

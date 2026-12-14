@@ -1,4 +1,4 @@
-import { canOpen, gitWorktreeLabel, type GitState, type WorktreeActivity, type WorktreeEntry } from './project-types'
+import { canOpen, gitWorktreeLabel, type GitState, type WorktreeActivity, type WorktreeEntry } from '@/features/projects/project-types'
 
 export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
