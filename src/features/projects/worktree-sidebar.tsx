@@ -1,5 +1,6 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { FolderGit2, GitFork } from 'lucide-react'
+import { useState } from 'react'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from './add-repository-button'
 import { ProjectActions } from './project-actions'
@@ -42,6 +43,13 @@ export function WorktreeSidebar({
   onRemove
 }: WorktreeSidebarProps) {
   const { activity, checkedAt } = useWorktreeActivity(repositories)
+  // While the pointer is over the sidebar, keep Recently active as it was so rows never move under it.
+  const [heldRecent, setHeldRecent] = useState<string[] | null>(null)
+  const latestRecent = Object.values(activity)
+    .flatMap((entry) => (entry && isRecentlyActive(checkedAt, entry) ? [entry] : []))
+    .sort((a, b) => (b.logsChangedAt ?? 0) - (a.logsChangedAt ?? 0))
+    .map((entry) => entry.root)
+  const recentOrder = heldRecent ?? latestRecent
 
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
@@ -56,13 +64,17 @@ export function WorktreeSidebar({
         <nav
           className='min-h-0 flex-1 overflow-y-auto'
           aria-label='Projects and worktrees'
+          onPointerEnter={() => setHeldRecent(latestRecent)}
+          onPointerLeave={() => setHeldRecent(null)}
         >
           {repositories.map((repository) => {
             const { commonDir, name, worktrees, unavailable } = repository
             const preferences = worktreePreferences[commonDir]
             const pinned = worktrees.filter((entry) => preferences?.[entry.root]?.pinned)
             const unpinned = worktrees.filter((entry) => !preferences?.[entry.root]?.pinned)
-            const recent = unpinned.filter((entry) => isRecentlyActive(checkedAt, activity[entry.root]))
+            const recent = unpinned
+              .filter((entry) => recentOrder.includes(entry.root))
+              .sort((a, b) => recentOrder.indexOf(a.root) - recentOrder.indexOf(b.root))
             const other = unpinned.filter((entry) => !recent.includes(entry))
             const groups = [
               { label: 'Pinned', entries: pinned },
