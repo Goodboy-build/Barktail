@@ -29,13 +29,6 @@ const dotColors = {
   clean: 'bg-muted-foreground',
 }
 
-const chipColors = {
-  changes: 'bg-(--git-changes)/22',
-  staged: 'bg-(--git-staged)/22',
-  unpushed: 'bg-(--git-unpushed)/22',
-  clean: '',
-}
-
 type GitTone = keyof typeof stateColors
 
 interface DetailLine {
@@ -220,9 +213,10 @@ export function WorktreeRow({
             disabled={disabled || !canOpen(entry)}
             onClick={onSelect}
           >
-            <span className={cn('-mx-[3px] flex shrink-0 rounded-[5px] p-[3px]', stateColors[tone], chipColors[tone])}>
-              <Icon aria-hidden='true' />
-            </span>
+            <Icon
+              aria-hidden='true'
+              className={stateColors[tone]}
+            />
             <span
               className='min-w-0 flex-1 truncate'
               dir='auto'
