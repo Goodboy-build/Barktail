@@ -35,6 +35,7 @@
   --git-changes: #ff9d3d;
   --git-staged: #34d67a;
   --git-unpushed: #4f9dff;
+  --age-recent: #c8c8c8;
   --error: #f3a89a;
   --debug: #b0bfe0;
 }

@@ -154,7 +154,7 @@ function ageColor(elapsed: number) {
     return 'font-bold text-foreground'
   }
   if (elapsed < DAY) {
-    return 'text-[#c8c8c8]'
+    return 'text-(--age-recent)'
   }
   return 'text-muted-foreground'
 }
@@ -207,32 +207,33 @@ export function WorktreeRow({
       data-selected={selected ? '' : undefined}
     >
       <Tooltip.Root>
-        <Tooltip.Trigger render={<div />}>
-          <Button
+        <Tooltip.Trigger
+          render={<Button
             variant='ghost'
-            className='h-8 w-full justify-start gap-2 px-2 text-left [&_svg]:size-3.5 aria-[current=true]:text-primary'
-            aria-current={selected ? 'true' : undefined}
             disabled={disabled || !canOpen(entry)}
-            onClick={onSelect}
-          >
-            <Icon
-              aria-hidden='true'
-              className={stateColors[tone]}
-            />
+            focusableWhenDisabled
+          />}
+          aria-current={selected ? 'true' : undefined}
+          className='h-8 w-full justify-start gap-2 px-2 text-left [&_svg]:size-3.5 aria-[current=true]:text-primary aria-disabled:opacity-50'
+          onClick={onSelect}
+        >
+          <Icon
+            aria-hidden='true'
+            className={stateColors[tone]}
+          />
+          <span
+            className='min-w-0 flex-1 truncate'
+            dir='auto'
+          >{title}</span>
+          <span className='sr-only'>{', ' + summary}</span>
+          {elapsed != null && (
             <span
-              className='min-w-0 flex-1 truncate'
-              dir='auto'
-            >{title}</span>
-            <span className='sr-only'>{', ' + summary}</span>
-            {elapsed != null && (
-              <span
-                aria-hidden='true'
-                className={cn('w-7 shrink-0 text-right text-[11px] font-normal tabular-nums', ageColor(elapsed))}
-              >
-                {shortAge(elapsed)}
-              </span>
-            )}
-          </Button>
+              aria-hidden='true'
+              className={cn('w-7 shrink-0 text-right text-[11px] font-normal tabular-nums', ageColor(elapsed))}
+            >
+              {shortAge(elapsed)}
+            </span>
+          )}
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Positioner
@@ -242,7 +243,7 @@ export function WorktreeRow({
             className='z-30'
           >
             <Tooltip.Popup
-              className='grid w-64 gap-0.5 rounded-lg border border-border bg-card px-3 py-2.5 text-xs/[18px] shadow-lg'
+              className='popover-surface grid w-64 gap-0.5 rounded-lg border border-border bg-card px-3 py-2.5 text-xs/[18px] shadow-xl shadow-black/60'
             >
               <div
                 className='mb-1 font-semibold [overflow-wrap:anywhere]'
