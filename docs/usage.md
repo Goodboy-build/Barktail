@@ -35,7 +35,7 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 ## Read the live stream
 
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
-- Click **Watching … files** to find log files by path and show or hide individual sources. The bulk actions select or deselect every file, or just the matches when you search.
+- Click **Watching … files** and type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs as you type. While the filter is active, the bulk actions select or deselect only matching files. The filter stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
 - Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
 - **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.
 - Hover over a log line and click its clipboard icon to copy the line. Structured entries copy their original JSON.

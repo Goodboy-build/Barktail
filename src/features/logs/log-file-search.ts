@@ -1,0 +1,42 @@
+function matchesPathSegment(segment: string, parts: string[]) {
+  const prefix = parts[0]
+  if (parts.length === 1) {
+    return segment === prefix
+  }
+
+  const suffix = parts[parts.length - 1]
+  if (!segment.startsWith(prefix) || !segment.endsWith(suffix)) {
+    return false
+  }
+
+  let offset = prefix.length
+  for (let index = 1; index < parts.length - 1; index += 1) {
+    const part = parts[index]
+    const matchIndex = segment.indexOf(part, offset)
+    if (matchIndex === -1) {
+      return false
+    }
+    offset = matchIndex + part.length
+  }
+  return offset <= segment.length - suffix.length
+}
+
+export function createLogFileMatcher(search: string): (file: string) => boolean {
+  if (!search) {
+    return () => true
+  }
+  if (!search.includes('*')) {
+    return (file) => file.toLowerCase().includes(search)
+  }
+
+  // Allow the last path segment to continue past the text typed so far.
+  const pattern = (search + '*').split('/').map((segment) => segment.split(/\*+/))
+  return (file) => {
+    const segments = file.toLowerCase().split('/')
+    if (pattern.length === 1) {
+      return segments.some((segment) => matchesPathSegment(segment, pattern[0]))
+    }
+    return segments.length === pattern.length
+      && pattern.every((parts, index) => matchesPathSegment(segments[index], parts))
+  }
+}
