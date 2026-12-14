@@ -3,13 +3,8 @@ import { CircleDot, GitBranch, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { cn } from '@/lib/utils'
-import {
-  canOpen,
-  worktreeTitle,
-  type WorktreeActivity,
-  type WorktreeEntry,
-  type WorktreePreferences
-} from '@/features/projects/project-types'
+import { canOpen, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
+import type { WorktreeActivity } from './sidebar-types'
 import { WorktreeActions } from './worktree-actions'
 import {
   ageToneClasses,
@@ -17,6 +12,7 @@ import {
   gitToneClasses,
   shortAge,
   worktreeDetails,
+  worktreeTitle,
   type WorktreeDetails
 } from './worktree-status'
 

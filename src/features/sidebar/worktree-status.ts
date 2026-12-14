@@ -1,4 +1,5 @@
-import { canOpen, gitWorktreeLabel, type GitState, type WorktreeActivity, type WorktreeEntry } from '@/features/projects/project-types'
+import { canOpen, gitWorktreeLabel, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
+import type { GitState, WorktreeActivity } from './sidebar-types'
 
 export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
@@ -46,6 +47,21 @@ const AGE_UNITS = [
 
 function plural(count: number, one: string, many: string) {
   return count + ' ' + (count === 1 ? one : many)
+}
+
+function folderName(root: string) {
+  return root.split(/[\\/]/).filter(Boolean).pop() ?? root
+}
+
+/** The sidebar title: a custom name, else the branch without its first segment, else the folder. */
+export function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePreferences) {
+  if (preferences?.name) {
+    return preferences.name
+  }
+  if (entry.detached || !entry.branch) {
+    return folderName(entry.root)
+  }
+  return entry.branch.slice(entry.branch.indexOf('/') + 1) || entry.branch
 }
 
 /** Logs that changed within a day count as recently active. */

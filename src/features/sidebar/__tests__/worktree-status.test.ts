@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { worktreeTitle, type WorktreeEntry } from '@/features/projects/project-types'
+import type { WorktreeEntry } from '@/features/projects/project-types'
 import {
   DAY_MS,
   HOUR_MS,
@@ -11,7 +11,8 @@ import {
   isRecentlyActive,
   longAge,
   shortAge,
-  worktreeDetails
+  worktreeDetails,
+  worktreeTitle
 } from '../worktree-status'
 
 const entry: WorktreeEntry = {
