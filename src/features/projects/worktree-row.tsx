@@ -18,17 +18,24 @@ const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
 const stateColors = {
-  changes: 'text-(--warning)',
-  staged: 'text-(--live)',
-  unpushed: 'text-(--unpushed)',
+  changes: 'text-(--git-changes)',
+  staged: 'text-(--git-staged)',
+  unpushed: 'text-(--git-unpushed)',
   clean: 'text-muted-foreground',
 }
 
 const dotColors = {
-  changes: 'bg-(--warning)',
-  staged: 'bg-(--live)',
-  unpushed: 'bg-(--unpushed)',
+  changes: 'bg-(--git-changes)',
+  staged: 'bg-(--git-staged)',
+  unpushed: 'bg-(--git-unpushed)',
   clean: 'bg-muted-foreground',
+}
+
+const chipColors = {
+  changes: 'bg-(--git-changes)/22',
+  staged: 'bg-(--git-staged)/22',
+  unpushed: 'bg-(--git-unpushed)/22',
+  clean: '',
 }
 
 type GitTone = keyof typeof stateColors
@@ -220,10 +227,9 @@ export function WorktreeRow({
             disabled={disabled || !canOpen(entry)}
             onClick={onSelect}
           >
-            <Icon
-              aria-hidden='true'
-              className={stateColors[tone]}
-            />
+            <span className={cn('-mx-[3px] flex shrink-0 rounded-[5px] p-[3px]', stateColors[tone], chipColors[tone])}>
+              <Icon aria-hidden='true' />
+            </span>
             <span
               className='min-w-0 flex-1 truncate'
               dir='auto'
