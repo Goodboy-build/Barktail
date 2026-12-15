@@ -1,0 +1,21 @@
+website/README.md
+  s_afec2565e158c8::t_fb352866232c77 12-13
+vercel.json
+  s_afec2565e158c8::t_fb352866232c77 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8968c6f53ec496493a6bda7290d530037121f2f7ead32b4638a572cdf357a63f",
+  "prompts": {},
+  "sessions": {
+    "s_afec2565e158c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b20-0edb-73e0-9751-a85d65a1dce4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
