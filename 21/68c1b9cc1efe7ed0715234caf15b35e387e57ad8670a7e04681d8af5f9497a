@@ -1,0 +1,19 @@
+README.md
+  s_b7cfa8e4ca6585::t_7868cb8d00981d 7,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2168c1b9cc1efe7ed0715234caf15b35e387e57ad8670a7e04681d8af5f9497a",
+  "prompts": {},
+  "sessions": {
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
