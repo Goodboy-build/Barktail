@@ -1,0 +1,21 @@
+src-tauri/src/repository/tests.rs
+  s_baee846997387c::t_ba8ec08bfd4e6c 84-87
+src-tauri/src/activity/tests.rs
+  s_baee846997387c::t_ba8ec08bfd4e6c 99,107-125,128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "11e1e71f2318ae19ad8acd925fb2fc7a17f3e2db3aac366bba81dcb4b1211f87",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
