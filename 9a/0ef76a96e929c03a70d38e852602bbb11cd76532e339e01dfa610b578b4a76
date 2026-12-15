@@ -1,0 +1,125 @@
+src/features/sidebar/worktree-sidebar.tsx
+  s_b7cfa8e4ca6585::t_f0b5029aa99b0a 2,50,65,98
+  h_b13471b77746e9 59
+  s_b7cfa8e4ca6585::t_08f4ae52f50405 55-56,58,60-61
+  s_b7cfa8e4ca6585::t_a3628dcad11f53 57
+src/features/logs/cloud-log-details.tsx
+  s_b7cfa8e4ca6585::t_7e6fce99836549 3,5,22-28,71
+  s_b7cfa8e4ca6585::t_e1e61019b8d43e 4,13-14,17-20
+  s_b7cfa8e4ca6585::t_8d02bdd9d94f34 2
+  s_b7cfa8e4ca6585::t_8f4fd670e2a767 46-70,72-84
+  s_b7cfa8e4ca6585::t_e2aef4512946b1 1,39,44
+  s_b7cfa8e4ca6585::t_02b2a65e500b3d 34
+  s_2fcb35e8560e7b::t_38e1bd6455b16a 45
+src/features/logs/log-row.tsx
+  s_b7cfa8e4ca6585::t_7e6fce99836549 109-110
+  s_b7cfa8e4ca6585::t_0743d738ffc3b5 122-124,130
+  s_b7cfa8e4ca6585::t_6df2c6913c35a9 1,92,102-108,111-121,135
+  s_b7cfa8e4ca6585::t_fb27a78e398c2b 3-4,8,82-83,89,138-161
+  s_b7cfa8e4ca6585::t_f2bf71ae138ac9 6,84-85,91,188,191-192
+  s_b7cfa8e4ca6585::t_5976400fee1043 86,136
+src/features/logs/cloud-log-tree.tsx
+  s_b7cfa8e4ca6585::t_eb8a4bff3c03dc 57
+  s_b7cfa8e4ca6585::t_7e6fce99836549 1,35,91-101
+  s_b7cfa8e4ca6585::t_8d02bdd9d94f34 11,14,87,90
+  s_b7cfa8e4ca6585::t_e1e61019b8d43e 2-10,12-13,15-19,21-34,36-56,58-86,88,102-103
+  s_b7cfa8e4ca6585::t_e2aef4512946b1 20
+  s_b7cfa8e4ca6585::t_8f4fd670e2a767 89
+src/styles.css
+  s_b7cfa8e4ca6585::t_7e6fce99836549 168-171,173
+  s_b7cfa8e4ca6585::t_e1e61019b8d43e 175-176
+  s_b7cfa8e4ca6585::t_8f4fd670e2a767 94,167
+  s_b7cfa8e4ca6585::t_fa159aa2be6def 79,90,116-117,172
+  s_b7cfa8e4ca6585::t_50ccac23ce84e9 89
+  s_b7cfa8e4ca6585::t_fb27a78e398c2b 95-103,153-158
+  s_b7cfa8e4ca6585::t_ff86f39b632b4e 115,118-119
+  s_2fcb35e8560e7b::t_7ba601ff956d77 174
+src/features/logs/log-viewer.tsx
+  s_b7cfa8e4ca6585::t_f2bf71ae138ac9 5,18,29-33,35,46-49,52-58,147-148
+  s_b7cfa8e4ca6585::t_ff86f39b632b4e 106-107,112
+  s_b7cfa8e4ca6585::t_5976400fee1043 24-28,34
+  s_b7cfa8e4ca6585::t_02b2a65e500b3d 50-51,105,111,113-115,117-120
+  s_b7cfa8e4ca6585::t_50ccac23ce84e9 36-45
+  s_b7cfa8e4ca6585::t_fb27a78e398c2b 4,7,13,16-17,78,127,145-146,154-164
+src/features/sidebar/worktree-row.tsx
+  s_b7cfa8e4ca6585::t_f0b5029aa99b0a 3,25,64,98
+src/features/sidebar/worktree-tooltip.tsx
+  s_b7cfa8e4ca6585::t_f0b5029aa99b0a 1,6,11,13-35,37
+src/features/logs/cloud-log-actions.tsx
+  s_b7cfa8e4ca6585::t_7e6fce99836549 68
+  s_b7cfa8e4ca6585::t_e2aef4512946b1 1-67,69-90
+src/features/logs/log-source-picker.tsx
+  s_b7cfa8e4ca6585::t_0781ad2673d7d7 48,55,58
+  s_b7cfa8e4ca6585::t_c6e79e02f9d3ef 7,33,129,146,149,164-170,172
+src-tauri/src/settings.rs
+  s_b7cfa8e4ca6585::t_c55c3ab9e25799 226,235,241-249,255,575,843-851,892,897,901
+src/features/logs/log-source-display-menu.tsx
+  s_b7cfa8e4ca6585::t_297973ff5343c6 1-62
+src/features/logs/worktree-log-panel.tsx
+  s_b7cfa8e4ca6585::t_0781ad2673d7d7 1,47,73,77,85,124,130,139
+  s_b7cfa8e4ca6585::t_232a15952e6b20 76,86
+  s_b7cfa8e4ca6585::t_c6e79e02f9d3ef 4,71,78-79,90-106,161-162,175-177,198
+  s_b7cfa8e4ca6585::t_ef56dc8d7097de 2,46,80-84,87-89,160,163-174,178
+  s_b7cfa8e4ca6585::t_297973ff5343c6 6,151,155-159,190
+src/components/ui/tooltip.tsx
+  s_b7cfa8e4ca6585::t_8b4a4fc2ed2699 1-6,12,22-28,31-37,74-83
+  s_b7cfa8e4ca6585::t_c6e79e02f9d3ef 7-11,13-21,29-30,38-73,84-90
+docs/usage.md
+  s_b7cfa8e4ca6585::t_fb27a78e398c2b 48,59
+  s_b7cfa8e4ca6585::t_50ccac23ce84e9 55
+src/features/logs/use-log-streams.ts
+  s_b7cfa8e4ca6585::t_c55c3ab9e25799 14-15
+src/features/logs/cloud-logging.ts
+  s_b7cfa8e4ca6585::t_02b2a65e500b3d 33
+  s_b7cfa8e4ca6585::t_280b87c50f042f 13,16-22,27-32,34-50
+  s_ff3021c9be30ce::t_8dc9b55a0e9fb0 51
+src/barktail-app.tsx
+  s_b7cfa8e4ca6585::t_7d4fb1d8d521da 284
+src-tauri/src/cloud_logging.rs
+  s_b7cfa8e4ca6585::t_280b87c50f042f 34-63,149,209-221
+src/features/logs/log-types.ts
+  s_b7cfa8e4ca6585::t_c55c3ab9e25799 14-15,19,26
+src/features/sidebar/project-section.tsx
+  s_b7cfa8e4ca6585::t_f0b5029aa99b0a 2,19
+src/components/ui/dropdown-menu.tsx
+  s_b7cfa8e4ca6585::t_280b87c50f042f 1-3,6-8,10-14,17-72,83-84,105-111,114-117
+  s_b7cfa8e4ca6585::t_297973ff5343c6 9,15-16,73-78,80-82,85-87,89-104,112-113
+  s_b7cfa8e4ca6585::t_f58bde8e35bd0f 4-5,79,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a0ef76a96e929c03a70d38e852602bbb11cd76532e339e01dfa610b578b4a76",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_2fcb35e8560e7b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278fa-42bf-7f63-bf7b-7a8876afa4e0",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_ff3021c9be30ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27859-6694-7373-8bc9-3d8ef8ecf692",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
