@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { createTooltipHandle } from '@/components/ui/tooltip'
+
+import type { WorktreeDetails } from './worktree-status'
 import type { SplitLayout } from '@/features/logs/log-types'
-import { AddRepositoryButton } from '@/features/projects/add-repository-button'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/features/projects/project-types'
+
+import { createTooltipHandle } from '@/components/ui/tooltip'
+import { AddRepositoryButton } from '@/features/projects/add-repository-button'
+
 import { ProjectSection } from './project-section'
 import { SidebarSkeleton } from './sidebar-skeleton'
 import { useHeldPlacement } from './use-held-placement'
 import { useWorktreeActivity } from './use-worktree-activity'
-import type { WorktreeDetails } from './worktree-status'
 import { WorktreeTooltip } from './worktree-tooltip'
 
 const barktailIconUrl = new URL('../../../src-tauri/icons/icon.png?no-inline', import.meta.url).href
@@ -61,42 +64,44 @@ export function WorktreeSidebar({
         </span>
         <h1 className='text-lg font-semibold'>Barktail</h1>
       </header>
-      {loaded ? (
-        <>
-          <nav
-            className='min-h-0 flex-1 overflow-y-auto'
-            aria-label='Projects and worktrees'
-            {...holdHandlers}
-          >
-            {repositories.map((repository) => {
-              const { commonDir } = repository
-              return (
-                <ProjectSection
-                  key={commonDir}
-                  repository={repository}
-                  preferences={worktreePreferences[commonDir]}
-                  activity={activity}
-                  placement={placement}
-                  unreadable={!!repository.unavailable || failed.includes(commonDir)}
-                  now={checkedAt}
-                  tooltip={rowTooltip}
-                  selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
-                  busy={busy}
-                  onSelect={(root) => onSelect(commonDir, root)}
-                  onRename={(entry) => onRename(commonDir, entry)}
-                  onPin={(root, pinned) => onPin(commonDir, root, pinned)}
-                  onSplit={onSplit}
-                  onSettings={() => onSettings(repository)}
-                  onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
-                  onRefresh={() => onRefresh(commonDir)}
-                  onRemove={() => onRemove(commonDir)}
-                />
-              )
-            })}
-          </nav>
-          <WorktreeTooltip handle={rowTooltip} />
-        </>
-      ) : <SidebarSkeleton />}
+      {loaded
+        ? (
+          <>
+            <nav
+              className='min-h-0 flex-1 overflow-y-auto'
+              aria-label='Projects and worktrees'
+              {...holdHandlers}
+            >
+              {repositories.map((repository) => {
+                const { commonDir } = repository
+                return (
+                  <ProjectSection
+                    key={commonDir}
+                    repository={repository}
+                    preferences={worktreePreferences[commonDir]}
+                    activity={activity}
+                    placement={placement}
+                    unreadable={!!repository.unavailable || failed.includes(commonDir)}
+                    now={checkedAt}
+                    tooltip={rowTooltip}
+                    selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
+                    busy={busy}
+                    onSelect={(root) => onSelect(commonDir, root)}
+                    onRename={(entry) => onRename(commonDir, entry)}
+                    onPin={(root, pinned) => onPin(commonDir, root, pinned)}
+                    onSplit={onSplit}
+                    onSettings={() => onSettings(repository)}
+                    onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
+                    onRefresh={() => onRefresh(commonDir)}
+                    onRemove={() => onRemove(commonDir)}
+                  />
+                )
+              })}
+            </nav>
+            <WorktreeTooltip handle={rowTooltip} />
+          </>
+        )
+        : <SidebarSkeleton />}
       <div className='shrink-0 border-t border-border p-2'>
         <AddRepositoryButton
           className='w-full'

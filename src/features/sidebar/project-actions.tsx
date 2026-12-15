@@ -1,5 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { Ellipsis } from 'lucide-react'
+
 import { Button } from '@/components/ui/button'
 
 interface ProjectActionsProps {
@@ -16,10 +17,12 @@ export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: 
   return (
     <Menu.Root>
       <Menu.Trigger
-        render={<Button
-          variant='ghost'
-          size='icon'
-        />}
+        render={(
+          <Button
+            variant='ghost'
+            size='icon'
+          />
+        )}
         aria-label={'Project actions for ' + name}
         title='Project actions'
         disabled={busy}

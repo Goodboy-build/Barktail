@@ -1,8 +1,11 @@
 import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Tooltip, TooltipContent, createTooltipHandle } from '@/components/ui/tooltip'
-import { LogRow, type ExpandedLog, type LogDetailsUpdate } from './log-row'
+
 import type { LogLine, LogSourceDisplay } from './log-types'
+
+import { createTooltipHandle, Tooltip, TooltipContent } from '@/components/ui/tooltip'
+
+import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
 
 interface LogViewerProps {
   lines: LogLine[]

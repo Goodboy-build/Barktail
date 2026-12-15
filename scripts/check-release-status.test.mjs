@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+
 import { checkReleaseStatus } from './check-release-status.mjs'
 
 const repository = 'TriPSs/Barktail'

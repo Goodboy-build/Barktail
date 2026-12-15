@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, createDropdownMenuHandle } from '@/components/ui/dropdown-menu'
+
+import type { LogLine } from './log-types'
+
+import { createDropdownMenuHandle, DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+
 import { CloudLogActions } from './cloud-log-actions'
 import { CloudLogTree } from './cloud-log-tree'
-import { formatCloudLogValue, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue } from './cloud-logging'
+import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue, formatCloudLogValue } from './cloud-logging'
 import { LogText } from './log-text'
-import type { LogLine } from './log-types'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 interface CloudLogDetailsProps {
@@ -43,46 +46,50 @@ export function CloudLogDetails({ id, line, details, onChangeFields }: CloudLogD
           role='alert'
         >Could not copy the value to the clipboard.</p>
       )}
-      {detail ? (
-        <>
-          {continuation && (
-            <p className='px-3 pt-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere'>
-              <LogText text={continuation} />
-            </p>
-          )}
-          <CloudLogTree
-            value={detail.json}
-            expansion={details}
-            menu={valueMenu}
-            onChangeFields={onChangeFields}
-            actions={actions}
-          />
-          <DropdownMenu
-            handle={valueMenu}
-            modal={false}
-          >
-            {({ payload }) => payload && (
-              <DropdownMenuContent className='w-max'>
-                <DropdownMenuItem
-                  disabled={copyStatus === 'copying'}
-                  onClick={() => void copy(payload.kind === 'string' ? payload.value : formatCloudLogValue(payload))}
-                >Copy value</DropdownMenuItem>
-              </DropdownMenuContent>
+      {detail
+        ? (
+          <>
+            {continuation && (
+              <p className='px-3 pt-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere'>
+                <LogText text={continuation} />
+              </p>
             )}
-          </DropdownMenu>
-        </>
-      ) : (
-        <div className='flex items-start gap-2 p-2'>
-          {inspection && 'error' in inspection ? <p
-            className='wrap-anywhere text-xs text-(--error)'
-            role='alert'
-          >{inspection.error}</p> : <p
-            className='text-xs text-muted-foreground'
-            role='status'
-          >Loading entry…</p>}
-          {actions}
-        </div>
-      )}
+            <CloudLogTree
+              value={detail.json}
+              expansion={details}
+              menu={valueMenu}
+              onChangeFields={onChangeFields}
+              actions={actions}
+            />
+            <DropdownMenu
+              handle={valueMenu}
+              modal={false}
+            >
+              {({ payload }) => payload && (
+                <DropdownMenuContent className='w-max'>
+                  <DropdownMenuItem
+                    disabled={copyStatus === 'copying'}
+                    onClick={() => void copy(payload.kind === 'string' ? payload.value : formatCloudLogValue(payload))}
+                  >Copy value</DropdownMenuItem>
+                </DropdownMenuContent>
+              )}
+            </DropdownMenu>
+          </>
+        )
+        : (
+          <div className='flex items-start gap-2 p-2'>
+            {inspection && 'error' in inspection
+              ? <p
+                className='wrap-anywhere text-xs text-(--error)'
+                role='alert'
+              >{inspection.error}</p>
+              : <p
+                className='text-xs text-muted-foreground'
+                role='status'
+              >Loading entry…</p>}
+            {actions}
+          </div>
+        )}
     </section>
   )
 }

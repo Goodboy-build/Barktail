@@ -1,6 +1,8 @@
-import { useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { type MouseEvent, type PointerEvent, useRef, useState } from 'react'
+
 import type { LogPaneId } from './log-types'
-import { paneDropZone, type PaneDropZone } from './pane-layout'
+
+import { type PaneDropZone, paneDropZone } from './pane-layout'
 
 type DropTarget = { pane: LogPaneId, zone: PaneDropZone }
 

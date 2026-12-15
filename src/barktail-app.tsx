@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { GripHorizontal, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+
 import type { LogPaneId } from '@/features/logs/log-types'
+
+import { Button } from '@/components/ui/button'
 import { minimumPaneSize, type PaneLayout } from '@/features/logs/pane-layout'
 import { SplitLogPanes } from '@/features/logs/split-log-panes'
 import { usePaneDrag } from '@/features/logs/use-pane-drag'
@@ -10,9 +12,9 @@ import { canOpen, gitWorktreeLabel, type Repository, type WorktreeEntry } from '
 import { RenameWorktreeDialog } from '@/features/projects/rename-worktree-dialog'
 import { useWorkspace } from '@/features/projects/use-workspace'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
-import { WorktreeSidebar } from '@/features/sidebar/worktree-sidebar'
 import { LogDirectorySettings } from '@/features/settings/log-directory-settings'
-import { readLogSettings, useLogSettings, type SettingsChanges } from '@/features/settings/use-log-settings'
+import { readLogSettings, type SettingsChanges, useLogSettings } from '@/features/settings/use-log-settings'
+import { WorktreeSidebar } from '@/features/sidebar/worktree-sidebar'
 import { cn } from '@/lib/utils'
 
 const dropPreview = {
@@ -106,6 +108,36 @@ export function App() {
     const paneName = label ?? 'Empty log pane'
     const dropZone = paneDrag.target?.pane === pane ? paneDrag.target.zone : null
 
+    let content
+    if (stream && repository) {
+      content = (
+        <WorktreeLogPanel
+          key={stream.worktree.logDirectory}
+          worktree={stream.worktree}
+          status={stream.status}
+          lines={stream.lines}
+          busy={busy}
+          clearShortcutEnabled={pane === activePane && !settings.dialog && !renameTarget}
+          onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
+          onClear={() => workspace.clearPane(pane)}
+        />
+      )
+    } else if (split) {
+      content = (
+        <p className='grid flex-1 place-content-center p-2 text-center text-sm text-muted-foreground'>
+          {hasWorktrees ? 'Choose a worktree from the sidebar.' : 'No worktrees available.'}
+        </p>
+      )
+    } else {
+      content = (
+        <WorkspaceEmptyState
+          starting={workspace.starting}
+          hasProjects={repositories.length > 0}
+          hasWorktrees={hasWorktrees}
+        />
+      )
+    }
+
     return (
       <section
         key={pane}
@@ -186,28 +218,7 @@ export function App() {
             </Button>
           </div>
         )}
-        {stream && repository ? (
-          <WorktreeLogPanel
-            key={stream.worktree.logDirectory}
-            worktree={stream.worktree}
-            status={stream.status}
-            lines={stream.lines}
-            busy={busy}
-            clearShortcutEnabled={pane === activePane && !settings.dialog && !renameTarget}
-            onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
-            onClear={() => workspace.clearPane(pane)}
-          />
-        ) : split ? (
-          <p className='grid flex-1 place-content-center p-2 text-center text-sm text-muted-foreground'>
-            {hasWorktrees ? 'Choose a worktree from the sidebar.' : 'No worktrees available.'}
-          </p>
-        ) : (
-          <WorkspaceEmptyState
-            starting={workspace.starting}
-            hasProjects={repositories.length > 0}
-            hasWorktrees={hasWorktrees}
-          />
-        )}
+        {content}
       </section>
     )
   }
@@ -264,42 +275,44 @@ export function App() {
         >{workspace.error}</p>
       )}
 
-      {repositories.length > 0 ? (
-        <div className='flex min-h-0 flex-1'>
-          <WorktreeSidebar
-            repositories={repositories}
-            worktreePreferences={workspace.worktreePreferences}
-            activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
-            selectedRoot={activeStream?.worktree?.root}
-            busy={busy}
-            onAdd={workspace.addRepository}
-            onSelect={workspace.selectWorktree}
-            onRename={showRenameWorktree}
-            onPin={workspace.pinWorktree}
-            onSplit={workspace.openSplit}
-            onSettings={openLogSettings}
-            onWorktreeSettings={openLogSettings}
-            onRefresh={workspace.refreshWorktrees}
-            onRemove={workspace.removeRepository}
-          />
-          <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
-            <div
-              className='flex h-full'
-              style={{ minWidth: minimum?.width, minHeight: minimum?.height }}
-            >
-              {renderLayout(layout)}
+      {repositories.length > 0
+        ? (
+          <div className='flex min-h-0 flex-1'>
+            <WorktreeSidebar
+              repositories={repositories}
+              worktreePreferences={workspace.worktreePreferences}
+              activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
+              selectedRoot={activeStream?.worktree?.root}
+              busy={busy}
+              onAdd={workspace.addRepository}
+              onSelect={workspace.selectWorktree}
+              onRename={showRenameWorktree}
+              onPin={workspace.pinWorktree}
+              onSplit={workspace.openSplit}
+              onSettings={openLogSettings}
+              onWorktreeSettings={openLogSettings}
+              onRefresh={workspace.refreshWorktrees}
+              onRemove={workspace.removeRepository}
+            />
+            <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
+              <div
+                className='flex h-full'
+                style={{ minWidth: minimum?.width, minHeight: minimum?.height }}
+              >
+                {renderLayout(layout)}
+              </div>
             </div>
           </div>
-        </div>
-      ) : (
-        <WorkspaceEmptyState
-          starting={workspace.starting}
-          hasProjects={false}
-          hasWorktrees={false}
-          busy={busy}
-          onAdd={workspace.addRepository}
-        />
-      )}
+        )
+        : (
+          <WorkspaceEmptyState
+            starting={workspace.starting}
+            hasProjects={false}
+            hasWorktrees={false}
+            busy={busy}
+            onAdd={workspace.addRepository}
+          />
+        )}
     </main>
   )
 }

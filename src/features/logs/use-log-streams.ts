@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { Channel, invoke } from '@tauri-apps/api/core'
+
 import type { LogLine, LogPaneId, TailStatus, TailUpdate, ViewerChange, ViewerSettings, Worktree } from './log-types'
 
 const HISTORY_LIMIT = 3_000

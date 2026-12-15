@@ -4,6 +4,7 @@ import {
   type TooltipRootProps,
   type TooltipTriggerProps
 } from '@base-ui/react/tooltip'
+
 import { cn } from '@/lib/utils'
 
 const createTooltipHandle = TooltipPrimitive.createHandle
@@ -39,7 +40,8 @@ function TooltipTrigger<Payload>(props: TooltipTriggerProps<Payload>) {
 
 interface TooltipContentProps extends TooltipPrimitive.Popup.Props,
   Pick<TooltipPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>,
-  Pick<TooltipPrimitive.Portal.Props, 'keepMounted'> {}
+  Pick<TooltipPrimitive.Portal.Props, 'keepMounted'> {
+}
 
 function TooltipContent({
   className,
@@ -85,4 +87,4 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, createTooltipHandle, type TooltipHandle }
+export { createTooltipHandle, Tooltip, TooltipContent, type TooltipHandle, TooltipProvider, TooltipTrigger }

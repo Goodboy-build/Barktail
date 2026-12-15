@@ -3,8 +3,10 @@ import stylistic from '@stylistic/eslint-plugin'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import checkFile from 'eslint-plugin-check-file'
 import reactHooks from 'eslint-plugin-react-hooks'
+import simpleImportSort from 'eslint-plugin-simple-import-sort'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+
 import componentPropsInterface from './eslint-rules/component-props-interface.mjs'
 
 export default defineConfig(
@@ -12,7 +14,7 @@ export default defineConfig(
   {
     files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'],
     extends: [js.configs.recommended],
-    plugins: { '@stylistic': stylistic },
+    plugins: { '@stylistic': stylistic, 'simple-import-sort': simpleImportSort },
     rules: {
       curly: ['error', 'all'],
       '@stylistic/brace-style': ['error', '1tbs'],
@@ -21,7 +23,18 @@ export default defineConfig(
       '@stylistic/semi': ['error', 'never'],
       '@stylistic/quotes': ['error', 'single'],
       '@stylistic/jsx-quotes': ['error', 'prefer-single'],
-    },
+      'no-unneeded-ternary': ['error'],
+      'no-nested-ternary': ['error'],
+      'multiline-ternary': ['error', 'always-multiline'],
+      'operator-linebreak': ['error', 'before'],
+      'simple-import-sort/imports': [
+        'warn',
+        {
+          groups: [['^react', '^@?\\w'], ['^.*\\u0000$'], ['^'], ['^\\.']]
+        }
+      ],
+      'simple-import-sort/exports': 'warn'
+    }
   },
   {
     files: ['**/*.{jsx,tsx}'],
@@ -30,17 +43,26 @@ export default defineConfig(
       '@stylistic/jsx-first-prop-new-line': ['error', 'multiline-multiprop'],
       '@stylistic/jsx-max-props-per-line': ['error', { maximum: 1 }],
       '@stylistic/jsx-closing-bracket-location': ['error', 'line-aligned'],
-    },
+      '@stylistic/jsx-wrap-multilines': [
+        'error', {
+          declaration: 'ignore',
+          assignment: 'ignore',
+          return: 'ignore',
+          arrow: 'ignore',
+          prop: 'parens-new-line'
+        }]
+    }
   },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommended],
     rules: {
-      '@stylistic/member-delimiter-style': ['error', {
-        multiline: { delimiter: 'none', requireLast: false },
-        singleline: { delimiter: 'comma', requireLast: false },
-      }],
-    },
+      '@stylistic/member-delimiter-style': [
+        'error', {
+          multiline: { delimiter: 'none', requireLast: false },
+          singleline: { delimiter: 'comma', requireLast: false }
+        }]
+    }
   },
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
@@ -48,19 +70,20 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
     plugins: { 'check-file': checkFile },
     rules: {
-      'check-file/filename-naming-convention': ['error', {
-        'src/**/*.{js,jsx,ts,tsx}': 'KEBAB_CASE',
-      }, { ignoreMiddleExtensions: true }],
-    },
+      'check-file/filename-naming-convention': [
+        'error', {
+          'src/**/*.{js,jsx,ts,tsx}': 'KEBAB_CASE'
+        }, { ignoreMiddleExtensions: true }]
+    }
   },
   {
     files: ['src/**/*.tsx'],
     languageOptions: { parserOptions: { projectService: true } },
     plugins: { barktail: { rules: { 'component-props-interface': componentPropsInterface } } },
-    rules: { 'barktail/component-props-interface': 'error' },
+    rules: { 'barktail/component-props-interface': 'error' }
   },
   {
     files: ['eslint.config.mjs', 'vite.config.ts'],
-    languageOptions: { globals: globals.node },
-  },
+    languageOptions: { globals: globals.node }
+  }
 )

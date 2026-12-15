@@ -1,13 +1,16 @@
 import { useId, useMemo, useRef, useState } from 'react'
-import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
 import { useHotkeys } from 'react-hotkeys-hook'
+import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
+
+import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
+
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+
 import { createLogFileMatcher } from './log-file-search'
 import { LogSourceDisplayMenu } from './log-source-display-menu'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
-import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
 
 const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
   ? { label: '⌘K', keys: 'Meta+K' }
@@ -66,7 +69,12 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
     }
     return lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
   }, [lines, search, disabledFiles, matchesFile])
-  const warning = status?.kind === 'watching' ? status.warning : status?.kind === 'unavailable' ? status.message : null
+  let warning: string | null = null
+  if (status?.kind === 'watching') {
+    warning = status.warning
+  } else if (status?.kind === 'unavailable') {
+    warning = status.message
+  }
   const canClear = lines.length > 0
 
   useHotkeys('mod+k', onClear, {
@@ -98,10 +106,12 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
         <div className='flex min-w-0 items-center gap-1'>
           <Tooltip>
             <TooltipTrigger
-              render={<Button
-                variant='ghost'
-                size='icon'
-              />}
+              render={(
+                <Button
+                  variant='ghost'
+                  size='icon'
+                />
+              )}
               aria-label='Worktree paths'
               aria-describedby={pathsId}
               className='text-muted-foreground'
@@ -124,32 +134,34 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
               </dl>
             </TooltipContent>
           </Tooltip>
-          {files.length > 0 ? (
-            <LogSourcePicker
-              fileCount={files.length}
-              matchingFiles={matchingFiles}
-              visibleFileCount={visibleFileCount}
-              disabledFiles={disabledFiles}
-              query={query}
-              busy={busy}
-              triggerRef={filePickerTrigger}
-              onQueryChange={setQuery}
-              onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
-            />
-          ) : (
-            <p
-              ref={fileStatus}
-              role='status'
-              tabIndex={-1}
-              className='flex min-h-8 min-w-0 items-center gap-2'
-            >
-              <span
-                aria-hidden='true'
-                className='status-dot'
+          {files.length > 0
+            ? (
+              <LogSourcePicker
+                fileCount={files.length}
+                matchingFiles={matchingFiles}
+                visibleFileCount={visibleFileCount}
+                disabledFiles={disabledFiles}
+                query={query}
+                busy={busy}
+                triggerRef={filePickerTrigger}
+                onQueryChange={setQuery}
+                onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
               />
-              <span className='wrap-anywhere'>{statusLabel(status)}</span>
-            </p>
-          )}
+            )
+            : (
+              <p
+                ref={fileStatus}
+                role='status'
+                tabIndex={-1}
+                className='flex min-h-8 min-w-0 items-center gap-2'
+              >
+                <span
+                  aria-hidden='true'
+                  className='status-dot'
+                />
+                <span className='wrap-anywhere'>{statusLabel(status)}</span>
+              </p>
+            )}
           {search && (
             <Button
               variant='ghost'
@@ -180,12 +192,14 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
           {controls.map(({ label, Icon, pressed, disabled, shortcut, activate }) => (
             <Tooltip key={label}>
               <TooltipTrigger
-                render={<Button
-                  variant='ghost'
-                  size='icon'
-                  disabled={disabled}
-                  focusableWhenDisabled
-                />}
+                render={(
+                  <Button
+                    variant='ghost'
+                    size='icon'
+                    disabled={disabled}
+                    focusableWhenDisabled
+                  />
+                )}
                 aria-label={label}
                 aria-keyshortcuts={shortcut?.keys}
                 aria-pressed={pressed}
@@ -206,19 +220,21 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
         className='notice m-2'
         role='status'
       >{warning}</p>}
-      {visibleLines.length > 0 ? (
-        <LogViewer
-          lines={visibleLines}
-          firstRetainedLineId={lines[0].id}
-          follow={worktree.viewer.follow}
-          wrapLines={worktree.viewer.wrapLines}
-          sourceDisplay={worktree.viewer.sourceDisplay}
-        />
-      ) : status?.kind === 'watching' && (
-        <div className='log-empty'>
-          {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
-        </div>
-      )}
+      {visibleLines.length > 0
+        ? (
+          <LogViewer
+            lines={visibleLines}
+            firstRetainedLineId={lines[0].id}
+            follow={worktree.viewer.follow}
+            wrapLines={worktree.viewer.wrapLines}
+            sourceDisplay={worktree.viewer.sourceDisplay}
+          />
+        )
+        : status?.kind === 'watching' && (
+          <div className='log-empty'>
+            {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
+          </div>
+        )}
     </section>
   )
 }

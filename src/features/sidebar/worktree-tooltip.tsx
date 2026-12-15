@@ -1,5 +1,6 @@
 import { Tooltip, TooltipContent, type TooltipHandle } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+
 import { gitToneClasses, type WorktreeDetails } from './worktree-status'
 
 interface WorktreeTooltipProps {

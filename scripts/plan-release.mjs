@@ -1,8 +1,8 @@
+import { CommitParser } from 'conventional-commits-parser'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { stdout } from 'node:process'
 import { URL } from 'node:url'
-import { CommitParser } from 'conventional-commits-parser'
 import { inc, prerelease, rcompare, valid } from 'semver'
 
 const groups = [

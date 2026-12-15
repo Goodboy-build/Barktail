@@ -2,11 +2,14 @@ import { memo, useCallback, useId, useLayoutEffect, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import Anser from 'anser'
 import { Check, ChevronRight, Clipboard, ClipboardX, FileText } from 'lucide-react'
-import { TooltipTrigger, type TooltipHandle } from '@/components/ui/tooltip'
-import { CloudLogDetails } from './cloud-log-details'
-import { severityClass, type CloudLogDetail, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogInspection } from './cloud-logging'
-import { LogText } from './log-text'
+
 import type { LogLine, LogSourceDisplay } from './log-types'
+
+import { type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
+
+import { CloudLogDetails } from './cloud-log-details'
+import { type CloudLogDetail, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogInspection, severityClass } from './cloud-logging'
+import { LogText } from './log-text'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 const ENTRANCE_WINDOW_MS = 150
@@ -48,8 +51,15 @@ interface CopyLogLineProps {
 
 function CopyLogLine({ text }: CopyLogLineProps) {
   const { copy, status } = useClipboardCopy(2000)
-  const Icon = status === 'copied' ? Check : status === 'failed' ? ClipboardX : Clipboard
-  const feedback = status === 'copied' ? 'Line copied to clipboard' : status === 'failed' ? 'Could not copy line' : ''
+  let Icon = Clipboard
+  let feedback = ''
+  if (status === 'copied') {
+    Icon = Check
+    feedback = 'Line copied to clipboard'
+  } else if (status === 'failed') {
+    Icon = ClipboardX
+    feedback = 'Could not copy line'
+  }
 
   return (
     <button
@@ -220,10 +230,12 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         )}
         {sourceDisplay === 'icon' && (
           <TooltipTrigger
-            render={<span
-              role='img'
-              tabIndex={0}
-            />}
+            render={(
+              <span
+                role='img'
+                tabIndex={0}
+              />
+            )}
             handle={sourceTooltip}
             payload={line.source}
             aria-label={line.source}
@@ -236,28 +248,30 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
           </TooltipTrigger>
         )}
         <span className='log-message'>
-          {entry ? (
-            <>
-              <button
-                type='button'
-                className='mr-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
-                aria-label={'Log entry details for ' + line.source}
-                aria-expanded={expanded}
-                aria-controls={expanded ? detailsId : undefined}
-              >
-                <ChevronRight
-                  className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')}
-                  aria-hidden='true'
-                />
-              </button>
-              {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
-              {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
-              <LogText text={entry.message} />
-            </>
-          ) : <LogText
-            text={line.text}
-            highlightLevel
-          />}
+          {entry
+            ? (
+              <>
+                <button
+                  type='button'
+                  className='mr-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
+                  aria-label={'Log entry details for ' + line.source}
+                  aria-expanded={expanded}
+                  aria-controls={expanded ? detailsId : undefined}
+                >
+                  <ChevronRight
+                    className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')}
+                    aria-hidden='true'
+                  />
+                </button>
+                {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
+                {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
+                <LogText text={entry.message} />
+              </>
+            )
+            : <LogText
+              text={line.text}
+              highlightLevel
+            />}
         </span>
         <CopyLogLine text={line.text} />
       </div>

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
+
 import type { LogPaneId, SplitLayout, ViewerChange, Worktree } from '@/features/logs/log-types'
-import { firstPane, newLayoutId, removePane, replaceNode, splitPane, swapPanes, type PaneDropZone, type PaneLayout } from '@/features/logs/pane-layout'
+
+import { firstPane, newLayoutId, type PaneDropZone, type PaneLayout, removePane, replaceNode, splitPane, swapPanes } from '@/features/logs/pane-layout'
 import { useLogStreams } from '@/features/logs/use-log-streams'
+
 import { canOpen, type Repository, type WorktreeEntry, type WorktreePreferences, type WorktreePreferencesByProject } from './project-types'
 
 type Selection = Pick<Worktree, 'commonDir' | 'root'> & Partial<Pick<Worktree, 'logDirectory' | 'viewer'>>

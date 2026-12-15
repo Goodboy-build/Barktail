@@ -1,5 +1,6 @@
-import { canOpen, gitWorktreeLabel, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
 import type { ActivityByRoot, GitState, Placement, WorktreeActivity } from './sidebar-types'
+
+import { canOpen, gitWorktreeLabel, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
 
 export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
@@ -179,11 +180,12 @@ export function ageTone(elapsed: number): AgeTone {
 export function worktreeDetails(entry: WorktreeEntry, activity: WorktreeActivity | undefined, unreadable: boolean, now: number): WorktreeDetails {
   const changedAt = activity?.logsChangedAt
   const elapsed = changedAt == null ? null : Math.max(0, now - changedAt)
+  const logLine = elapsed == null ? 'No log files yet' : 'Logs changed ' + longAge(elapsed)
   return {
     heading: entry.detached && entry.head ? 'Detached at ' + entry.head.slice(0, 7) : gitWorktreeLabel(entry),
     status: worktreeStatus(entry),
     lines: gitLines(entry, activity, unreadable),
-    logLine: !activity || !canOpen(entry) ? null : elapsed == null ? 'No log files yet' : 'Logs changed ' + longAge(elapsed),
+    logLine: activity && canOpen(entry) ? logLine : null,
     createdLine: activity?.createdAt == null ? null : 'Created ' + longAge(Math.max(0, now - activity.createdAt)),
     tone: activity?.git ? gitTone(activity.git) : 'unknown',
     elapsed,

@@ -1,5 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from 'react'
+
 import { cn } from '@/lib/utils'
+
 import { dividerSize, minimumPaneSize, type PaneLayout } from './pane-layout'
 
 const minimum = 25

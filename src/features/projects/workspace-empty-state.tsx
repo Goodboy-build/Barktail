@@ -9,7 +9,9 @@ interface WorkspaceEmptyStateProps {
 }
 
 export function WorkspaceEmptyState({ starting, hasProjects, hasWorktrees, busy = false, onAdd }: WorkspaceEmptyStateProps) {
-  const title = starting ? 'Restoring projects…' : hasProjects ? 'Select a worktree' : 'Live logs for Git worktrees'
+  const workspaceTitle = hasProjects ? 'Select a worktree' : 'Live logs for Git worktrees'
+  const title = starting ? 'Restoring projects…' : workspaceTitle
+  const projectMessage = hasWorktrees ? 'Choose a checkout from the sidebar.' : 'The saved projects have no available checkouts.'
 
   return (
     <section className='grid flex-1 content-center justify-items-center gap-3 p-4 text-center'>
@@ -17,7 +19,7 @@ export function WorkspaceEmptyState({ starting, hasProjects, hasWorktrees, busy 
       {!starting && (
         <p className='text-sm text-muted-foreground'>
           {hasProjects
-            ? hasWorktrees ? 'Choose a checkout from the sidebar.' : 'The saved projects have no available checkouts.'
+            ? projectMessage
             : <>Add any checkout in a repository to follow its logs from <code>tmp/logs</code>.</>}
         </p>
       )}

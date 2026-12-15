@@ -1,10 +1,12 @@
 import { FolderGit2 } from 'lucide-react'
+
+import type { ActivityByRoot, Placement } from './sidebar-types'
 import type { TooltipHandle } from '@/components/ui/tooltip'
 import type { SplitLayout } from '@/features/logs/log-types'
 import type { Repository, WorktreeEntry, WorktreePreferences } from '@/features/projects/project-types'
+
 import { OtherWorktrees } from './other-worktrees'
 import { ProjectActions } from './project-actions'
-import type { ActivityByRoot, Placement } from './sidebar-types'
 import { WorktreeGroup } from './worktree-group'
 import { WorktreeRow } from './worktree-row'
 import { groupWorktrees, type WorktreeDetails } from './worktree-status'

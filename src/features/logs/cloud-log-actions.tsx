@@ -1,8 +1,11 @@
 import { useMemo } from 'react'
 import { Check, ClipboardX, Copy, ListChevronsDownUp, ListChevronsUpDown, type LucideIcon } from 'lucide-react'
+
+import type { CloudLogDetailsState, CloudLogFieldChange, CloudLogValue } from './cloud-logging'
+
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { CloudLogDetailsState, CloudLogFieldChange, CloudLogValue } from './cloud-logging'
+
 import { useClipboardCopy } from './use-clipboard-copy'
 
 interface CloudLogActionsProps {
@@ -24,13 +27,15 @@ function JsonAction({ label, tooltip = label, icon: Icon, disabled, onClick }: J
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button
-          variant='ghost'
-          size='icon'
-          className='size-6 text-muted-foreground [&_svg]:size-3.5'
-          disabled={disabled}
-          focusableWhenDisabled
-        />}
+        render={(
+          <Button
+            variant='ghost'
+            size='icon'
+            className='size-6 text-muted-foreground [&_svg]:size-3.5'
+            disabled={disabled}
+            focusableWhenDisabled
+          />
+        )}
         aria-label={label}
         onClick={onClick}
       >
@@ -57,8 +62,15 @@ export function CloudLogActions({ text, value, expansion, onChangeFields }: Clou
   const allExpanded = expansion.expandAll
     ? expansion.toggledFields.size === 0
     : expansion.toggledFields.size === nestedFieldCount
-  const CopyIcon = status === 'copied' ? Check : status === 'failed' ? ClipboardX : Copy
-  const feedback = status === 'copied' ? 'JSON copied to clipboard' : status === 'failed' ? 'Could not copy JSON to the clipboard' : ''
+  let CopyIcon = Copy
+  let feedback = ''
+  if (status === 'copied') {
+    CopyIcon = Check
+    feedback = 'JSON copied to clipboard'
+  } else if (status === 'failed') {
+    CopyIcon = ClipboardX
+    feedback = 'Could not copy JSON to the clipboard'
+  }
 
   return (
     <div

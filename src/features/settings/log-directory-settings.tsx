@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { open } from '@tauri-apps/plugin-dialog'
 import { FolderOpen } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 import type { LogSettings, SettingsChanges } from './use-log-settings'
+
+import { Button } from '@/components/ui/button'
 
 interface LogDirectorySettingsProps {
   settings: LogSettings

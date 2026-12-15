@@ -1,16 +1,18 @@
 import { expect, test } from 'vitest'
+
 import type { WorktreeEntry } from '@/features/projects/project-types'
+
 import {
-  DAY_MS,
-  HOUR_MS,
-  MINUTE_MS,
   ageTone,
+  DAY_MS,
   gitLines,
   gitTone,
   groupWorktrees,
+  HOUR_MS,
   isClean,
   isRecentlyActive,
   longAge,
+  MINUTE_MS,
   placementOf,
   shortAge,
   worktreeDetails,
