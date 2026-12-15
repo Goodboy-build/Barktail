@@ -7,7 +7,7 @@ import type { Repository } from '@/features/projects/project-types'
 const REFRESH_INTERVAL_MS = 10_000
 // A Git call that never answers must not hold back every later refresh.
 const READ_TIMEOUT_MS = 30_000
-// The sidebar shows a skeleton until the first read is done, so a slow repository can't hold it up for long.
+// Bound the first read so a slow repository can't hold up the workspace.
 const FIRST_READ_TIMEOUT_MS = 5_000
 
 type ActivityState = {

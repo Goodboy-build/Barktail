@@ -1,0 +1,153 @@
+.workspace-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1.5rem;
+  background: radial-gradient(ellipse at 50% 40%, #10242e, #061722 65%, #030b11);
+  text-align: center;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.workspace-loading[data-exiting] {
+  animation: workspace-loading-fade-out 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-loading[data-exiting] {
+    opacity: 0;
+    animation-duration: 1ms;
+  }
+}
+
+@keyframes workspace-loading-fade-out {
+  to { opacity: 0; }
+}
+
+.workspace-loading-content {
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+}
+
+.workspace-loading-mascot {
+  position: relative;
+  width: min(18rem, 68vw, 46dvh);
+  aspect-ratio: 1;
+}
+
+.workspace-loading-mascot::before {
+  position: absolute;
+  inset: auto 5% 2%;
+  height: 13%;
+  background: radial-gradient(ellipse, #030b11aa, transparent 70%);
+  content: '';
+}
+
+.workspace-loading-dog {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: lighten;
+}
+
+/* Both layers use the same 720px square of the original banner. */
+.workspace-loading-dog-tail,
+.workspace-loading-dog-body {
+  position: absolute;
+  inset: 0;
+  background: url('../../../.github/banner/barktail.png') 96.42% top / 301.67% auto no-repeat;
+}
+
+.workspace-loading-dog-tail {
+  clip-path: polygon(
+    23% 15%, 30% 12.5%, 37% 12.5%, 43.5% 14.5%, 47% 20%, 47% 31.7%,
+    38% 32.5%, 32.5% 30.5%, 29% 33.7%, 28% 38.5%, 31.5% 41.5%,
+    30% 45.5%, 27.5% 47.8%, 22.4% 45.8%, 18.5% 42.6%, 16.8% 38.4%,
+    13.7% 35%, 14.2% 31.8%, 16.5% 26.4%, 19.8% 20.7%
+  );
+  mask-image: linear-gradient(90deg, transparent 12%, black 19%);
+  transform-origin: 27.8% 45%;
+}
+
+.workspace-loading-dog-body {
+  clip-path: polygon(
+    0 49%, 25% 48%, 26.5% 46.5%, 29.5% 43.5%, 34% 40%, 42% 35.5%,
+    54% 35%, 54% 0, 100% 0, 100% 100%, 0 100%
+  );
+}
+
+.workspace-loading-title {
+  color: #f7ebd1;
+  font-family: Georgia, ui-serif, serif;
+  font-size: clamp(2.5rem, 8vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.workspace-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #a9bac2;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.workspace-loading-indicator {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.workspace-loading-indicator > span {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background: #f6a844;
+}
+
+.workspace-loading-indicator > span:nth-child(2) {
+  background: #42b6a7;
+}
+
+.workspace-loading-indicator > span:nth-child(3) {
+  background: #de6b49;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-loading-dog {
+    animation: workspace-loading-dog-breathe 3.2s ease-in-out infinite;
+  }
+
+  .workspace-loading-dog-tail {
+    animation: workspace-loading-tail-wag 460ms ease-in-out infinite alternate;
+  }
+
+  .workspace-loading-indicator > span {
+    animation: workspace-loading-indicator-pulse 1.4s ease-in-out infinite;
+  }
+
+  .workspace-loading-indicator > span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .workspace-loading-indicator > span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+}
+
+@keyframes workspace-loading-dog-breathe {
+  50% { transform: translateY(-2px) scale(1.012); }
+}
+
+@keyframes workspace-loading-tail-wag {
+  from { transform: rotate(-8deg); }
+  to { transform: rotate(9deg); }
+}
+
+@keyframes workspace-loading-indicator-pulse {
+  0%, 62%, 100% { opacity: 0.45; }
+  30% { opacity: 1; }
+}

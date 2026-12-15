@@ -314,6 +314,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(ActiveTails::default())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_theme(Some(tauri::Theme::Dark));
+
             let directory = app.path().home_dir()?.join(".barktail");
             let previous_directory = app.path().app_config_dir()?;
             app.manage(

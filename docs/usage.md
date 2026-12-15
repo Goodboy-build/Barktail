@@ -6,6 +6,8 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
+When the workspace is ready, the loading screen fades across the window, including the title bar.
+
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
 
 Each worktree shows how long ago its logs changed. Its icon color shows the Git state, and hovering over it shows the details:

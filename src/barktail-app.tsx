@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
 import { GripHorizontal, X } from 'lucide-react'
 
 import type { LogPaneId } from '@/features/logs/log-types'
@@ -12,10 +13,14 @@ import { canOpen, gitWorktreeLabel, type Repository, type WorktreeEntry } from '
 import { RenameWorktreeDialog } from '@/features/projects/rename-worktree-dialog'
 import { useWorkspace } from '@/features/projects/use-workspace'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
+import { WorkspaceLoadingScreen } from '@/features/projects/workspace-loading-screen'
 import { LogDirectorySettings } from '@/features/settings/log-directory-settings'
 import { readLogSettings, type SettingsChanges, useLogSettings } from '@/features/settings/use-log-settings'
 import { WorktreeSidebar } from '@/features/sidebar/worktree-sidebar'
 import { cn } from '@/lib/utils'
+
+const INITIAL_LOG_READ_TIMEOUT_MS = 5_000
+const hasMacTitleBar = isTauri() && navigator.userAgent.includes('Macintosh')
 
 const dropPreview = {
   top: 'inset-x-0 top-0 h-1/2',
@@ -55,15 +60,50 @@ const dropGuides = [
 
 export function App() {
   const settings = useLogSettings()
+  const [workspaceVisible, setWorkspaceVisible] = useState(false)
+  const [sidebarLoaded, setSidebarLoaded] = useState(false)
+  const [initialLogReadTimedOut, setInitialLogReadTimedOut] = useState(false)
   const [renameTarget, setRenameTarget] = useState<{ commonDir: string
     entry: WorktreeEntry } | null>(null)
 
-  const workspace = useWorkspace(settings.dialog !== null || renameTarget !== null)
-  const { activePane, activeStream, busy, layout, repositories, runAction, streams } = workspace
+  const dialogOpen = settings.dialog !== null || renameTarget !== null
+  const workspace = useWorkspace(!workspaceVisible || dialogOpen)
+  const { activePane, activeStream, busy, layout, repositories, runAction, starting, streams } = workspace
   const paneDrag = usePaneDrag(busy, workspace.movePane)
   const split = layout.kind === 'split'
   const minimum = split ? minimumPaneSize(layout) : undefined
   const hasWorktrees = repositories.some((entry) => !entry.unavailable && entry.worktrees.some(canOpen))
+  const initialLogsPending = Object.values(streams).some((stream) => stream?.status === null)
+  const readyToReveal = !starting
+    && (repositories.length === 0 || sidebarLoaded)
+    && (!initialLogsPending || initialLogReadTimedOut)
+
+  useEffect(() => {
+    if (workspaceVisible || starting || !initialLogsPending) {
+      return
+    }
+
+    // Let the workspace open if a reader stalls during its first scan.
+    const timeout = window.setTimeout(() => setInitialLogReadTimedOut(true), INITIAL_LOG_READ_TIMEOUT_MS)
+    return () => window.clearTimeout(timeout)
+  }, [workspaceVisible, starting, initialLogsPending])
+
+  useEffect(() => {
+    if (workspaceVisible || !readyToReveal) {
+      return
+    }
+
+    // Give the sidebar and log panes a paint before starting the fade.
+    let revealFrame = 0
+    const paintFrame = requestAnimationFrame(() => {
+      revealFrame = requestAnimationFrame(() => setWorkspaceVisible(true))
+    })
+
+    return () => {
+      cancelAnimationFrame(paintFrame)
+      cancelAnimationFrame(revealFrame)
+    }
+  }, [workspaceVisible, readyToReveal])
 
   function openLogSettings(project: Repository, worktreeRoot: string | null = null) {
     void runAction(() => settings.open({
@@ -150,7 +190,7 @@ export function App() {
           status={stream.status}
           lines={stream.lines}
           busy={busy}
-          clearShortcutEnabled={pane === activePane && !settings.dialog && !renameTarget}
+          clearShortcutEnabled={workspaceVisible && pane === activePane && !dialogOpen}
           onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
           onClear={() => workspace.clearPane(pane)}
         />
@@ -164,7 +204,6 @@ export function App() {
     } else {
       content = (
         <WorkspaceEmptyState
-          starting={workspace.starting}
           hasProjects={repositories.length > 0}
           hasWorktrees={hasWorktrees}
         />
@@ -276,82 +315,95 @@ export function App() {
   }
 
   return (
-    <main className='flex h-dvh flex-col'>
-      {settings.dialog && (
-        <LogDirectorySettings
-          settings={settings.dialog.values}
-          repositoryName={settings.dialog.target.name}
-          worktreeRoot={settings.dialog.target.worktreeRoot ?? undefined}
-          busy={busy}
-          error={workspace.error}
-          onClose={() => {
-            settings.close()
-            workspace.clearError()
-          }}
-          onSave={saveLogSettings}
+    <div className='flex h-dvh flex-col'>
+      {hasMacTitleBar && (
+        <div
+          className='h-8 shrink-0 border-b border-border bg-card select-none'
+          data-tauri-drag-region=''
+          aria-hidden='true'
         />
       )}
-      {renameTarget && (
-        <RenameWorktreeDialog
-          entry={renameTarget.entry}
-          name={workspace.worktreePreferences[renameTarget.commonDir]?.[renameTarget.entry.root]?.name ?? null}
-          busy={busy}
-          error={workspace.error}
-          onClose={() => {
-            setRenameTarget(null)
-            workspace.clearError()
-          }}
-          onSave={renameWorktree}
-        />
-      )}
-      {!settings.dialog && !renameTarget && workspace.error && (
-        <p
-          className='notice mx-4 mt-2 whitespace-pre-line'
-          role='alert'
-        >{workspace.error}</p>
-      )}
-
-      {repositories.length > 0
-        ? (
-          <div className='flex min-h-0 flex-1'>
-            <WorktreeSidebar
-              repositories={repositories}
-              worktreePreferences={workspace.worktreePreferences}
-              activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
-              selectedRoot={activeStream?.worktree?.root}
-              busy={busy}
-              onAdd={workspace.addRepository}
-              onSelect={workspace.selectWorktree}
-              onRename={showRenameWorktree}
-              onPin={workspace.pinWorktree}
-              onSplit={workspace.openSplit}
-              onSettings={openLogSettings}
-              onWorktreeSettings={openLogSettings}
-              onRefresh={workspace.refreshWorktrees}
-              onRemove={workspace.removeRepository}
-            />
-            <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
-              <div
-                className='flex h-full'
-                style={{
-                  minWidth: minimum?.width,
-                  minHeight: minimum?.height
-                }}
-              >
-                {renderLayout(layout)}
-              </div>
-            </div>
-          </div>
-        )
-        : (
-          <WorkspaceEmptyState
-            starting={workspace.starting}
-            hasProjects={false}
-            hasWorktrees={false}
+      <main
+        className='flex min-h-0 flex-1 flex-col'
+        inert={!workspaceVisible}
+      >
+        {settings.dialog && (
+          <LogDirectorySettings
+            settings={settings.dialog.values}
+            repositoryName={settings.dialog.target.name}
+            worktreeRoot={settings.dialog.target.worktreeRoot ?? undefined}
             busy={busy}
-            onAdd={workspace.addRepository}
+            error={workspace.error}
+            onClose={() => {
+              settings.close()
+              workspace.clearError()
+            }}
+            onSave={saveLogSettings}
           />
         )}
-    </main>
+        {renameTarget && (
+          <RenameWorktreeDialog
+            entry={renameTarget.entry}
+            name={workspace.worktreePreferences[renameTarget.commonDir]?.[renameTarget.entry.root]?.name ?? null}
+            busy={busy}
+            error={workspace.error}
+            onClose={() => {
+              setRenameTarget(null)
+              workspace.clearError()
+            }}
+            onSave={renameWorktree}
+          />
+        )}
+        {!dialogOpen && workspace.error && (
+          <p
+            className='notice mx-4 mt-2 whitespace-pre-line'
+            role='alert'
+          >{workspace.error}</p>
+        )}
+
+        {repositories.length > 0
+          ? (
+            <div className='flex min-h-0 flex-1'>
+              <WorktreeSidebar
+                repositories={repositories}
+                worktreePreferences={workspace.worktreePreferences}
+                activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
+                selectedRoot={activeStream?.worktree?.root}
+                busy={busy}
+                onActivityLoadedChange={setSidebarLoaded}
+                onAdd={workspace.addRepository}
+                onSelect={workspace.selectWorktree}
+                onRename={showRenameWorktree}
+                onPin={workspace.pinWorktree}
+                onSplit={workspace.openSplit}
+                onSettings={openLogSettings}
+                onWorktreeSettings={openLogSettings}
+                onRefresh={workspace.refreshWorktrees}
+                onRemove={workspace.removeRepository}
+              />
+              <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
+                <div
+                  className='flex h-full'
+                  style={{
+                    minWidth: minimum?.width,
+                    minHeight: minimum?.height
+                  }}
+                >
+                  {!starting && renderLayout(layout)}
+                </div>
+              </div>
+            </div>
+          )
+          : !starting && (
+            <WorkspaceEmptyState
+              hasProjects={false}
+              hasWorktrees={false}
+              busy={busy}
+              onAdd={workspace.addRepository}
+            />
+          )}
+      </main>
+      <WorkspaceLoadingScreen exiting={workspaceVisible} />
+    </div>
   )
 }

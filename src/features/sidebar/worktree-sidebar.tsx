@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { WorktreeDetails } from './worktree-status'
 import type { SplitLayout } from '@/features/logs/log-types'
@@ -21,6 +21,7 @@ interface WorktreeSidebarProps {
   activeRepositoryId: string | null
   selectedRoot?: string
   busy: boolean
+  onActivityLoadedChange: (loaded: boolean) => void
   onAdd: () => void
   onSelect: (repositoryId: string, root: string) => void
   onRename: (repositoryId: string, entry: WorktreeEntry) => void
@@ -38,6 +39,7 @@ export function WorktreeSidebar({
   activeRepositoryId,
   selectedRoot,
   busy,
+  onActivityLoadedChange,
   onAdd,
   onSelect,
   onRename,
@@ -51,6 +53,8 @@ export function WorktreeSidebar({
   const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories)
   const { placement, holdHandlers } = useHeldPlacement(activity, checkedAt)
   const [rowTooltip] = useState(() => createTooltipHandle<WorktreeDetails>())
+
+  useEffect(() => onActivityLoadedChange(loaded), [loaded, onActivityLoadedChange])
 
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
