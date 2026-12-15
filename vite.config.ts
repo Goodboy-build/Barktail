@@ -11,6 +11,11 @@ export default defineConfig({
   clearScreen: false,
   build: {
     target: 'safari16.4',
+    rollupOptions: {
+      output: {
+        manualChunks: { react: ['react', 'react-dom/client'] },
+      },
+    },
   },
   server: {
     watch: {
