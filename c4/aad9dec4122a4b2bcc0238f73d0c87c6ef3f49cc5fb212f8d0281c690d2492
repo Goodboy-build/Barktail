@@ -1,0 +1,19 @@
+src-tauri/src/activity.rs
+  s_b7cfa8e4ca6585::t_0dfbc8f016a9f0 320-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c4aad9dec4122a4b2bcc0238f73d0c87c6ef3f49cc5fb212f8d0281c690d2492",
+  "prompts": {},
+  "sessions": {
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
