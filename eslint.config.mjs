@@ -58,7 +58,7 @@ export default defineConfig(
       'simple-import-sort/imports': [
         'warn',
         {
-          groups: [['^react', '^@?\\w'], ['^.*\\u0000$'], ['^'], ['^\\.']]
+          groups: [['^react', '^@?\\w'], ['^\\u0000'], ['^.*\\u0000$'], ['^'], ['^\\.']]
         }
       ],
       'simple-import-sort/exports': 'warn'
