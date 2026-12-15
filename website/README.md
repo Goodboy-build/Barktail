@@ -1,0 +1,16 @@
+# Barktail website
+
+Run these commands from the repository root with Node.js 24 and pnpm 12.15.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev:website
+```
+
+Vite prints the local URL. Run `pnpm build:website` to produce the static site in `website/dist/`. Serve that directory with `pnpm exec vite preview website` or publish its contents to a static host. Asset paths are relative, so the build also works under a subdirectory.
+
+The page uses HTML, Tailwind CSS, and a small script for the demo dialog and copying the setup commands. Check the demo, the full-size screenshot, and the setup instructions after updating the app.
+
+- The screenshot and video in `public/` link to the README captures in `.github/`. Build from a checkout that preserves symlinks. Vite copies both files into the output.
+- The hero illustration in `assets/night-watch.webp` is based on the [Barktail banner](../.github/banner/barktail.png). The animated branches are inline SVG.
+- The Latin variable font comes from `@fontsource-variable/geist` 5.3.1. Its [SIL Open Font License](public/fonts/geist-license.txt) ships with the site.

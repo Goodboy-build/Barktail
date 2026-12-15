@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../website";
 
 @theme inline {
   --color-background: var(--background);

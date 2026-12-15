@@ -11,7 +11,7 @@ import componentPropsInterface from './eslint-rules/component-props-interface.mj
 import multilineObjectNewline from './eslint-rules/multiline-object-newline.mjs'
 
 export default defineConfig(
-  globalIgnores(['dist/', 'src-tauri/', '.idea/']),
+  globalIgnores(['dist/', 'website/dist/', 'src-tauri/', '.idea/']),
   {
     files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'],
     extends: [js.configs.recommended],
@@ -97,6 +97,10 @@ export default defineConfig(
           }
         }]
     }
+  },
+  {
+    files: ['website/**/*.js'],
+    languageOptions: { globals: globals.browser }
   },
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
