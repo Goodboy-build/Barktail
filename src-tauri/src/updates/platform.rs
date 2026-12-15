@@ -96,7 +96,7 @@ fn check(app: &AppHandle, notice_directory: &Path, manual: bool) -> Result<(), S
         manual
     };
 
-    if view_release && crate::open_in_browser(&update.url).is_err() {
+    if view_release && crate::commands::open_in_browser(&update.url).is_err() {
         dialog(app, "Could not open GitHub in your browser.")
             .kind(MessageDialogKind::Error)
             .blocking_show();
