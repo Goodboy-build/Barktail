@@ -16,6 +16,8 @@ const MAX_LINE_BYTES: usize = 16 * 1024;
 const CHECKPOINT_BYTES: usize = 32;
 const MAX_SUBDIRECTORY_DEPTH: usize = 2;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "TailStatus"))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum Status {
@@ -29,6 +31,9 @@ pub(crate) enum Status {
     },
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "StreamedLogLine"))]
+#[cfg_attr(test, ts(optional_fields))]
 #[derive(Debug, Serialize)]
 pub(crate) struct Line {
     pub source: String,

@@ -69,6 +69,10 @@ Barktail uses Tauri 2, Rust, React, TypeScript, and Vite.
 - The log reader tracks each file’s identity and byte offset. It discovers new files, handles rotation and truncation, parses Cloud Logging entries, and sends batches to the viewer. Switching worktrees ends the previous subscription. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
 - React handles ANSI styling and viewer controls. The controls use Tailwind CSS and shadcn/ui with Base UI primitives. TanStack Virtual renders the visible rows from a bounded history. [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction)
 
+### Update shared types
+
+The Rust structs and enums define the payloads shared by Tauri and React. Follow the test-only `ts_rs::TS` derives on existing types and add new declarations to [bindings.rs](src-tauri/src/bindings.rs). Run `pnpm bindings` after changing a payload and include the generated [bindings.ts](src/lib/bindings.ts) in the same change. The Rust test suite checks for drift. Command names and argument objects still need to match their `invoke` calls.
+
 ## Frontend conventions
 
 - Keep project, sidebar, log, and log settings code in their respective folders under `src/features/`. Shared UI lives in `src/components/`.

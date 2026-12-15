@@ -16,8 +16,8 @@ pnpm tauri dev
 ## Where to make changes
 
 - `src/barktail-app.tsx` composes the React UI. Keep feature code in `src/features/{projects,sidebar,settings,logs}/`. Reuse the Tailwind and Base UI components in `src/components/ui/`. The `@/` alias resolves to `src/`.
-- `src-tauri/src/main.rs` registers Tauri commands and manages log readers. Keep Git discovery in `repository.rs`, persistence in `settings.rs`, file tracking in `tail.rs`, and structured log parsing in `cloud_logging.rs`.
-- When changing a Tauri command or channel, update the Rust handler, Serde field names, TypeScript types, and corresponding `invoke` or `Channel` calls together. Register new commands in `tauri::generate_handler!`.
+- `src-tauri/src/main.rs` registers the handlers in `commands.rs`. Keep reader lifetimes in `readers.rs`, Git discovery in `repository.rs`, persistence in `settings.rs` and its submodules, file tracking in `tail.rs`, and structured log parsing in `cloud_logging.rs`.
+- When changing a Tauri command or channel, update the Rust handler, Serde field names, and corresponding `invoke` or `Channel` calls together. Register new commands in `tauri::generate_handler!`. Include new shared types in `src-tauri/src/bindings.rs` and run `pnpm bindings` to refresh `src/lib/bindings.ts`.
 
 ## Behavior to preserve
 
@@ -29,7 +29,7 @@ pnpm tauri dev
 
 Use kebab-case frontend filenames, PascalCase components, and named interfaces for component props. Use two spaces, single quotes including JSX, and no optional semicolons. ESLint enforces import order and one JSX prop per line.
 
-Add Vitest cases in a nearby `__tests__/*.test.ts` file. Put Rust tests in the relevant module under `#[cfg(test)]`. Use temporary directories for Git, log, and settings fixtures.
+Add Vitest cases in a nearby `__tests__/*.test.ts` file. Put Rust tests in the relevant module’s `tests.rs` under `#[cfg(test)] mod tests;`. Use temporary directories for Git, log, and settings fixtures.
 
 Run the relevant checks from [CI](.github/workflows/pull-requests.yml).
 

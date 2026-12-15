@@ -2,6 +2,7 @@ use super::SettingsStore;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::PathBuf};
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct ViewerDefaults {
@@ -46,6 +47,7 @@ impl ViewerOverrides {
 }
 
 // Each open pane keeps a snapshot, even when two panes share a directory.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct ViewerSettings {
@@ -61,6 +63,7 @@ impl Default for ViewerSettings {
     }
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LogSourceDisplay {
@@ -70,6 +73,7 @@ pub(crate) enum LogSourceDisplay {
     Hidden,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum ViewerChange {

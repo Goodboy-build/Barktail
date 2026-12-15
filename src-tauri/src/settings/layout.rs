@@ -2,6 +2,8 @@ use super::{SettingsStore, ViewerSettings};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Selection {
@@ -13,6 +15,7 @@ pub(crate) struct Selection {
     pub(super) viewer: Option<ViewerSettings>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum SplitLayout {
@@ -20,6 +23,7 @@ pub(crate) enum SplitLayout {
     Stacked,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Deserialize, Serialize)]
 #[serde(
     tag = "kind",
@@ -55,6 +59,7 @@ impl PaneLayout {
     }
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkspaceView {

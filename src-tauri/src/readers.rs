@@ -45,6 +45,7 @@ impl ActiveTails {
     }
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 pub(crate) struct TailUpdate {
     status: Status,

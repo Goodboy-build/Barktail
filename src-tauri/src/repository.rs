@@ -26,6 +26,7 @@ pub fn parallel_map<T: Send, U: Send>(items: Vec<T>, map: impl Fn(T) -> U + Sync
     GIT_POOL.install(|| items.into_par_iter().map(map).collect())
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Repository {
@@ -36,6 +37,7 @@ pub(crate) struct Repository {
     pub unavailable: Option<String>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeEntry {

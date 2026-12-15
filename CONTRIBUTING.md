@@ -46,7 +46,7 @@ cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D w
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
-Keep Vitest cases in a nearby `__tests__/*.test.ts` file and Rust tests in the relevant module under `#[cfg(test)]`. Use temporary directories for Git, log, and settings fixtures. For changes that cross the Tauri boundary, check both sides and try the relevant [macOS smoke checks](DEVELOPMENT.md#smoke-checks).
+Keep Vitest cases in a nearby `__tests__/*.test.ts` file and Rust tests in the relevant module’s `tests.rs`. Use temporary directories for Git, log, and settings fixtures. For changes that cross the Tauri boundary, [refresh the shared types](DEVELOPMENT.md#update-shared-types) with `pnpm bindings`, check both sides and try the relevant [macOS smoke checks](DEVELOPMENT.md#smoke-checks).
 
 ## Open a pull request
 

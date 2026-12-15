@@ -15,6 +15,7 @@ use std::{
 };
 use tauri::{ipc::Channel, State};
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Worktree {
@@ -24,6 +25,8 @@ pub(crate) struct Worktree {
     viewer: ViewerSettings,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "SavedWorkspace"))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Workspace {

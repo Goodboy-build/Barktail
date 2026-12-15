@@ -14,15 +14,20 @@ pub(super) const SEVERITY_LEVELS: [&str; 9] = [
     "EMERGENCY",
 ];
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
 #[derive(Debug, Serialize)]
 pub(crate) struct CloudLogSummary {
     message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional, type = "CloudLogSeverity"))]
     severity: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     timestamp: Option<String>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "CloudLogDetail"))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CloudLogDetails {
@@ -34,6 +39,7 @@ pub(crate) struct CloudLogDetails {
     json: CloudLogValue,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 pub(crate) enum CloudLogValue {

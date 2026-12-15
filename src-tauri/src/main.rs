@@ -90,3 +90,6 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("Barktail could not start");
 }
+
+#[cfg(test)]
+mod bindings;

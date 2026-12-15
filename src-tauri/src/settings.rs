@@ -85,6 +85,7 @@ pub struct SavedProject {
 
 pub type WorktreePreferencesByProject = BTreeMap<PathBuf, BTreeMap<PathBuf, WorktreePreferences>>;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub(crate) struct WorktreePreferences {
@@ -92,6 +93,7 @@ pub(crate) struct WorktreePreferences {
     pinned: bool,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum WorktreePreferenceChange {
@@ -114,6 +116,7 @@ impl Default for RepositorySettings {
     }
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LogSettings {
@@ -122,6 +125,8 @@ pub(crate) struct LogSettings {
     pub effective_directory: Option<PathBuf>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SettingsChanges {
@@ -129,6 +134,7 @@ pub(crate) struct SettingsChanges {
     worktree_override: Option<OverrideChange>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Deserialize)]
 pub(crate) struct OverrideChange {
     directory: Option<PathBuf>,
