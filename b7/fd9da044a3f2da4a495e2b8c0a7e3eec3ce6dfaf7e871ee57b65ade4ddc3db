@@ -1,0 +1,39 @@
+src-tauri/Cargo.lock
+  s_baee846997387c::t_9b3d6550bc0ce3 122,484-502,766-771,2627-2646
+src-tauri/Cargo.toml
+  s_baee846997387c::t_bef5f883e58376 12
+src-tauri/src/activity.rs
+  s_baee846997387c::t_6a0c1582150982 11,20,47-56
+src-tauri/src/commands.rs
+  s_baee846997387c::t_89578efe212886 61-63
+src-tauri/src/repository.rs
+  s_baee846997387c::t_5c45f295f9d2c2 1,9,16-28,31,41,74-75
+src-tauri/src/repository/tests.rs
+  s_baee846997387c::t_04d3da924487cf 97-98,104-121
+src/features/sidebar/__tests__/worktree-status.test.ts
+  s_baee846997387c::t_a6aa224e28ef23 346-347,366-367
+src/features/sidebar/project-section.tsx
+  s_baee846997387c::t_a98af25ddbba1a 129
+src/features/sidebar/sidebar-types.ts
+  s_baee846997387c::t_8b2cd124aebc0f 18-19
+src/features/sidebar/use-held-placement.ts
+  s_baee846997387c::t_af87a922ce068e 1,8
+src/features/sidebar/worktree-status.ts
+  s_baee846997387c::t_58bacbb5fb4772 116-119,121-122,131-142,144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b7fd9da044a3f2da4a495e2b8c0a7e3eec3ce6dfaf7e871ee57b65ade4ddc3db",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
