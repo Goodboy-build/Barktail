@@ -75,7 +75,7 @@ export function WorktreeRow({
             focusableWhenDisabled
           />
         )}
-        className='h-8 w-full justify-start gap-2 px-2 text-left aria-disabled:opacity-50 [&_svg]:size-3.5 aria-[current=true]:text-primary'
+        className='h-8 w-full justify-start gap-2 px-2 text-left aria-disabled:opacity-50 [&_svg]:size-3.5 aria-[current=true]:font-semibold aria-[current=true]:text-primary'
         aria-current={selected ? 'true' : undefined}
         onClick={onSelect}
       >

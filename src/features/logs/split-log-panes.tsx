@@ -150,7 +150,7 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
         }}
       >
         <span className={cn(
-          'rounded-full bg-border group-hover:bg-muted-foreground group-focus-visible:bg-primary',
+          'rounded-full group-hover:bg-muted-foreground group-focus-visible:bg-primary',
           stacked ? 'h-0.5 w-8' : 'h-8 w-0.5',
         )}
         />

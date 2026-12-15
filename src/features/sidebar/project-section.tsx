@@ -75,8 +75,8 @@ export function ProjectSection({
   )
 
   return (
-    <section className='border-b border-border last:border-b-0'>
-      <div className='flex items-center gap-2 pt-2 pr-2 pl-3 md:pl-4'>
+    <section className='pb-2'>
+      <div className='flex min-h-10.5 items-center gap-2 pl-1 md:pl-2'>
         <FolderGit2
           className='size-4 shrink-0 text-muted-foreground'
           aria-hidden='true'
@@ -95,43 +95,41 @@ export function ProjectSection({
       </div>
       {unavailable && (
         <p
-          className='px-3 pb-2 text-xs text-muted-foreground'
+          className='px-1 text-xs text-muted-foreground'
           title={unavailable}
         >
           Repository unavailable
         </p>
       )}
-      <div className='px-2 pb-2'>
-        {pinned.length > 0 && (
-          <WorktreeGroup
-            label='Pinned'
-            showLabel={showLabels}
-            listLabel={name}
-            entries={pinned}
-            render={renderWorktree}
-          />
-        )}
-        {recent.length > 0 && (
-          <WorktreeGroup
-            label='Recently active'
-            showLabel={showLabels}
-            listLabel={name}
-            entries={recent}
-            render={renderWorktree}
-          />
-        )}
-        {other.length > 0 && (
-          <OtherWorktrees
-            repositoryId={commonDir}
-            entries={other}
-            foldable={showLabels}
-            listLabel={name}
-            selectedRoot={selectedRoot}
-            isClean={(entry) => placement.clean.includes(entry.root)}
-            render={renderWorktree}
-          />
-        )}
-      </div>
+      {pinned.length > 0 && (
+        <WorktreeGroup
+          label='Pinned'
+          showLabel={showLabels}
+          listLabel={name}
+          entries={pinned}
+          render={renderWorktree}
+        />
+      )}
+      {recent.length > 0 && (
+        <WorktreeGroup
+          label='Recently active'
+          showLabel={showLabels}
+          listLabel={name}
+          entries={recent}
+          render={renderWorktree}
+        />
+      )}
+      {other.length > 0 && (
+        <OtherWorktrees
+          repositoryId={commonDir}
+          entries={other}
+          foldable={showLabels}
+          listLabel={name}
+          selectedRoot={selectedRoot}
+          isClean={(entry) => placement.clean.includes(entry.root)}
+          render={renderWorktree}
+        />
+      )}
     </section>
   )
 }

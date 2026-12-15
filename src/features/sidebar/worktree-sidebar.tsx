@@ -13,9 +13,10 @@ import { useHeldPlacement } from './use-held-placement'
 import { useWorktreeActivity } from './use-worktree-activity'
 import { WorktreeTooltip } from './worktree-tooltip'
 
-const barktailIconUrl = new URL('../../../src-tauri/icons/icon.png?no-inline', import.meta.url).href
+const barktailMark = new URL('../../../src-tauri/icons/mark.svg?no-inline', import.meta.url).href
 
 interface WorktreeSidebarProps {
+  hasMacTitleBar: boolean
   repositories: Repository[]
   worktreePreferences: WorktreePreferencesByProject
   activeRepositoryId: string | null
@@ -34,6 +35,7 @@ interface WorktreeSidebarProps {
 }
 
 export function WorktreeSidebar({
+  hasMacTitleBar,
   repositories,
   worktreePreferences,
   activeRepositoryId,
@@ -57,22 +59,24 @@ export function WorktreeSidebar({
   useEffect(() => onActivityLoadedChange(loaded), [loaded, onActivityLoadedChange])
 
   return (
-    <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
-      <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
-        <span className='flex w-4 shrink-0 justify-center'>
-          <img
-            className='size-7 max-w-none shrink-0'
-            src={barktailIconUrl}
-            alt=''
-          />
-        </span>
-        <h1 className='text-lg font-semibold'>Barktail</h1>
+    <aside className='flex w-46 shrink-0 flex-col overflow-hidden md:w-64'>
+      <header
+        className='flex h-titlebar shrink-0 items-center gap-1.5 pl-4 select-none data-tauri-drag-region:pl-22 md:gap-2 md:data-tauri-drag-region:pl-23'
+        data-tauri-drag-region={hasMacTitleBar ? 'deep' : undefined}
+      >
+        <img
+          className='w-6.5 shrink-0'
+          src={barktailMark}
+          alt=''
+          draggable={false}
+        />
+        <h1 className='font-semibold md:text-lg'>Barktail</h1>
       </header>
       {loaded
         ? (
           <>
             <nav
-              className='min-h-0 flex-1 overflow-y-auto'
+              className='min-h-0 flex-1 divide-y divide-border overflow-y-auto px-2'
               aria-label='Projects and worktrees'
               {...holdHandlers}
             >
@@ -106,7 +110,7 @@ export function WorktreeSidebar({
           </>
         )
         : <SidebarSkeleton />}
-      <div className='shrink-0 border-t border-border p-2'>
+      <div className='mx-2 shrink-0 border-t border-border py-2'>
         <AddRepositoryButton
           className='w-full'
           busy={busy}

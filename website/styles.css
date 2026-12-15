@@ -1,0 +1,335 @@
+@import 'tailwindcss' source('./');
+
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --color-night: #031620;
+  --color-cream: #fff7e8;
+  --color-gold: #ffb452;
+  --color-mint: #52c6b3;
+  --color-coral: #ff805e;
+  --color-fog: #c1ced5;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-padding-top: 1.5rem;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-mint);
+    outline-offset: 4px;
+  }
+
+  ::selection {
+    color: var(--color-night);
+    background-color: var(--color-gold);
+  }
+
+  a, button {
+    cursor: pointer;
+    transition: color 180ms, background-color 180ms, border-color 180ms, box-shadow 180ms;
+  }
+
+  nav a:hover {
+    color: var(--color-gold);
+  }
+}
+
+@layer components {
+  .wrap {
+    width: min(84%, 74rem);
+    margin-inline: auto;
+  }
+
+  .brand {
+    @apply inline-flex items-center gap-2.5 leading-none font-bold tracking-[-0.04em];
+  }
+
+  .button {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[0.6rem] border px-3 font-semibold tracking-[-0.015em] min-[22rem]:px-4 sm:min-h-13 sm:gap-2.5 sm:px-6;
+  }
+
+  .primary {
+    @apply border-gold bg-gold text-night hover:border-[#ffca82] hover:bg-[#ffca82];
+    box-shadow: inset 0 1px 0 #ffffff60, 0 4px 18px #ffb45215;
+  }
+
+  .secondary {
+    @apply border-white/25 bg-white/4 text-cream hover:border-white/50 hover:bg-white/10;
+  }
+
+  .hero-copy {
+    padding-block: clamp(3rem, 4dvw, 4rem) clamp(7rem, 9.5dvw, 9.75rem);
+  }
+
+  .hero-copy p {
+    font-size: clamp(1rem, 0.8rem + 0.52dvw, 1.25rem);
+    line-height: 1.625;
+  }
+
+  h1 {
+    font-size: clamp(3.5rem, 1rem + 5.2dvw, 5.75rem);
+    line-height: 1.02;
+    letter-spacing: -0.043em;
+  }
+
+  .landscape {
+    width: min(100%, 100rem);
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  /* Let the dark sky blend into the page behind the copy and the window. */
+  .scene {
+    margin-bottom: -2.5%;
+    mask-image: linear-gradient(transparent, black 7% 80%, transparent 94%),
+      linear-gradient(90deg, transparent 20%, #0004 40%, black 55%);
+    mask-composite: intersect;
+  }
+
+  .branches {
+    position: absolute;
+    bottom: 0.6rem;
+    width: 100%;
+    fill: none;
+    mask-image: linear-gradient(90deg, #0009, black 21% 48%, transparent 62%);
+  }
+
+  .branches circle {
+    fill: var(--color-night);
+  }
+
+  .window {
+    overflow: clip;
+    border-radius: 1rem;
+    border: 1px solid #36566d;
+    background: var(--color-night);
+    box-shadow: 0 24px 70px -22px #000b, 0 0 0 6px #ffffff08;
+  }
+
+  .feature-icon {
+    @apply mb-5 size-8 fill-none stroke-current;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    stroke-width: 1.6;
+  }
+
+  article h2 {
+    @apply mb-2 text-[1.375rem] font-semibold tracking-tight;
+  }
+
+  article p {
+    @apply leading-relaxed text-fog;
+  }
+
+  #commands span {
+    display: inline-block;
+    padding-inline-start: 2ch;
+    text-indent: -2ch;
+    overflow-wrap: anywhere;
+  }
+
+  #commands span::before {
+    content: '$ ';
+    color: var(--color-mint);
+  }
+
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  @media (width > 100rem) {
+    .scene {
+      mask-image: linear-gradient(transparent, black 7% 80%, transparent 94%),
+        linear-gradient(90deg, transparent 30%, #0004 45%, black 55% 94%, transparent);
+    }
+
+    .branches {
+      mask-image: linear-gradient(90deg, transparent, black 21% 48%, transparent 62%);
+    }
+  }
+
+  @media (width < 75rem) {
+    .wrap {
+      width: 89%;
+    }
+
+    .hero-copy p {
+      max-width: 47%;
+    }
+
+    .scene {
+      margin-bottom: 1.5rem;
+    }
+  }
+
+  @media (width < 56rem) {
+    .hero-copy {
+      text-align: center;
+      padding-block: 2rem calc(54dvw + 2rem);
+    }
+
+    .hero-copy p {
+      max-width: 28em;
+      margin-inline: auto;
+    }
+
+    .hero-copy div {
+      justify-content: center;
+    }
+
+    .landscape {
+      width: 140%;
+      left: 30%;
+    }
+
+    .scene {
+      margin: 0;
+      mask-image: linear-gradient(transparent, black 10% 85%, transparent);
+    }
+
+    .branches {
+      left: 25%;
+      bottom: 10%;
+      width: 70%;
+    }
+  }
+
+  @media (width < 40rem) {
+    .hero-copy {
+      padding-bottom: calc(66dvw + 1.65rem);
+    }
+
+    h1 {
+      font-size: clamp(2.6rem, 0.75rem + 9.5dvw, 4rem);
+    }
+
+    .landscape {
+      width: 165%;
+      left: 17.5%;
+    }
+
+    .branches {
+      left: 36%;
+      bottom: 2%;
+      stroke-width: 6;
+      scale: 1.15;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: var(--start-opacity, 0);
+    transform: translateY(14px);
+  }
+}
+
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The fixed clip follows the dog's back. A matching patch of the same
+     illustration pivots inside it, with soft edges where it meets the sky. */
+  .tail.wagging {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(
+      80.33% 14.22%, 94.75% 14.22%, 94.75% 37.91%, 92.69% 43.63%,
+      89.77% 46.02%, 88.83% 43.96%, 88.33% 42.52%, 87.62% 40.87%,
+      86.42% 39.06%, 84.47% 37.78%, 82.18% 36.34%, 80.59% 33.79%
+    );
+  }
+
+  .tail.wagging::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('./assets/night-watch.webp') center / 100% 100%;
+    clip-path: inherit;
+    mask-image: linear-gradient(transparent 15.6%, black 19% 44.6%, transparent 46%),
+      linear-gradient(90deg, transparent 80.4%, black 81.8% 93.6%, transparent 94.7%);
+    mask-composite: intersect;
+    transform-origin: 87.8% 41.82%;
+    animation: wag 2.2s ease-in-out;
+  }
+
+  @keyframes wag {
+    0%, 100% { rotate: 0deg; }
+    14%, 42% { rotate: -8deg; }
+    28%, 56% { rotate: 5deg; }
+    70% { rotate: -5deg; }
+    84% { rotate: 2deg; }
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .hero-copy > *, .window, dialog[open] {
+    animation: rise 650ms cubic-bezier(.2, .7, .2, 1) backwards;
+  }
+
+  .hero-copy p {
+    animation-delay: 80ms;
+  }
+
+  .hero-copy div {
+    animation-delay: 160ms;
+  }
+
+  .window {
+    animation-delay: 220ms;
+  }
+
+  .branches path {
+    stroke-dasharray: 1;
+    animation: draw 1.5s ease-in-out backwards;
+  }
+
+  .branches circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mark 320ms 830ms backwards;
+  }
+
+  .branches circle:last-child {
+    animation-delay: 1250ms;
+  }
+
+  .branches g:last-child circle:first-of-type {
+    animation-delay: 550ms;
+  }
+
+  @keyframes mark {
+    from { scale: 0; }
+    70% { scale: 1.2; }
+  }
+
+  .button {
+    transition-property: color, background-color, border-color, box-shadow, translate;
+  }
+
+  .button:hover {
+    translate: 0 -2px;
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .reveal {
+      --start-opacity: 0.85;
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}

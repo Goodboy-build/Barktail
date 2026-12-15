@@ -132,7 +132,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
       className='viewer @container/log-viewer'
       aria-label='Worktree logs'
     >
-      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card py-1 ps-1 pe-3 text-xs @max-[14rem]/log-viewer:pe-2'>
+      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card py-1 ps-1 pe-3 text-xs @max-[14rem]/log-viewer:gap-1 @max-[14rem]/log-viewer:pe-1'>
         <div className='flex min-w-0 items-center gap-1'>
           <Tooltip>
             <TooltipTrigger
@@ -144,7 +144,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
               )}
               aria-label='Worktree paths'
               aria-describedby={pathsId}
-              className='text-muted-foreground'
+              className='text-muted-foreground @max-[14rem]/log-viewer:size-6'
             >
               <Info aria-hidden='true' />
             </TooltipTrigger>
@@ -214,7 +214,7 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
           )}
         </div>
         <div
-          className='ml-auto flex items-center gap-1 @max-[10rem]/log-viewer:[&>button]:size-6'
+          className='ml-auto flex items-center gap-1 @max-[14rem]/log-viewer:[&>button]:size-6'
           role='group'
           aria-label='Log controls'
         >

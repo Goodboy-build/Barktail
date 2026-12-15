@@ -6,7 +6,9 @@
   "packageManager": "pnpm@12.15.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "dev:website": "vite website",
     "build": "tsc --noEmit && vite build",
+    "build:website": "vite build website",
     "tauri": "tauri",
     "test": "vitest run --dir src",
     "lint": "eslint . --max-warnings 0",
