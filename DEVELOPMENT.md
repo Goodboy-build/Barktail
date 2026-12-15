@@ -65,8 +65,8 @@ The `production` environment requires no secrets. GitHub Actions supplies `GITHU
 Barktail uses Tauri 2, Rust, React, TypeScript, and Vite.
 
 - Tauri hosts the UI in the macOS webview and opens native directory pickers. [Tauri dialog plugin](https://v2.tauri.app/plugin/dialog/)
-- Rust discovers checkouts with `git worktree list --porcelain -z` and uses the canonical Git common directory to identify a project. It stores repository defaults and worktree overrides in a local JSON file. [Tauri commands](https://v2.tauri.app/develop/calling-rust/)
-- The log reader tracks each file’s identity and byte offset. It discovers new files, handles rotation and truncation, parses Cloud Logging entries, and sends batches to the viewer. Switching worktrees ends the previous subscription. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
+- Rust discovers checkouts with `git worktree list --porcelain -z` and uses the canonical Git common directory to identify a project. Startup and activity refreshes share four Git workers. The settings store handles persistence, with separate modules for migration, pane layouts and viewer preferences. [Tauri commands](https://v2.tauri.app/develop/calling-rust/)
+- Each pane has a reader in `readers.rs`. The tailer keeps open handles to drain unread bytes after rotation, checks for truncation and gives each file a turn during bursts. The frontend queues reader changes per pane. Only the affected log panel subscribes to its stream of lines. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
 - React handles ANSI styling and viewer controls. The controls use Tailwind CSS and shadcn/ui with Base UI primitives. TanStack Virtual renders the visible rows from a bounded history. [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction)
 
 ### Update shared types

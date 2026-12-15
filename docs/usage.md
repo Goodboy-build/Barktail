@@ -44,7 +44,7 @@ If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the r
 | Linked worktree | Inherited | `<worktree-root>/tmp/logs` |
 | Linked worktree | Override set to `var/log/dev` | `<worktree-root>/var/log/dev` |
 
-The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app.
+The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
 
 Barktail reports a log directory as unavailable if its path contains a symlink.
 
@@ -61,6 +61,8 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 - Click an HTTP or HTTPS link in a log message to open it in your default browser.
 
 ### Structured entries
+
+An expanded entry stays open when you filter it out and show it again, even if the filter briefly matches no files. Clearing the pane or letting the entry leave its history removes the expansion.
 
 Click a recognized Google Cloud JSON log row to open its JSON tree and bring its summary into view. You can keep several entries open at once. The summary row and JSON controls stay visible as you scroll through an entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 

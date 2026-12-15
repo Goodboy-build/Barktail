@@ -1,0 +1,63 @@
+import type { Workspace } from '@/features/projects/use-workspace'
+
+import { canOpen } from '@/features/projects/project-types'
+
+import { LogPane } from './log-pane'
+import { minimumPaneSize, type PaneLayout } from './pane-layout'
+import { SplitLogPanes } from './split-log-panes'
+import { usePaneDrag } from './use-pane-drag'
+
+interface WorkspaceLayoutProps {
+  workspace: Workspace
+  hasMacTitleBar: boolean
+  clearShortcutEnabled: boolean
+}
+
+export function WorkspaceLayout({ workspace, hasMacTitleBar, clearShortcutEnabled }: WorkspaceLayoutProps) {
+  const { layout, repositories, starting } = workspace
+  const paneDrag = usePaneDrag(starting, workspace.movePane)
+  const minimum = layout.kind === 'split' ? minimumPaneSize(layout) : undefined
+  const hasWorktrees = repositories.some((entry) => !entry.unavailable && entry.worktrees.some(canOpen))
+
+  function renderLayout(node: PaneLayout, atTop = true) {
+    if (node.kind === 'pane') {
+      return (
+        <LogPane
+          key={node.id}
+          workspace={workspace}
+          pane={node.id}
+          atTop={atTop}
+          paneDrag={paneDrag}
+          hasWorktrees={hasWorktrees}
+          hasMacTitleBar={hasMacTitleBar}
+          clearShortcutEnabled={clearShortcutEnabled}
+        />
+      )
+    }
+
+    return (
+      <SplitLogPanes
+        key={node.id}
+        split={node}
+        busy={starting}
+        onResize={(percent) => workspace.resizeSplit(node.id, percent)}
+      >
+        {[renderLayout(node.first, atTop), renderLayout(node.second, atTop && node.direction !== 'stacked')]}
+      </SplitLogPanes>
+    )
+  }
+
+  return (
+    <div className='min-h-0 min-w-0 flex-1 overflow-auto px-2 pb-2'>
+      <div
+        className='flex h-full'
+        style={{
+          minWidth: minimum?.width,
+          minHeight: minimum?.height
+        }}
+      >
+        {!starting && renderLayout(layout)}
+      </div>
+    </div>
+  )
+}

@@ -67,6 +67,8 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
     overscan: 12,
     getItemKey,
     anchorTo: 'end',
+    // Measure expanding JSON rows outside WebKit's current resize delivery.
+    useAnimationFrameWithResizeObserver: true,
   })
 
   const isScrolling = list.isScrolling
@@ -84,7 +86,7 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
 
   // Expansion only controls whether to follow the next stream or viewer update.
   const followLatest = useEffectEvent(() => {
-    if (follow && !hasExpandedLine) {
+    if (follow && lines.length > 0 && !hasExpandedLine) {
       list.scrollToEnd()
     }
   })
@@ -96,6 +98,11 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
   useLayoutEffect(() => {
     revealInspectedLogs(pendingReveals.current, expanded)
   }, [expanded])
+
+  // A filter can hide every row temporarily. Keep inspection state alive.
+  if (lines.length === 0) {
+    return null
+  }
 
   return (
     <div

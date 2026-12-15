@@ -40,7 +40,7 @@ Barktail shows the source file on each row by default and preserves ANSI colors.
 
 ## Contributing
 
-Help us reproduce a bug, document a shortcut, or test what happens when you close a nested pane. You can work on the docs, website, and TypeScript tests without a Mac. The [contributing guide](CONTRIBUTING.md) explains how to get started and which checks to run.
+Help us reproduce a bug, document a shortcut, or test where a dragged pane lands. You can work on the docs, website, and TypeScript tests without a Mac. The [contributing guide](CONTRIBUTING.md) explains how to get started and which checks to run.
 
 ## Documentation
 
