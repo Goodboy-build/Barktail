@@ -1,0 +1,19 @@
+DEVELOPMENT.md
+  s_c8338e3dc4243c::t_5c4bb5ec05f079 47,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "36bfc7ea838a146aae5d2b853f0f2a786424cf52de50eb989177a3fb21e3b7b2",
+  "prompts": {},
+  "sessions": {
+    "s_c8338e3dc4243c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b8c-3487-74f0-a59e-804b482dbf1a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
