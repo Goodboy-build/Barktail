@@ -1,0 +1,26 @@
+src/features/projects/add-repository-button.tsx
+  s_afec2565e158c8::t_3575610c1eb532 12
+  s_afec2565e158c8::t_78ab7df6b2145b 13
+src/features/settings/log-directory-settings.tsx
+  s_afec2565e158c8::t_3575610c1eb532 159
+src/features/settings/terminal-defaults-dialog.tsx
+  s_afec2565e158c8::t_3575610c1eb532 157
+src/components/ui/button.tsx
+  s_afec2565e158c8::t_3575610c1eb532 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e9de5c5ca893f0c0c2cf030dd3a74a4cb601eba8d4c07b3cf4116adfbaa76308",
+  "prompts": {},
+  "sessions": {
+    "s_afec2565e158c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b20-0edb-73e0-9751-a85d65a1dce4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
