@@ -1,0 +1,107 @@
+import { Tooltip } from '@base-ui/react/tooltip'
+import { useState } from 'react'
+import type { SplitLayout } from '@/features/logs/log-types'
+import { AddRepositoryButton } from '@/features/projects/add-repository-button'
+import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/features/projects/project-types'
+import { ProjectSection } from './project-section'
+import { SidebarSkeleton } from './sidebar-skeleton'
+import { useHeldPlacement } from './use-held-placement'
+import { useWorktreeActivity } from './use-worktree-activity'
+import type { WorktreeDetails } from './worktree-status'
+import { WorktreeTooltip } from './worktree-tooltip'
+
+const barktailIconUrl = new URL('../../../src-tauri/icons/icon.png?no-inline', import.meta.url).href
+
+interface WorktreeSidebarProps {
+  repositories: Repository[]
+  worktreePreferences: WorktreePreferencesByProject
+  activeRepositoryId: string | null
+  selectedRoot?: string
+  busy: boolean
+  onAdd: () => void
+  onSelect: (repositoryId: string, root: string) => void
+  onRename: (repositoryId: string, entry: WorktreeEntry) => void
+  onPin: (repositoryId: string, root: string, pinned: boolean) => void
+  onSplit: (root: string, layout: SplitLayout) => void
+  onSettings: (repository: Repository) => void
+  onWorktreeSettings: (repository: Repository, root: string) => void
+  onRefresh: (repositoryId: string) => void
+  onRemove: (repositoryId: string) => void
+}
+
+export function WorktreeSidebar({
+  repositories,
+  worktreePreferences,
+  activeRepositoryId,
+  selectedRoot,
+  busy,
+  onAdd,
+  onSelect,
+  onRename,
+  onPin,
+  onSplit,
+  onSettings,
+  onWorktreeSettings,
+  onRefresh,
+  onRemove
+}: WorktreeSidebarProps) {
+  const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories)
+  const { placement, holdHandlers } = useHeldPlacement(activity, checkedAt)
+  const [rowTooltip] = useState(() => Tooltip.createHandle<WorktreeDetails>())
+
+  return (
+    <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
+      <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
+        <img
+          className='size-7 shrink-0'
+          src={barktailIconUrl}
+          alt=''
+        />
+        <h1 className='text-lg font-semibold'>Barktail</h1>
+      </header>
+      {loaded ? (
+        <Tooltip.Provider delay={400}>
+          <nav
+            className='min-h-0 flex-1 overflow-y-auto'
+            aria-label='Projects and worktrees'
+            {...holdHandlers}
+          >
+            {repositories.map((repository) => {
+              const { commonDir } = repository
+              return (
+                <ProjectSection
+                  key={commonDir}
+                  repository={repository}
+                  preferences={worktreePreferences[commonDir]}
+                  activity={activity}
+                  placement={placement}
+                  unreadable={!!repository.unavailable || failed.includes(commonDir)}
+                  now={checkedAt}
+                  tooltip={rowTooltip}
+                  selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
+                  busy={busy}
+                  onSelect={(root) => onSelect(commonDir, root)}
+                  onRename={(entry) => onRename(commonDir, entry)}
+                  onPin={(root, pinned) => onPin(commonDir, root, pinned)}
+                  onSplit={onSplit}
+                  onSettings={() => onSettings(repository)}
+                  onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
+                  onRefresh={() => onRefresh(commonDir)}
+                  onRemove={() => onRemove(commonDir)}
+                />
+              )
+            })}
+          </nav>
+          <WorktreeTooltip handle={rowTooltip} />
+        </Tooltip.Provider>
+      ) : <SidebarSkeleton />}
+      <div className='shrink-0 border-t border-border p-2'>
+        <AddRepositoryButton
+          className='w-full'
+          busy={busy}
+          onAdd={onAdd}
+        />
+      </div>
+    </aside>
+  )
+}

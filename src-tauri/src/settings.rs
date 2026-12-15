@@ -491,6 +491,22 @@ impl SettingsStore {
         self.load()?.worktree_settings(common_dir, root)
     }
 
+    pub fn log_directories(
+        &self,
+        common_dir: &Path,
+        roots: &[PathBuf],
+    ) -> Result<Vec<PathBuf>, String> {
+        let settings = self.load()?;
+        roots
+            .iter()
+            .map(|root| {
+                settings
+                    .worktree_settings(common_dir, root)
+                    .map(|(directory, _)| directory)
+            })
+            .collect()
+    }
+
     pub fn save_worktree_preferences(
         &self,
         common_dir: &Path,

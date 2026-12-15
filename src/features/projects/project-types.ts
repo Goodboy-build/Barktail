@@ -1,5 +1,6 @@
 export type WorktreeEntry = {
   root: string
+  head: string | null
   branch: string | null
   detached: boolean
   bare: boolean

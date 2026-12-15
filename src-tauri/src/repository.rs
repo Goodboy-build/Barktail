@@ -2,9 +2,14 @@ use serde::Serialize;
 use std::{
     ffi::OsStr,
     fs,
+    io::{self, Read},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Output, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
+
+const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +25,7 @@ pub struct Repository {
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeEntry {
     root: PathBuf,
+    head: Option<String>,
     branch: Option<String>,
     detached: bool,
     bare: bool,
@@ -29,16 +35,28 @@ pub struct WorktreeEntry {
 }
 
 impl WorktreeEntry {
-    fn available(&self) -> bool {
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn available(&self) -> bool {
         !self.bare && !self.missing && !self.prunable
     }
 }
 
 pub fn git(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
-    let output = Command::new("git")
-        .current_dir(folder)
-        .args(args)
-        .output()
+    String::from_utf8(run_git(folder, args)?)
+        .map_err(|_| "Git returned a path or branch with invalid UTF-8.".into())
+}
+
+pub fn git_lossy(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
+    Ok(String::from_utf8_lossy(&run_git(folder, args)?).into_owned())
+}
+
+fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
+    let mut command = Command::new("git");
+    command.current_dir(folder).args(args);
+    let output = run_with_timeout(command, GIT_TIMEOUT)
         .map_err(|error| format!("Could not run Git in {}: {error}", folder.display()))?;
 
     if !output.status.success() {
@@ -47,8 +65,50 @@ pub fn git(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    String::from_utf8(output.stdout)
-        .map_err(|_| "Git returned a path or branch with invalid UTF-8.".into())
+    Ok(output.stdout)
+}
+
+fn run_with_timeout(mut command: Command, timeout: Duration) -> io::Result<Output> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Drain both pipes while waiting, so a large output can't fill a pipe and stall the child.
+    let stdout = read_in_background(child.stdout.take());
+    let stderr = read_in_background(child.stderr.take());
+
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("it took longer than {} seconds", timeout.as_secs()),
+            ));
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
 }
 
 pub fn open(folder: &Path) -> Result<Repository, String> {
@@ -132,6 +192,7 @@ fn parse(output: &str) -> Vec<WorktreeEntry> {
             let mut entry = WorktreeEntry {
                 missing: !root.is_dir(),
                 root,
+                head: None,
                 branch: None,
                 detached: false,
                 bare: false,
@@ -141,6 +202,7 @@ fn parse(output: &str) -> Vec<WorktreeEntry> {
             for field in fields {
                 let (key, value) = field.split_once(' ').unwrap_or((field, ""));
                 match key {
+                    "HEAD" => entry.head = Some(value.into()),
                     "branch" => {
                         entry.branch =
                             Some(value.strip_prefix("refs/heads/").unwrap_or(value).into())
@@ -165,6 +227,27 @@ mod tests {
     fn run(folder: &Path, args: &[&str]) {
         let args = args.iter().map(OsStr::new).collect::<Vec<_>>();
         git(folder, &args).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_a_command_that_outlives_its_timeout() {
+        let mut command = Command::new("sleep");
+        command.arg("5");
+        let started = Instant::now();
+        let error = run_with_timeout(command, Duration::from_millis(200)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reads_output_larger_than_a_pipe_buffer() {
+        let mut command = Command::new("head");
+        command.args(["-c", "300000", "/dev/zero"]);
+        let output = run_with_timeout(command, Duration::from_secs(10)).unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout.len(), 300_000);
     }
 
     #[test]
@@ -221,6 +304,11 @@ mod tests {
         );
         assert_eq!(from_linked.worktrees[0].branch.as_deref(), Some("main"));
         assert!(from_linked.worktrees[1].detached);
+        assert_eq!(from_linked.worktrees[1].head, from_linked.worktrees[0].head);
+        assert_eq!(
+            from_linked.worktrees[1].head.as_ref().map(String::len),
+            Some(40)
+        );
         assert!(from_linked.worktrees[1].locked);
 
         fs::rename(&linked, fixture.path().join("offline")).unwrap();
@@ -234,6 +322,7 @@ mod tests {
         );
         assert_eq!(entries[0].root, Path::new("/one\n two"));
         assert!(entries[0].prunable);
+        assert_eq!(entries[0].head, None);
         assert!(entries[1].bare);
     }
 }

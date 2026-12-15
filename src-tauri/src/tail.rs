@@ -114,12 +114,12 @@ impl Tail {
 }
 
 #[derive(Default)]
-struct LogPaths {
-    paths: Vec<PathBuf>,
+pub struct LogPaths {
+    pub paths: Vec<PathBuf>,
     unreadable_directories: Vec<(PathBuf, io::Error)>,
 }
 
-fn log_paths(directory: &Path) -> io::Result<LogPaths> {
+pub fn log_paths(directory: &Path) -> io::Result<LogPaths> {
     let directory = directory.components().as_path();
     let prefixes: Vec<_> = directory
         .ancestors()

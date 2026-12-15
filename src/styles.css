@@ -29,6 +29,13 @@
   --input: #595959;
   --live: #9dcdb3;
   --warning: #efbd82;
+  --popover: #262626;
+  --popover-accent: #363636;
+  --popover-border: #3d3d3d;
+  --git-changes: #f0b45f;
+  --git-unpushed: #7db4ff;
+  --git-clean: #6b6b6b;
+  --age-recent: #c8c8c8;
   --error: #f3a89a;
   --debug: #b0bfe0;
 }
@@ -44,6 +51,13 @@
 }
 
 @layer components {
+  /* Menus and popovers sit on a lighter surface so they stand out from the panels below. */
+  .popover-surface {
+    --card: var(--popover);
+    --accent: var(--popover-accent);
+    --border: var(--popover-border);
+  }
+
   .worktree {
     @apply mb-3 grid gap-1 text-xs;
   }

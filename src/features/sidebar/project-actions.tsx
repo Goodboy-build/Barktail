@@ -32,7 +32,7 @@ export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: 
           sideOffset={4}
           className='z-30'
         >
-          <Menu.Popup className='min-w-40 rounded-lg border border-border bg-card p-1 shadow-lg'>
+          <Menu.Popup className='popover-surface min-w-40 rounded-lg border border-border bg-card p-1 shadow-xl shadow-black/60'>
             <Menu.Item
               className={itemClass}
               onClick={onSettings}

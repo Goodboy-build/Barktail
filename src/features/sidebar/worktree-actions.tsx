@@ -23,7 +23,7 @@ export function WorktreeActions({ label, pinned, disabled, onRename, onPin, onSp
           <Button
             variant='ghost'
             size='icon'
-            className='pointer-events-none absolute top-1 right-0 bg-accent text-muted-foreground opacity-0 hover:bg-card group-hover/worktree:pointer-events-auto group-hover/worktree:opacity-100 group-has-focus-visible/worktree:pointer-events-auto group-has-focus-visible/worktree:opacity-100 data-popup-open:pointer-events-auto data-popup-open:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100'
+            className='pointer-events-none absolute top-0 right-0 bg-accent text-muted-foreground opacity-0 duration-0 hover:bg-(--popover-accent) disabled:opacity-0 group-hover/worktree:pointer-events-auto group-hover/worktree:opacity-100 group-has-focus-visible/worktree:pointer-events-auto group-has-focus-visible/worktree:opacity-100 data-popup-open:pointer-events-auto data-popup-open:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100'
           />
         }
         aria-label={'Worktree actions for ' + label}
@@ -38,7 +38,7 @@ export function WorktreeActions({ label, pinned, disabled, onRename, onPin, onSp
           sideOffset={4}
           className='z-30'
         >
-          <Menu.Popup className='min-w-36 rounded-lg border border-border bg-card p-1 shadow-lg'>
+          <Menu.Popup className='popover-surface min-w-36 rounded-lg border border-border bg-card p-1 shadow-xl shadow-black/60'>
             <Menu.Item
               className={itemClass}
               onClick={onRename}
