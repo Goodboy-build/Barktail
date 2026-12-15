@@ -81,11 +81,10 @@ fn discovers_the_same_repository_from_a_linked_checkout() {
     );
     assert_eq!(from_linked.worktrees[0].branch.as_deref(), Some("main"));
     assert!(from_linked.worktrees[1].detached);
-    assert_eq!(from_linked.worktrees[1].head, from_linked.worktrees[0].head);
-    assert_eq!(
-        from_linked.worktrees[1].head.as_ref().map(String::len),
-        Some(40)
-    );
+    let head = git(&main, &["rev-parse".as_ref(), "HEAD".as_ref()]).unwrap();
+    for worktree in &from_linked.worktrees {
+        assert_eq!(worktree.head.as_deref(), Some(head.trim()));
+    }
     assert!(from_linked.worktrees[1].locked);
 
     fs::rename(&linked, fixture.path().join("offline")).unwrap();

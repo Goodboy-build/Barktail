@@ -96,7 +96,7 @@ fn reads_the_state_of_a_checkout() {
     );
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[test]
 fn counts_files_whose_names_are_not_utf8() {
     use std::os::unix::ffi::OsStrExt;
@@ -104,10 +104,28 @@ fn counts_files_whose_names_are_not_utf8() {
     let fixture = tempdir().unwrap();
     let root = fixture.path();
     run(root, &["init", "-b", "main"]);
-    fs::write(root.join(OsStr::from_bytes(b"latin1-\xe9.txt")), "new").unwrap();
+    // macOS can reject these bytes on disk. Git can still track such a path
+    // in the index and report its raw name in NUL-delimited status output.
+    let blob = repository::git(
+        root,
+        &["hash-object".as_ref(), "-w".as_ref(), "--stdin".as_ref()],
+    )
+    .unwrap();
+    repository::git(
+        root,
+        &[
+            "update-index".as_ref(),
+            "--add".as_ref(),
+            "--cacheinfo".as_ref(),
+            "100644".as_ref(),
+            blob.trim().as_ref(),
+            OsStr::from_bytes(b"latin1-\xe9.txt"),
+        ],
+    )
+    .unwrap();
 
     let state = git_state(root, false).unwrap();
-    assert_eq!(state.untracked, 1);
+    assert_eq!(state.staged, 1);
 }
 
 #[test]
