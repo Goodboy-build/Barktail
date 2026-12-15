@@ -9,6 +9,8 @@ pnpm dev:website
 
 Vite prints the local URL. Run `pnpm build:website` to produce the static site in `website/dist/`. Serve that directory with `pnpm exec vite preview website` or publish its contents to a static host. Asset paths are relative, so the build also works under a subdirectory.
 
+[Vercel](../vercel.json) builds from the repository root and publishes `website/dist/`. The root `dist/` directory belongs to the desktop app.
+
 The page uses HTML, Tailwind CSS, and a small script for the demo dialog and copying the setup commands. Check the demo, the full-size screenshot, and the setup instructions after updating the app.
 
 - The screenshot and video in `public/` link to the captures in `.github/`, and the branch mark links to the app’s SVG in `src-tauri/icons/`. Build from a checkout that preserves symlinks. Vite copies these files into the output.
