@@ -1,4 +1,4 @@
-import { ChevronRight, CircleDot, FolderGit2, GitBranch, GitFork, Pin } from 'lucide-react'
+import { ChevronRight, CircleDot, FolderGit2, GitBranch, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from './add-repository-button'
@@ -12,6 +12,8 @@ import {
   type WorktreePreferencesByProject
 } from './project-types'
 import { WorktreeActions } from './worktree-actions'
+
+const barktailIconUrl = new URL('../../../src-tauri/icons/icon.png?no-inline', import.meta.url).href
 
 interface WorktreeSidebarProps {
   repositories: Repository[]
@@ -145,9 +147,10 @@ export function WorktreeSidebar({
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
       <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
-        <GitFork
-          className='size-5 shrink-0 text-primary'
-          aria-hidden='true'
+        <img
+          className='size-7 shrink-0'
+          src={barktailIconUrl}
+          alt=''
         />
         <h1 className='text-lg font-semibold'>Barktail</h1>
       </header>

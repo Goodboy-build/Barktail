@@ -23,13 +23,6 @@ const CHECK_FOR_UPDATES_ID: &str = "check-for-updates";
 #[derive(Deserialize)]
 struct GitHubRelease {
     tag_name: String,
-    assets: Vec<ReleaseAsset>,
-}
-
-#[derive(Deserialize)]
-struct ReleaseAsset {
-    name: String,
-    state: String,
 }
 
 struct ReleaseUpdate {
@@ -43,14 +36,6 @@ impl GitHubRelease {
         if !version.pre.is_empty() || version.cmp_precedence(installed) != Ordering::Greater {
             return None;
         }
-        if !self
-            .assets
-            .iter()
-            .any(|asset| asset.state == "uploaded" && asset.name.ends_with(".dmg"))
-        {
-            return None;
-        }
-
         Some(ReleaseUpdate {
             version,
             url: format!(
@@ -111,8 +96,12 @@ fn dialog(app: &AppHandle, message: impl Into<String>) -> MessageDialogBuilder<W
 }
 
 fn check(app: &AppHandle, notice_directory: &Path, manual: bool) -> Result<(), String> {
-    let installed = &app.package_info().version;
-    let Some(update) = latest_release()?.update_for(installed) else {
+    let bundled = &app.package_info().version;
+    let installed = option_env!("BARKTAIL_SOURCE_VERSION")
+        .and_then(|version| Version::parse(version).ok())
+        .filter(|version| version.cmp_precedence(bundled).is_gt())
+        .unwrap_or_else(|| bundled.clone());
+    let Some(update) = latest_release()?.update_for(&installed) else {
         if manual {
             dialog(app, format!("Barktail v{installed} is up to date.")).blocking_show();
         }
@@ -197,18 +186,18 @@ pub fn start(app: &AppHandle, notice_directory: PathBuf) -> Result<(), Box<dyn s
 mod tests {
     use super::*;
 
-    fn release(tag: &str, asset: &str, asset_state: &str) -> GitHubRelease {
+    fn release(tag: &str) -> GitHubRelease {
         serde_json::from_value(serde_json::json!({
             "tag_name": tag,
-            "assets": [{ "name": asset, "state": asset_state }],
+            "assets": [],
         }))
         .unwrap()
     }
 
     #[test]
-    fn shows_newer_stable_versions_with_an_installer() {
+    fn shows_newer_stable_versions_without_an_installer() {
         let installed = Version::parse("0.9.9").unwrap();
-        let release = release("v0.10.0", "Barktail-macos-universal.dmg", "uploaded");
+        let release = release("v0.10.0");
         let update = release.update_for(&installed).unwrap();
 
         assert_eq!(update.version, Version::parse("0.10.0").unwrap());
@@ -219,18 +208,16 @@ mod tests {
     }
 
     #[test]
-    fn skips_invalid_incomplete_or_unneeded_releases() {
+    fn skips_invalid_prerelease_or_unneeded_versions() {
         let installed = Version::parse("0.10.0").unwrap();
-        for (tag, asset, state) in [
-            ("v0.10.0", "Barktail.dmg", "uploaded"),
-            ("v0.10.0+build", "Barktail.dmg", "uploaded"),
-            ("v0.9.9", "Barktail.dmg", "uploaded"),
-            ("v0.11.0-beta.1", "Barktail.dmg", "uploaded"),
-            ("vlatest", "Barktail.dmg", "uploaded"),
-            ("v0.11.0", "source.zip", "uploaded"),
-            ("v0.11.0", "Barktail.dmg", "starter"),
+        for tag in [
+            "v0.10.0",
+            "v0.10.0+build",
+            "v0.9.9",
+            "v0.11.0-beta.1",
+            "vlatest",
         ] {
-            assert!(release(tag, asset, state).update_for(&installed).is_none());
+            assert!(release(tag).update_for(&installed).is_none());
         }
     }
 

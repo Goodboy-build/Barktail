@@ -5,6 +5,7 @@ description = "Live logs for Git worktrees"
 edition = "2021"
 
 [build-dependencies]
+semver = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
