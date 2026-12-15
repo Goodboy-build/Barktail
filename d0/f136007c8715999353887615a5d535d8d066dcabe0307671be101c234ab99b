@@ -1,0 +1,21 @@
+src/features/logs/pane-header.tsx
+  s_baee846997387c::t_433c87e0ff883e 10,21,69
+src/features/logs/log-pane.tsx
+  s_baee846997387c::t_433c87e0ff883e 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0f136007c8715999353887615a5d535d8d066dcabe0307671be101c234ab99b",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
