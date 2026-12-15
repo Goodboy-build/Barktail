@@ -343,8 +343,8 @@ test('places recently active worktrees newest first and lists the clean ones', (
     },
   }, now)
 
-  expect(placement.recent).toEqual(['/w/new', '/w/mid'])
-  expect(placement.clean).toEqual(['/w/old', '/w/quiet'])
+  expect([...placement.recent.keys()]).toEqual(['/w/new', '/w/mid'])
+  expect([...placement.clean]).toEqual(['/w/old', '/w/quiet'])
 })
 
 test('groups pinned, recently active and other worktrees, keeping each in one group', () => {
@@ -363,8 +363,8 @@ test('groups pinned, recently active and other worktrees, keeping each in one gr
       }
     },
     {
-      recent: ['/w/c', '/w/a', '/w/b'],
-      clean: []
+      recent: new Map([['/w/c', 0], ['/w/a', 1], ['/w/b', 2]]),
+      clean: new Set()
     }
   )
 

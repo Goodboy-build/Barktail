@@ -94,11 +94,28 @@ fn discovers_the_same_repository_from_a_linked_checkout() {
 
 #[test]
 fn parses_newlines_in_paths_and_prune_reasons() {
-    let entries = parse(
-        "worktree /one\n two\0detached\0prunable first\nsecond\0\0worktree /three\0bare\0\0",
-    );
+    let entries =
+        parse("worktree /one\n two\0detached\0prunable first\nsecond\0\0worktree /three\0bare\0\0");
     assert_eq!(entries[0].root, Path::new("/one\n two"));
     assert!(entries[0].prunable);
     assert_eq!(entries[0].head, None);
     assert!(entries[1].bare);
+}
+
+#[test]
+fn restores_in_saved_order_even_when_one_repository_is_unavailable() {
+    let dir = tempdir().unwrap();
+    run(dir.path(), &["init", "-b", "main"]);
+    let available = common_dir(dir.path()).unwrap();
+    let missing = dir.path().join("offline");
+    let repositories = parallel_map(vec![missing, available], |path| {
+        restore(path, "example".into())
+    });
+    assert!(repositories[0].unavailable.is_some());
+    assert!(repositories[0].worktrees.is_empty());
+    assert!(repositories[1].unavailable.is_none());
+    assert_eq!(
+        repositories[1].initial_root,
+        Some(dir.path().canonicalize().unwrap())
+    );
 }

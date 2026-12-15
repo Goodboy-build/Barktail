@@ -15,8 +15,8 @@ export type WorktreeActivity = {
 }
 
 export type Placement = {
-  recent: string[]
-  clean: string[]
+  recent: ReadonlyMap<string, number>
+  clean: ReadonlySet<string>
 }
 
 export type ActivityByRoot = Partial<Record<string, WorktreeActivity>>

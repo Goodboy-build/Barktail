@@ -3,13 +3,12 @@ use serde::Serialize;
 use std::{
     fs,
     path::{Path, PathBuf},
-    thread,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WorktreeActivity {
+pub(crate) struct WorktreeActivity {
     root: PathBuf,
     git: Option<GitState>,
     logs_changed_at: Option<u64>,
@@ -18,7 +17,7 @@ pub struct WorktreeActivity {
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GitState {
+pub(crate) struct GitState {
     staged: u32,
     unstaged: u32,
     untracked: u32,
@@ -45,24 +44,16 @@ pub fn collect(
     let log_directories = settings.log_directories(common_dir, &roots)?;
     let has_remotes = has_remotes(common_dir);
 
-    Ok(thread::scope(|scope| {
-        let readers = roots
-            .into_iter()
-            .zip(log_directories)
-            .map(|(root, log_directory)| {
-                scope.spawn(move || WorktreeActivity {
-                    git: git_state(&root, has_remotes).ok(),
-                    logs_changed_at: logs_changed_at(&log_directory),
-                    created_at: created_at(&root),
-                    root,
-                })
-            })
-            .collect::<Vec<_>>();
-        readers
-            .into_iter()
-            .filter_map(|reader| reader.join().ok())
-            .collect()
-    }))
+    let worktrees = roots.into_iter().zip(log_directories).collect();
+    Ok(repository::parallel_map(
+        worktrees,
+        |(root, log_directory)| WorktreeActivity {
+            git: git_state(&root, has_remotes).ok(),
+            logs_changed_at: logs_changed_at(&log_directory),
+            created_at: created_at(&root),
+            root,
+        },
+    ))
 }
 
 fn has_remotes(common_dir: &Path) -> bool {

@@ -113,12 +113,13 @@ export function isClean(activity?: WorktreeActivity) {
 
 export function placementOf(activity: ActivityByRoot, now: number): Placement {
   const entries = Object.values(activity).flatMap((entry) => entry ? [entry] : [])
+  const recent = entries
+    .filter((entry) => isRecentlyActive(now, entry))
+    .sort((a, b) => (b.logsChangedAt ?? 0) - (a.logsChangedAt ?? 0))
+
   return {
-    recent: entries
-      .filter((entry) => isRecentlyActive(now, entry))
-      .sort((a, b) => (b.logsChangedAt ?? 0) - (a.logsChangedAt ?? 0))
-      .map((entry) => entry.root),
-    clean: entries.filter((entry) => isClean(entry)).map((entry) => entry.root),
+    recent: new Map(recent.map((entry, rank) => [entry.root, rank])),
+    clean: new Set(entries.filter((entry) => isClean(entry)).map((entry) => entry.root)),
   }
 }
 
@@ -127,13 +128,20 @@ export function groupWorktrees(
   preferences: Partial<Record<string, WorktreePreferences>> | undefined,
   placement: Placement
 ) {
-  const pinned = worktrees.filter((entry) => preferences?.[entry.root]?.pinned)
-  const unpinned = worktrees.filter((entry) => !preferences?.[entry.root]?.pinned)
-  const recent = unpinned
-    .filter((entry) => placement.recent.includes(entry.root))
-    .sort((a, b) => placement.recent.indexOf(a.root) - placement.recent.indexOf(b.root))
+  const pinned: WorktreeEntry[] = []
+  const recent: WorktreeEntry[] = []
+  const other: WorktreeEntry[] = []
+  for (const entry of worktrees) {
+    if (preferences?.[entry.root]?.pinned) {
+      pinned.push(entry)
+    } else if (placement.recent.has(entry.root)) {
+      recent.push(entry)
+    } else {
+      other.push(entry)
+    }
+  }
 
-  const other = unpinned.filter((entry) => !recent.includes(entry))
+  recent.sort((a, b) => placement.recent.get(a.root)! - placement.recent.get(b.root)!)
   return {
     pinned,
     recent,

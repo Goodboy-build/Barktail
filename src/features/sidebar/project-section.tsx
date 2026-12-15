@@ -126,7 +126,7 @@ export function ProjectSection({
           foldable={showLabels}
           listLabel={name}
           selectedRoot={selectedRoot}
-          isClean={(entry) => placement.clean.includes(entry.root)}
+          isClean={(entry) => placement.clean.has(entry.root)}
           render={renderWorktree}
         />
       )}

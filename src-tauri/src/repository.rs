@@ -1,3 +1,4 @@
+use rayon::{prelude::*, ThreadPool, ThreadPoolBuilder};
 use serde::Serialize;
 use std::{
     ffi::OsStr,
@@ -5,15 +6,29 @@ use std::{
     io::{self, Read},
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    sync::LazyLock,
     thread,
     time::{Duration, Instant},
 };
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
+// Shared across projects, including nested worktree refreshes and startup.
+static GIT_POOL: LazyLock<ThreadPool> = LazyLock::new(|| {
+    ThreadPoolBuilder::new()
+        .num_threads(4)
+        .thread_name(|id| format!("barktail-git-{id}"))
+        .build()
+        .expect("could not start Git workers")
+});
+
+pub fn parallel_map<T: Send, U: Send>(items: Vec<T>, map: impl Fn(T) -> U + Sync + Send) -> Vec<U> {
+    GIT_POOL.install(|| items.into_par_iter().map(map).collect())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Repository {
+pub(crate) struct Repository {
     pub common_dir: PathBuf,
     pub name: String,
     pub worktrees: Vec<WorktreeEntry>,
@@ -23,7 +38,7 @@ pub struct Repository {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WorktreeEntry {
+pub(crate) struct WorktreeEntry {
     root: PathBuf,
     head: Option<String>,
     branch: Option<String>,
@@ -56,7 +71,8 @@ pub fn git_lossy(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
 fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
     command.current_dir(folder).args(args);
-    let output = run_with_timeout(command, GIT_TIMEOUT)
+    let output = GIT_POOL
+        .install(|| run_with_timeout(command, GIT_TIMEOUT))
         .map_err(|error| format!("Could not run Git in {}: {error}", folder.display()))?;
 
     if !output.status.success() {

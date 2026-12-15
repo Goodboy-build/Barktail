@@ -58,10 +58,9 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
             view,
             worktree_preferences,
         } = store.workspace()?;
-        let repositories = projects
-            .into_iter()
-            .map(|project| repository::restore(project.common_dir, project.name))
-            .collect();
+        let repositories = repository::parallel_map(projects, |project| {
+            repository::restore(project.common_dir, project.name)
+        });
         Ok(Workspace {
             repositories,
             selection,
