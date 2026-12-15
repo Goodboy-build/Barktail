@@ -1,0 +1,22 @@
+src-tauri/src/updates/platform.rs
+  s_b7cfa8e4ca6585::t_126449777e34d1 88
+src-tauri/src/updates/release.rs
+  s_b7cfa8e4ca6585::t_126449777e34d1 15-16,22,28-29,38,93-100
+  s_b7cfa8e4ca6585::t_be1c2457369e84 101-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "577c6cbe9839fc6d14a6b834b7beb53e3342d9dde0d6c517898cda3f322da154",
+  "prompts": {},
+  "sessions": {
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
