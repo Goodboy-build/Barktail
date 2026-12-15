@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { GripHorizontal, X } from 'lucide-react'
 
 import type { LogPaneId, ViewerDefaults } from '@/features/logs/log-types'
@@ -22,7 +22,6 @@ import { WorktreeSidebar } from '@/features/sidebar/worktree-sidebar'
 import { cn } from '@/lib/utils'
 
 const INITIAL_LOG_READ_TIMEOUT_MS = 5_000
-const hasMacTitleBar = isTauri() && navigator.userAgent.includes('Macintosh')
 
 const dropPreview = {
   top: 'inset-x-0 top-0 h-1/2',
@@ -248,7 +247,7 @@ export function App() {
         }}
         className={cn(
           'relative flex min-h-0 min-w-0 flex-1 flex-col',
-          split && 'rounded-lg border border-border p-2 data-[active=true]:border-primary/45',
+          split && 'data-[active=true]:[&_.viewer]:border-primary/40',
         )}
       >
         {dropZone && (
@@ -273,7 +272,7 @@ export function App() {
         )}
         {split && (
           <div
-            className='mb-1 flex items-center gap-1'
+            className='flex h-10.5 items-center gap-1'
             data-pane-header=''
           >
             <Button
@@ -315,6 +314,13 @@ export function App() {
     )
   }
 
+  const notice = !dialogOpen && workspace.error && (
+    <p
+      className='notice whitespace-pre-line'
+      role='alert'
+    >{workspace.error}</p>
+  )
+
   function renderLayout(node: PaneLayout) {
     if (node.kind === 'pane') {
       return renderPane(node.id)
@@ -334,15 +340,8 @@ export function App() {
 
   return (
     <div className='flex h-dvh flex-col'>
-      {hasMacTitleBar && (
-        <div
-          className='h-8 shrink-0 border-b border-border bg-card select-none'
-          data-tauri-drag-region=''
-          aria-hidden='true'
-        />
-      )}
       <main
-        className='flex min-h-0 flex-1 flex-col'
+        className='flex min-h-0 flex-1 flex-col bg-(--frame)'
         inert={!workspaceVisible}
       >
         {viewerDefaults && (
@@ -384,13 +383,6 @@ export function App() {
             onSave={renameWorktree}
           />
         )}
-        {!dialogOpen && workspace.error && (
-          <p
-            className='notice mx-4 mt-2 whitespace-pre-line'
-            role='alert'
-          >{workspace.error}</p>
-        )}
-
         {repositories.length > 0
           ? (
             <div className='flex min-h-0 flex-1'>
@@ -411,9 +403,13 @@ export function App() {
                 onRefresh={workspace.refreshWorktrees}
                 onRemove={workspace.removeRepository}
               />
-              <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
+              <div
+                data-tauri-drag-region=''
+                className='flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto p-2'
+              >
+                {notice}
                 <div
-                  className='flex h-full'
+                  className='flex min-h-0 flex-1'
                   style={{
                     minWidth: minimum?.width,
                     minHeight: minimum?.height
@@ -425,12 +421,19 @@ export function App() {
             </div>
           )
           : !starting && (
-            <WorkspaceEmptyState
-              hasProjects={false}
-              hasWorktrees={false}
-              busy={busy}
-              onAdd={workspace.addRepository}
-            />
+            // The top padding keeps the notice clear of the macOS window controls.
+            <div
+              data-tauri-drag-region=''
+              className='flex min-h-0 flex-1 flex-col gap-2 p-2 pt-12.5'
+            >
+              {notice}
+              <WorkspaceEmptyState
+                hasProjects={false}
+                hasWorktrees={false}
+                busy={busy}
+                onAdd={workspace.addRepository}
+              />
+            </div>
           )}
       </main>
       <WorkspaceLoadingScreen exiting={workspaceVisible} />

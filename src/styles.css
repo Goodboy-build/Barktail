@@ -29,6 +29,8 @@
   --input: #595959;
   --live: #9dcdb3;
   --warning: #efbd82;
+  --frame: #1a1a1a;
+  --frame-accent: #2a2a2a;
   --popover: #262626;
   --popover-accent: #363636;
   --popover-border: #3d3d3d;
@@ -41,6 +43,28 @@
 }
 
 @layer base {
+  /* A thin thumb that grows when pointed at, instead of the wide bar macOS shows with a mouse connected. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background: #2e2e2e padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 1px;
+    background-color: #4d4d4d;
+  }
+
   body {
     @apply bg-background font-sans text-foreground;
   }
@@ -58,8 +82,14 @@
     --border: var(--popover-border);
   }
 
+  /* The sidebar shares the window frame, so its hover and selection fills step up from the frame instead. */
+  .frame-surface {
+    --card: var(--frame);
+    --accent: var(--frame-accent);
+  }
+
   .viewer {
-    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background;
+    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-[0.625rem] border border-(--popover-border) bg-background shadow-[0_0_0_1px_#000,0_10px_30px_rgb(0_0_0/0.5)];
   }
 
   .status-dot {

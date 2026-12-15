@@ -6,14 +6,16 @@ import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/
 
 import { createTooltipHandle } from '@/components/ui/tooltip'
 import { AddRepositoryButton } from '@/features/projects/add-repository-button'
+import { cn } from '@/lib/utils'
 
 import { ProjectSection } from './project-section'
 import { SidebarSkeleton } from './sidebar-skeleton'
 import { useHeldPlacement } from './use-held-placement'
+import { useWindowControls } from './use-window-controls'
 import { useWorktreeActivity } from './use-worktree-activity'
 import { WorktreeTooltip } from './worktree-tooltip'
 
-const barktailIconUrl = new URL('../../../src-tauri/icons/icon.png?no-inline', import.meta.url).href
+const barktailMarkUrl = new URL('./barktail-mark.svg?no-inline', import.meta.url).href
 
 interface WorktreeSidebarProps {
   repositories: Repository[]
@@ -53,20 +55,28 @@ export function WorktreeSidebar({
   const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories)
   const { placement, holdHandlers } = useHeldPlacement(activity, checkedAt)
   const [rowTooltip] = useState(() => createTooltipHandle<WorktreeDetails>())
+  const windowControls = useWindowControls()
 
   useEffect(() => onActivityLoadedChange(loaded), [loaded, onActivityLoadedChange])
 
   return (
-    <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
-      <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
+    <aside className='frame-surface flex w-44 shrink-0 flex-col overflow-hidden bg-card md:w-64'>
+      {/* The header ends where the log toolbar does: the 8px frame gap plus the 42px toolbar. */}
+      <header
+        data-tauri-drag-region='deep'
+        className={cn(
+          'flex h-12.5 shrink-0 items-center gap-3 border-b border-border',
+          windowControls ? 'ps-24 pe-3 md:pe-4' : 'px-3 md:px-4',
+        )}
+      >
         <span className='flex w-4 shrink-0 justify-center'>
           <img
-            className='size-7 max-w-none shrink-0'
-            src={barktailIconUrl}
+            className='w-6.5 max-w-none shrink-0'
+            src={barktailMarkUrl}
             alt=''
           />
         </span>
-        <h1 className='text-lg font-semibold'>Barktail</h1>
+        <h1 className={cn('text-lg font-semibold', windowControls && 'max-md:sr-only')}>Barktail</h1>
       </header>
       {loaded
         ? (

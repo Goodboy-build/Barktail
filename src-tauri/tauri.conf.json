@@ -18,7 +18,9 @@
         "width": 1050,
         "height": 720,
         "minWidth": 520,
-        "minHeight": 420
+        "minHeight": 420,
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 27 }
       }
     ],
     "security": {
