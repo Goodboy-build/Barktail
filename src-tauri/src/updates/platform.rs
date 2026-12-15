@@ -85,7 +85,7 @@ fn check(app: &AppHandle, notice_directory: &Path, manual: bool) -> Result<(), S
             format!(
                 "Barktail v{} was published on {}.\n\nThis copy was built on {}.",
                 update.version,
-                timestamp_label(release.published_at),
+                timestamp_label(update.published_at),
                 timestamp_label(built_at),
             ),
         )

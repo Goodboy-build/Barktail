@@ -12,19 +12,21 @@ pub(super) const REPOSITORY: &str = "TriPSs/Barktail";
 #[derive(Deserialize)]
 pub(super) struct GitHubRelease {
     tag_name: String,
-    #[serde(with = "time::serde::rfc3339")]
-    pub(super) published_at: OffsetDateTime,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    published_at: Option<OffsetDateTime>,
 }
 
 pub(super) struct ReleaseUpdate {
     pub(super) version: Version,
     pub(super) url: String,
+    pub(super) published_at: OffsetDateTime,
 }
 
 impl GitHubRelease {
     pub(super) fn update_for(&self, built_at: OffsetDateTime) -> Option<ReleaseUpdate> {
         let version = Version::parse(self.tag_name.strip_prefix('v')?).ok()?;
-        if !version.pre.is_empty() || self.published_at <= built_at {
+        let published_at = self.published_at?;
+        if !version.pre.is_empty() || published_at <= built_at {
             return None;
         }
         Some(ReleaseUpdate {
@@ -33,6 +35,7 @@ impl GitHubRelease {
                 "https://github.com/{REPOSITORY}/releases/tag/{}",
                 self.tag_name
             ),
+            published_at,
         })
     }
 }
@@ -84,6 +87,17 @@ mod tests {
             assert!(release("v99.0.0", published_at)
                 .update_for(built_at())
                 .is_none());
+        }
+    }
+
+    #[test]
+    fn skips_releases_without_a_publication_time() {
+        for payload in [
+            serde_json::json!({"tag_name": "v0.1.0"}),
+            serde_json::json!({"tag_name": "v0.1.0", "published_at": null}),
+        ] {
+            let release: GitHubRelease = serde_json::from_value(payload).unwrap();
+            assert!(release.update_for(built_at()).is_none());
         }
     }
 
