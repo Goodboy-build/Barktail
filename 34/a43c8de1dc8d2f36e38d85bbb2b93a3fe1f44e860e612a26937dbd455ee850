@@ -1,0 +1,19 @@
+.github/workflows/codeql.yml
+  s_384df63d51f2f6::t_136b89936f781b 62-64,74,103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "34a43c8de1dc8d2f36e38d85bbb2b93a3fe1f44e860e612a26937dbd455ee850",
+  "prompts": {},
+  "sessions": {
+    "s_384df63d51f2f6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27860-70ff-7863-8d13-51aac2644993",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
