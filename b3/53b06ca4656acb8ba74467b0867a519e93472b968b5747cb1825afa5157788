@@ -1,0 +1,19 @@
+CONTRIBUTING.md
+  s_baee846997387c::t_ba8ec08bfd4e6c 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b353b06ca4656acb8ba74467b0867a519e93472b968b5747cb1825afa5157788",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
