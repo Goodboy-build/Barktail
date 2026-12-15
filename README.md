@@ -1,6 +1,8 @@
 ![Barktail. Live logs for Git worktrees. A dog's tail trails into colored Git branches.](.github/banner/barktail.png)
 
-Barktail is a macOS desktop log viewer for Git worktrees. Watch live logs from several checkouts in resizable panes and pick up where you left off when the app reopens.
+Barktail is a macOS desktop log viewer for Git worktrees. If two branches both write to `tmp/logs/api.log`, watch them side by side in separate panes. Barktail restores your layout when you reopen the app.
+
+[Run from source](#run-from-source-on-macos) · [Try sample logs](DEVELOPMENT.md#try-sample-logs) · [Find a first contribution](up_next.md#first-contributions) · [Report a bug](https://github.com/TriPSs/Barktail/issues/new/choose)
 
 ![Barktail showing pinned worktrees in the sidebar, two live log panes, and an expanded Cloud Logging entry.](.github/screenshots/barktail.jpg)
 
@@ -36,12 +38,17 @@ open src-tauri/target/release/bundle/macos/Barktail.app
 
 Barktail shows the source file on each row by default and preserves ANSI colors. Search and filter files, toggle wrapping, open links, copy a line, or expand a structured Cloud Logging entry to inspect its fields and copy the original JSON.
 
+## Contributing
+
+Help us reproduce a bug, document a shortcut, or test what happens when you close a nested pane. You can work on the docs, website, and TypeScript tests without a Mac. The [contributing guide](CONTRIBUTING.md) explains how to get started and which checks to run.
+
 ## Documentation
 
 - [Usage guide](docs/usage.md) for log directory settings, file filters, and structured entries
 - [Development](DEVELOPMENT.md) for macOS setup, builds, and architecture
 - [Roadmap](docs/roadmap.md) for the project’s motivation and future ideas
 - [Release notes](https://github.com/TriPSs/Barktail/releases)
+- [Report a security vulnerability privately](SECURITY.md)
 
 ## License
 

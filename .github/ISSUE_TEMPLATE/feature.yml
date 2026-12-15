@@ -1,0 +1,16 @@
+name: Suggest an improvement
+description: Show us where Barktail could help with your workflow.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe where you get stuck or what you do by hand today. Use fictional paths and logs in examples.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make this easier?
+      description: A small example of the result you want is enough. Feel free to mention if you’d like to help build or test it.

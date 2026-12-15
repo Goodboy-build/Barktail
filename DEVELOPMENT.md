@@ -2,7 +2,7 @@
 
 ## Run on macOS
 
-Install Git, Node.js LTS, pnpm, rustup, and the Xcode command line tools. Rustup selects the Rust version pinned by the project. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+Install Git, Node.js 24, pnpm 12.15.0, rustup, and the Xcode command line tools (`xcode-select --install`). Rustup selects the Rust version pinned in [rust-toolchain.toml](rust-toolchain.toml). [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
 pnpm install --frozen-lockfile
@@ -11,19 +11,26 @@ pnpm tauri dev
 
 pnpm checks that each locked dependency was published at least three days ago.
 
-To send a test line using the initial default, run this from the checkout root.
+## Try sample logs
+
+In Barktail, choose **Add repository…** and select your Barktail checkout. With the default log directory set to `tmp/logs`, run these commands from that checkout in a second terminal. Git ignores the sample files here.
 
 ```sh
-mkdir -p tmp/logs
-printf 'INFO Barktail is receiving logs\n' >> tmp/logs/api.log
+mkdir -p tmp/logs/services
+printf '\033[32mINFO\033[0m Checkout started\n' >> tmp/logs/web.log
+printf '%s\n' '{"severity":"WARNING","message":"Payment retry","attempt":2}' >> tmp/logs/services/api.log
 ```
+
+Look for a green **INFO** and a **Payment retry** row. Expand the retry and check that `attempt` is `2`. Open the worktree’s **…** menu and choose **Add right**. Filter one pane to `api.log` and leave the other unfiltered. Run the commands again. Both panes should receive the retry and only the unfiltered pane should show **Checkout started**.
+
+If you see no lines, check **Worktree paths** in the pane toolbar and compare the log directory with `pwd -P` followed by `/tmp/logs`. See [log directory overrides](docs/usage.md#configure-log-directories) if they differ.
 
 ## Build the macOS app
 
 From the Barktail repository root, build the release app bundle.
 
 ```sh
-pnpm tauri build --bundles app
+pnpm tauri build --bundles app -- --locked
 ```
 
 The bundle is written to `src-tauri/target/release/bundle/macos/Barktail.app`.
