@@ -46,14 +46,14 @@ test('picks the most urgent Git tone', () => {
 })
 
 test('only counts a worktree as clean once its Git state is known', () => {
-  expect(isClean({ root: entry.root, git: clean, logsChangedAt: null })).toBe(true)
-  expect(isClean({ root: entry.root, git: { ...clean, unpushed: 1 }, logsChangedAt: null })).toBe(false)
-  expect(isClean({ root: entry.root, git: null, logsChangedAt: null })).toBe(false)
+  expect(isClean({ root: entry.root, git: clean, logsChangedAt: null, createdAt: null })).toBe(true)
+  expect(isClean({ root: entry.root, git: { ...clean, unpushed: 1 }, logsChangedAt: null, createdAt: null })).toBe(false)
+  expect(isClean({ root: entry.root, git: null, logsChangedAt: null, createdAt: null })).toBe(false)
   expect(isClean(undefined)).toBe(false)
 })
 
 test('describes each kind of change and says when everything is pushed', () => {
-  const activity = { root: entry.root, git: { ...clean, staged: 1, unstaged: 2, untracked: 1, unpushed: 3 }, logsChangedAt: null }
+  const activity = { root: entry.root, git: { ...clean, staged: 1, unstaged: 2, untracked: 1, unpushed: 3 }, logsChangedAt: null, createdAt: null }
   expect(gitLines(entry, activity).map((line) => line.text)).toEqual([
     '1 file staged',
     '2 files changed, not staged',
@@ -84,19 +84,20 @@ test.each([
 
 test('treats logs changed within a day as recently active', () => {
   const now = 10 * DAY_MS
-  expect(isRecentlyActive(now, { root: entry.root, git: null, logsChangedAt: now - DAY_MS + 1 })).toBe(true)
-  expect(isRecentlyActive(now, { root: entry.root, git: null, logsChangedAt: now - DAY_MS })).toBe(false)
-  expect(isRecentlyActive(now, { root: entry.root, git: null, logsChangedAt: null })).toBe(false)
+  expect(isRecentlyActive(now, { root: entry.root, git: null, logsChangedAt: now - DAY_MS + 1, createdAt: null })).toBe(true)
+  expect(isRecentlyActive(now, { root: entry.root, git: null, logsChangedAt: now - DAY_MS, createdAt: null })).toBe(false)
+  expect(isRecentlyActive(now, { root: entry.root, git: null, logsChangedAt: null, createdAt: null })).toBe(false)
 })
 
-test('builds the row details from the Git state and log age', () => {
+test('builds the row details from the Git state, log age and creation date', () => {
   const now = 10 * DAY_MS
-  const details = worktreeDetails(entry, { root: entry.root, git: { ...clean, staged: 2 }, logsChangedAt: now - 4 * MINUTE_MS }, false, now)
+  const details = worktreeDetails(entry, { root: entry.root, git: { ...clean, staged: 2 }, logsChangedAt: now - 4 * MINUTE_MS, createdAt: now - 4 * DAY_MS }, false, now)
   expect(details).toEqual({
     heading: 'feat/request-tracing',
     status: undefined,
     lines: [{ tone: 'staged', text: '2 files staged' }],
     logLine: 'Logs changed 4 minutes ago',
+    createdLine: 'Created 4 days ago',
     tone: 'staged',
     elapsed: 4 * MINUTE_MS,
   })
@@ -104,14 +105,14 @@ test('builds the row details from the Git state and log age', () => {
 })
 
 test('only says everything is pushed when there is a remote and a branch', () => {
-  const activity = { root: entry.root, git: clean, logsChangedAt: null }
+  const activity = { root: entry.root, git: clean, logsChangedAt: null, createdAt: null }
   expect(gitLines({ ...entry, detached: true, branch: null }, activity)).toEqual([{ tone: 'clean', text: 'Clean' }])
   expect(gitLines(entry, { ...activity, git: { ...clean, hasRemote: false } })).toEqual([{ tone: 'clean', text: 'Clean' }])
 })
 
 test('says when the Git state could not be read or may be out of date', () => {
-  expect(gitLines(entry, { root: entry.root, git: null, logsChangedAt: null })).toEqual([{ text: 'Could not read the Git state' }])
-  expect(gitLines(entry, { root: entry.root, git: { ...clean, unpushed: 1 }, logsChangedAt: null }, true)).toEqual([
+  expect(gitLines(entry, { root: entry.root, git: null, logsChangedAt: null, createdAt: null })).toEqual([{ text: 'Could not read the Git state' }])
+  expect(gitLines(entry, { root: entry.root, git: { ...clean, unpushed: 1 }, logsChangedAt: null, createdAt: null }, true)).toEqual([
     { tone: 'unpushed', text: '1 commit not pushed' },
     { text: 'May be out of date: Git could not be read just now' },
   ])
@@ -119,12 +120,13 @@ test('says when the Git state could not be read or may be out of date', () => {
 
 test('uses an unknown tone until the Git state is known', () => {
   expect(worktreeDetails(entry, undefined, false, 0).tone).toBe('unknown')
-  expect(worktreeDetails(entry, { root: entry.root, git: null, logsChangedAt: null }, false, 0).tone).toBe('unknown')
+  expect(worktreeDetails(entry, { root: entry.root, git: null, logsChangedAt: null, createdAt: null }, false, 0).tone).toBe('unknown')
 })
 
-test('says when a worktree has no log files yet', () => {
-  const details = worktreeDetails(entry, { root: entry.root, git: clean, logsChangedAt: null }, false, 0)
+test('says when a worktree has no log files yet and leaves out an unknown creation date', () => {
+  const details = worktreeDetails(entry, { root: entry.root, git: clean, logsChangedAt: null, createdAt: null }, false, 0)
   expect(details.logLine).toBe('No log files yet')
+  expect(details.createdLine).toBeNull()
   expect(details.elapsed).toBeNull()
 })
 
@@ -140,10 +142,10 @@ test.each([
 test('places recently active worktrees newest first and lists the clean ones', () => {
   const now = 10 * DAY_MS
   const placement = placementOf({
-    '/w/old': { root: '/w/old', git: clean, logsChangedAt: now - 2 * DAY_MS },
-    '/w/new': { root: '/w/new', git: { ...clean, unstaged: 1 }, logsChangedAt: now - MINUTE_MS },
-    '/w/mid': { root: '/w/mid', git: null, logsChangedAt: now - HOUR_MS },
-    '/w/quiet': { root: '/w/quiet', git: clean, logsChangedAt: null },
+    '/w/old': { root: '/w/old', git: clean, logsChangedAt: now - 2 * DAY_MS, createdAt: null },
+    '/w/new': { root: '/w/new', git: { ...clean, unstaged: 1 }, logsChangedAt: now - MINUTE_MS, createdAt: null },
+    '/w/mid': { root: '/w/mid', git: null, logsChangedAt: now - HOUR_MS, createdAt: null },
+    '/w/quiet': { root: '/w/quiet', git: clean, logsChangedAt: null, createdAt: null },
   }, now)
   expect(placement.recent).toEqual(['/w/new', '/w/mid'])
   expect(placement.clean).toEqual(['/w/old', '/w/quiet'])

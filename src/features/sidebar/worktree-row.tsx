@@ -52,7 +52,7 @@ export function WorktreeRow({
   const title = worktreeTitle(entry, preferences)
   const details = worktreeDetails(entry, activity, unreadable, now)
   const { elapsed } = details
-  const summary = [pinned && 'Pinned', details.status, ...details.lines.map((line) => line.text), details.logLine]
+  const summary = [pinned && 'Pinned', details.status, ...details.lines.map((line) => line.text), details.logLine, details.createdLine]
     .filter(Boolean)
     .join(', ')
 

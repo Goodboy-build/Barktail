@@ -33,6 +33,7 @@ export function WorktreeTooltip({ handle }: WorktreeTooltipProps) {
                 </div>
               ))}
               {payload.logLine && <div className='pl-4 text-muted-foreground'>{payload.logLine}</div>}
+              {payload.createdLine && <div className='pl-4 text-muted-foreground'>{payload.createdLine}</div>}
             </Tooltip.Popup>
           </Tooltip.Positioner>
         </Tooltip.Portal>

@@ -11,6 +11,7 @@ export type WorktreeActivity = {
   root: string
   git: GitState | null
   logsChangedAt: number | null
+  createdAt: number | null
 }
 
 export type Placement = {

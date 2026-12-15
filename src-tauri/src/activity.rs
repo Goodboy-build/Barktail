@@ -4,7 +4,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     thread,
-    time::UNIX_EPOCH,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Serialize)]
@@ -13,6 +13,7 @@ pub struct WorktreeActivity {
     root: PathBuf,
     git: Option<GitState>,
     logs_changed_at: Option<u64>,
+    created_at: Option<u64>,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -52,6 +53,7 @@ pub fn collect(
                 scope.spawn(move || WorktreeActivity {
                     git: git_state(&root, has_remotes).ok(),
                     logs_changed_at: logs_changed_at(&log_directory),
+                    created_at: created_at(&root),
                     root,
                 })
             })
@@ -159,8 +161,17 @@ fn parse_status(output: &str) -> Status {
     status
 }
 
+fn created_at(root: &Path) -> Option<u64> {
+    // Only a linked worktree has a `.git` file. In the main checkout it's a folder that dates from the clone.
+    let metadata = fs::metadata(root.join(".git")).ok()?;
+    if !metadata.is_file() {
+        return None;
+    }
+    unix_millis(metadata.created().ok()?)
+}
+
 fn logs_changed_at(directory: &Path) -> Option<u64> {
-    tail::log_paths(directory)
+    let changed_at = tail::log_paths(directory)
         .ok()?
         .paths
         .iter()
@@ -169,10 +180,13 @@ fn logs_changed_at(directory: &Path) -> Option<u64> {
                 .and_then(|metadata| metadata.modified())
                 .ok()
         })
-        .max()?
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok())
+        .max()?;
+    unix_millis(changed_at)
+}
+
+fn unix_millis(time: SystemTime) -> Option<u64> {
+    let elapsed = time.duration_since(UNIX_EPOCH).ok()?;
+    u64::try_from(elapsed.as_millis()).ok()
 }
 
 #[cfg(test)]
@@ -287,6 +301,25 @@ mod tests {
 
         let state = git_state(root, false).unwrap();
         assert_eq!(state.untracked, 1);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn dates_linked_worktrees_but_not_the_main_checkout() {
+        let fixture = tempdir().unwrap();
+        let root = fixture.path().join("main");
+        let linked = fixture.path().join("linked");
+        fs::create_dir(&root).unwrap();
+        run(&root, &["init", "-b", "main"]);
+        commit(&root, "first");
+        run(
+            &root,
+            &["worktree", "add", "--detach", linked.to_str().unwrap()],
+        );
+
+        assert_eq!(created_at(&root), None);
+        let age = unix_millis(SystemTime::now()).unwrap() - created_at(&linked).unwrap();
+        assert!(age < 60_000);
     }
 
     #[test]

@@ -18,6 +18,7 @@ export type WorktreeDetails = {
   status?: string
   lines: DetailLine[]
   logLine: string | null
+  createdLine: string | null
   tone: GitTone
   elapsed: number | null
 }
@@ -187,6 +188,7 @@ export function worktreeDetails(entry: WorktreeEntry, activity: WorktreeActivity
     status: worktreeStatus(entry),
     lines: gitLines(entry, activity, unreadable),
     logLine: !activity || !canOpen(entry) ? null : elapsed == null ? 'No log files yet' : 'Logs changed ' + longAge(elapsed),
+    createdLine: activity?.createdAt == null ? null : 'Created ' + longAge(Math.max(0, now - activity.createdAt)),
     tone: activity?.git ? gitTone(activity.git) : 'unknown',
     elapsed,
   }
