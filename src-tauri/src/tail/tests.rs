@@ -167,3 +167,189 @@ fn backfills_recent_lines_and_caps_partial_lines() {
     );
     assert_eq!(lines[1].text, "next");
 }
+
+#[test]
+fn drains_rotations_in_order_without_starving_other_files() {
+    let dir = temp_log_directory();
+    let root = dir.path();
+    let log = root.join("api.log");
+    let other = root.join("web.log");
+    fs::write(&log, "").unwrap();
+    let mut tail = Tail::default();
+    tail.poll(root);
+
+    // Exactly 1 MiB, with numbered lines so loss or replay fails the comparison.
+    let burst = (0..1024)
+        .map(|id| format!("{id:01023}\n"))
+        .collect::<String>();
+    fs::write(&log, &burst).unwrap();
+    let mut lines = tail.poll(root).1;
+    assert_eq!(lines.len(), 64);
+    fs::rename(&log, root.join("api.log.1")).unwrap();
+    fs::write(&log, "second\n").unwrap();
+    fs::write(&other, "still live\n").unwrap();
+    let next = tail.poll(root).1;
+    assert!(next.iter().any(|line| line.text == "still live"));
+    lines.extend(next.into_iter().filter(|line| line.source == "api.log"));
+    fs::rename(&log, root.join("api.log.2")).unwrap();
+    fs::write(&log, "third\n").unwrap();
+    for _ in 0..20 {
+        lines.extend(tail.poll(root).1);
+    }
+    let actual = lines
+        .iter()
+        .map(|line| line.text.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(actual.len(), 1026);
+    assert!(actual
+        .into_iter()
+        .eq(burst.lines().chain(["second", "third"])));
+}
+
+#[test]
+fn drains_a_removed_file_and_does_not_splice_unfinished_lines() {
+    let dir = temp_log_directory();
+    let log = dir.path().join("app.log");
+    fs::write(&log, "in").unwrap();
+    let mut tail = Tail::default();
+    tail.poll(dir.path());
+    OpenOptions::new()
+        .append(true)
+        .open(&log)
+        .unwrap()
+        .write_all(b" flight\nunfinished")
+        .unwrap();
+    fs::remove_file(&log).unwrap();
+    let removed = tail.poll(dir.path()).1;
+    assert_eq!(removed.len(), 1);
+    assert_eq!(removed[0].text, "in flight");
+    fs::write(&log, "fresh\n").unwrap();
+    assert_eq!(tail.poll(dir.path()).1[0].text, "fresh");
+}
+
+#[test]
+fn catches_up_in_bounded_batches_when_a_replacement_appears_after_a_gap() {
+    let dir = temp_log_directory();
+    let log = dir.path().join("app.log");
+    fs::write(&log, "first\n").unwrap();
+    let mut tail = Tail::default();
+    tail.poll(dir.path());
+    fs::remove_file(&log).unwrap();
+    tail.poll(dir.path());
+
+    fs::write(&log, "x\n".repeat(12_001)).unwrap();
+    let mut count = 0;
+    for _ in 0..5 {
+        let (_, batch) = tail.poll(dir.path());
+        assert!(batch.len() <= BATCH_LINES);
+        count += batch.len();
+        assert_eq!(tail.has_backlog(), count < 12_001);
+    }
+    assert_eq!(count, 12_001);
+}
+
+#[test]
+fn reads_a_live_burst_when_the_directory_did_not_exist_at_startup() {
+    let dir = temp_log_directory();
+    let logs = dir.path().join("logs");
+    let mut tail = Tail::default();
+    assert_eq!(tail.poll(&logs).0, Status::WaitingForDirectory);
+    fs::create_dir(&logs).unwrap();
+    fs::write(logs.join("api.log"), "request\n".repeat(200)).unwrap();
+    assert_eq!(tail.poll(&logs).1.len(), 200);
+    assert!(!tail.has_backlog());
+}
+
+#[test]
+fn unfinished_lines_count_towards_the_byte_budget() {
+    let dir = temp_log_directory();
+    let mut tail = Tail::default();
+    tail.poll(dir.path());
+    for id in 0..BATCH_BYTES / READ_BYTES {
+        fs::write(
+            dir.path().join(format!("{id}.log")),
+            vec![b'x'; READ_BYTES as usize],
+        )
+        .unwrap();
+    }
+    fs::write(dir.path().join("z.log"), "next round\n").unwrap();
+    assert!(tail.poll(dir.path()).1.is_empty());
+    assert!(tail.has_backlog());
+    assert_eq!(tail.poll(dir.path()).1[0].text, "next round");
+    assert!(!tail.has_backlog());
+}
+
+#[test]
+fn a_deferred_initial_read_only_limits_preexisting_lines() {
+    let dir = temp_log_directory();
+    let mut tail = Tail::default();
+    for id in 0..BATCH_BYTES / READ_BYTES {
+        fs::write(
+            dir.path().join(format!("{id}.log")),
+            "log\n".repeat(READ_BYTES as usize / 4),
+        )
+        .unwrap();
+    }
+    let last = dir.path().join("z.log");
+    fs::write(&last, "old\n".repeat(200)).unwrap();
+    tail.poll(dir.path());
+    assert!(tail.has_backlog());
+    OpenOptions::new()
+        .append(true)
+        .open(&last)
+        .unwrap()
+        .write_all("live\n".repeat(200).as_bytes())
+        .unwrap();
+
+    let old = tail.poll(dir.path()).1;
+    assert_eq!(old.len(), RECENT_LINES);
+    assert!(old.iter().all(|line| line.text == "old"));
+    assert!(tail.has_backlog());
+    let live = tail.poll(dir.path()).1;
+    assert_eq!(live.len(), 200);
+    assert!(live.iter().all(|line| line.text == "live"));
+    assert!(!tail.has_backlog());
+}
+
+#[test]
+fn resumes_at_the_next_path_after_a_full_batch() {
+    let dir = temp_log_directory();
+    let mut tail = Tail::default();
+    tail.poll(dir.path());
+    fs::write(dir.path().join("a.log"), "busy\n".repeat(BATCH_LINES * 2)).unwrap();
+    fs::write(dir.path().join("z.log"), "quiet\n").unwrap();
+    assert_eq!(tail.poll(dir.path()).1.len(), BATCH_LINES);
+    assert!(tail.has_backlog());
+    let lines = tail.poll(dir.path()).1;
+    assert_eq!(lines[0].text, "quiet");
+}
+
+#[test]
+#[ignore = "manual throughput benchmark"]
+fn benchmark_log_burst() {
+    let dir = temp_log_directory();
+    let mut tail = Tail::default();
+    tail.poll(dir.path());
+    let contents = (0..100_000)
+        .map(|id| format!(r#"{{"severity":"INFO","message":"request {id}","id":{id}}}"#) + "\n")
+        .collect::<String>();
+    fs::write(dir.path().join("burst.log"), &contents).unwrap();
+    let started = std::time::Instant::now();
+    let mut received = 0;
+    let mut polls = 0;
+    loop {
+        let (_, lines) = tail.poll(dir.path());
+        received += lines.len();
+        polls += 1;
+        if !tail.has_backlog() {
+            break;
+        }
+        assert!(polls <= 200);
+    }
+    assert_eq!(received, 100_000);
+    let elapsed = started.elapsed();
+    println!(
+        "{received} structured lines, {polls} polls in {elapsed:?} ({:.1} MiB/s)",
+        contents.len() as f64 / 1048576.0 / elapsed.as_secs_f64()
+    );
+}

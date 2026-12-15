@@ -54,6 +54,7 @@ pub(crate) struct TailUpdate {
 fn stream_logs(directory: &Path, updates: Channel<TailUpdate>, cancelled: Receiver<()>) {
     let mut tail = Tail::default();
     let mut previous_status = None;
+    let mut consecutive = 0;
     loop {
         let (status, lines) = tail.poll(directory);
         if previous_status.as_ref() != Some(&status) || !lines.is_empty() {
@@ -63,7 +64,19 @@ fn stream_logs(directory: &Path, updates: Channel<TailUpdate>, cancelled: Receiv
             }
         }
 
-        if cancelled.recv_timeout(POLL_INTERVAL) != Err(RecvTimeoutError::Timeout) {
+        // Check cancellation between batches, even during sustained writes.
+        let delay = if !tail.has_backlog() {
+            consecutive = 0;
+            POLL_INTERVAL
+        } else if consecutive == 3 {
+            // Give the webview time to paint during a continuous burst.
+            consecutive = 0;
+            Duration::from_millis(16)
+        } else {
+            consecutive += 1;
+            Duration::ZERO
+        };
+        if cancelled.recv_timeout(delay) != Err(RecvTimeoutError::Timeout) {
             break;
         }
     }
