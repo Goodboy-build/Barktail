@@ -36,7 +36,12 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
     setPickerError('')
     setPicking(true)
     try {
-      const folder = await open({ directory: true, multiple: false, title: 'Choose a worktree log folder' })
+      const folder = await open({
+        directory: true,
+        multiple: false,
+        title: 'Choose a worktree log folder'
+      })
+
       if (folder !== null) {
         setDirectory(folder)
       }
@@ -66,6 +71,7 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
           if (busy || picking || !changed) {
             return
           }
+
           onSave(worktreeRoot ? { worktreeOverride: { directory: directory || null } } : { defaultDirectory: directory })
         }}
       >

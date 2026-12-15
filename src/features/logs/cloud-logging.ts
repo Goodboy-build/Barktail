@@ -15,10 +15,14 @@ export type CloudLogDetail = {
 
 export type CloudLogValue =
   | { kind: 'null' }
-  | { kind: 'boolean', value: boolean }
-  | { kind: 'number' | 'string', value: string }
-  | { kind: 'array', value: CloudLogValue[] }
-  | { kind: 'object', value: [string, CloudLogValue][] }
+  | { kind: 'boolean'
+    value: boolean }
+  | { kind: 'number' | 'string'
+    value: string }
+  | { kind: 'array'
+    value: CloudLogValue[] }
+  | { kind: 'object'
+    value: [string, CloudLogValue][] }
 
 export type CloudLogInspection =
   | { detail: CloudLogDetail }
@@ -30,7 +34,8 @@ export type CloudLogDetailsState = {
   toggledFields: ReadonlySet<string>
 }
 
-export type CloudLogFieldChange = { kind: 'expandAll' | 'collapseAll' } | { kind: 'toggleField', path: string }
+export type CloudLogFieldChange = { kind: 'expandAll' | 'collapseAll' } | { kind: 'toggleField'
+  path: string }
 
 export function formatCloudLogValue(value: CloudLogValue): string {
   switch (value.kind) {

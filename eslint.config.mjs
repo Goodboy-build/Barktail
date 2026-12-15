@@ -8,18 +8,46 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 import componentPropsInterface from './eslint-rules/component-props-interface.mjs'
+import multilineObjectNewline from './eslint-rules/multiline-object-newline.mjs'
 
 export default defineConfig(
   globalIgnores(['dist/', 'src-tauri/', '.idea/']),
   {
     files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'],
     extends: [js.configs.recommended],
-    plugins: { '@stylistic': stylistic, 'simple-import-sort': simpleImportSort },
+    plugins: {
+      '@stylistic': stylistic,
+      barktail: {
+        rules: {
+          'component-props-interface': componentPropsInterface,
+          'multiline-object-newline': multilineObjectNewline
+        }
+      },
+      'simple-import-sort': simpleImportSort
+    },
     rules: {
       curly: ['error', 'all'],
       '@stylistic/brace-style': ['error', '1tbs'],
       '@stylistic/indent': ['error', 2],
       '@stylistic/no-trailing-spaces': 'error',
+      '@stylistic/list-style': ['error', {
+        overrides: {
+          '()': 'off',
+          '[]': 'off',
+          '{}': 'off',
+          '<>': 'off',
+          ObjectExpression: { singleLine: { maxItems: 1 } }
+        }
+      }],
+      'barktail/multiline-object-newline': 'error',
+      '@stylistic/padding-line-between-statements': [
+        'error',
+        {
+          blankLine: 'always',
+          prev: ['block-like', 'multiline-const', 'multiline-let', 'multiline-var', 'multiline-expression'],
+          next: '*'
+        }
+      ],
       '@stylistic/semi': ['error', 'never'],
       '@stylistic/quotes': ['error', 'single'],
       '@stylistic/jsx-quotes': ['error', 'prefer-single'],
@@ -59,8 +87,14 @@ export default defineConfig(
     rules: {
       '@stylistic/member-delimiter-style': [
         'error', {
-          multiline: { delimiter: 'none', requireLast: false },
-          singleline: { delimiter: 'comma', requireLast: false }
+          multiline: {
+            delimiter: 'none',
+            requireLast: false
+          },
+          singleline: {
+            delimiter: 'comma',
+            requireLast: false
+          }
         }]
     }
   },
@@ -79,7 +113,6 @@ export default defineConfig(
   {
     files: ['src/**/*.tsx'],
     languageOptions: { parserOptions: { projectService: true } },
-    plugins: { barktail: { rules: { 'component-props-interface': componentPropsInterface } } },
     rules: { 'barktail/component-props-interface': 'error' }
   },
   {

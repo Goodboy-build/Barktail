@@ -21,10 +21,15 @@ export type ViewerSettings = {
 }
 
 export type ViewerChange =
-  | { kind: 'follow', enabled: boolean }
-  | { kind: 'wrapLines', enabled: boolean }
-  | { kind: 'sourceDisplay', display: LogSourceDisplay }
-  | { kind: 'files', names: string[], enabled: boolean }
+  | { kind: 'follow'
+    enabled: boolean }
+  | { kind: 'wrapLines'
+    enabled: boolean }
+  | { kind: 'sourceDisplay'
+    display: LogSourceDisplay }
+  | { kind: 'files'
+    names: string[]
+    enabled: boolean }
 
 export type LogPaneId = string
 export type SplitLayout = 'side-by-side' | 'stacked'
@@ -38,8 +43,11 @@ export type Worktree = {
 
 export type TailStatus =
   | { kind: 'waitingForDirectory' }
-  | { kind: 'watching', files: string[], warning: string | null }
-  | { kind: 'unavailable', message: string }
+  | { kind: 'watching'
+    files: string[]
+    warning: string | null }
+  | { kind: 'unavailable'
+    message: string }
 
 export type TailUpdate = {
   status: TailStatus

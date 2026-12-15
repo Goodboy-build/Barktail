@@ -15,6 +15,7 @@ export function checkReleaseStatus(repository, sha, read = readGitHub) {
   const { workflow_runs: [tests] } = read(
     `${repo}/actions/workflows/pull-requests.yml/runs?branch=main&event=push&head_sha=${sha}&per_page=1`,
   )
+
   const testResult = tests?.status === 'completed' ? tests.conclusion : tests?.status
   if (testResult !== 'success') {
     throw new Error(`Tests on main must pass before publishing ${sha} (current state is ${testResult ?? 'missing'}).`)
@@ -27,9 +28,13 @@ export function checkReleaseStatus(repository, sha, read = readGitHub) {
   const checkPages = read(`${commit}/check-runs?filter=latest&per_page=100`, paginate)
   const blocked = checkPages.flatMap((page) => page.check_runs)
     .filter(({ check_suite: suite }) => !suite || !releaseSuites.has(suite.id))
-    .map(({ name, status, conclusion }) => ({ name, result: status === 'completed' ? conclusion : status }))
+    .map(({ name, status, conclusion }) => ({
+      name,
+      result: status === 'completed' ? conclusion : status
+    }))
     .filter(({ result }) => result !== 'success')
     .map(({ name, result }) => `${name} (${result})`)
+
   if (blocked.length > 0) {
     throw new Error(`Checks must pass before publishing ${sha}. ${blocked.join(', ')}.`)
   }

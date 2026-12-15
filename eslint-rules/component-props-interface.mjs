@@ -12,6 +12,7 @@ function isComponent(node) {
     if (wrapper.type !== 'Identifier' || !['memo', 'forwardRef'].includes(wrapper.name)) {
       break
     }
+
     expression = expression.parent
   }
 
@@ -50,7 +51,10 @@ export default {
       }
 
       if (!(symbol?.flags & ts.SymbolFlags.Interface)) {
-        context.report({ node: annotation ?? props, messageId: 'useInterface' })
+        context.report({
+          node: annotation ?? props,
+          messageId: 'useInterface'
+        })
       }
     }
 

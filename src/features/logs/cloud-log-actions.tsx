@@ -50,9 +50,11 @@ function branchCount(value: CloudLogValue): number {
   if (value.kind === 'array' && value.value.length > 0) {
     return value.value.reduce((count, child) => count + branchCount(child), 1)
   }
+
   if (value.kind === 'object' && value.value.length > 0) {
     return value.value.reduce((count, [, child]) => count + branchCount(child), 1)
   }
+
   return 0
 }
 
@@ -62,6 +64,7 @@ export function CloudLogActions({ text, value, expansion, onChangeFields }: Clou
   const allExpanded = expansion.expandAll
     ? expansion.toggledFields.size === 0
     : expansion.toggledFields.size === nestedFieldCount
+
   let CopyIcon = Copy
   let feedback = ''
   if (status === 'copied') {

@@ -22,9 +22,12 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
   if ([...expanded.keys()].some((id) => id < firstRetainedLineId)) {
     setExpanded(new Map([...expanded].filter(([id]) => id >= firstRetainedLineId)))
   }
+
   const hasExpandedLine = expanded.size > 0 && lines.some((line) => expanded.has(line.id))
   const viewport = useRef<HTMLDivElement>(null)
-  const pendingReveal = useRef<{ lineId: number, reveal: () => void } | null>(null)
+  const pendingReveal = useRef<{ lineId: number
+    reveal: () => void } | null>(null)
+
   const measuredWrapLines = useRef(wrapLines)
   const getItemKey = useCallback((index: number) => lines[index].id, [lines])
 
@@ -35,18 +38,24 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
       if (details === entry) {
         return current
       }
+
       const next = new Map(current)
       if (details) {
         next.set(lineId, details)
       } else {
         next.delete(lineId)
       }
+
       return next
     })
   }, [])
 
   const openDetails = useCallback((lineId: number, details: ExpandedLog, reveal: () => void) => {
-    pendingReveal.current = { lineId, reveal }
+    pendingReveal.current = {
+      lineId,
+      reveal
+    }
+
     updateDetails(lineId, () => details)
   }, [updateDetails])
 
@@ -59,12 +68,14 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
     getItemKey,
     anchorTo: 'end',
   })
+
   const isScrolling = list.isScrolling
 
   useLayoutEffect(() => {
     if (isScrolling || measuredWrapLines.current === wrapLines) {
       return
     }
+
     measuredWrapLines.current = wrapLines
     list.measure()
     // Measure mounted rows again because the observer only reports sizes that changed.
@@ -87,10 +98,12 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
     if (!pending) {
       return
     }
+
     const entry = expanded.get(pending.lineId)
     if (entry && !entry.inspection) {
       return
     }
+
     pendingReveal.current = null
     if (entry) {
       pending.reveal()

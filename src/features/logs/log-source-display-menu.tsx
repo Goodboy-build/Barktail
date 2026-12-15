@@ -7,10 +7,20 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const modes = [
-  { value: 'text', label: 'Text' },
-  { value: 'icon', label: 'Icon' },
-  { value: 'hidden', label: 'Hidden' },
-] as const satisfies readonly { value: LogSourceDisplay, label: string }[]
+  {
+    value: 'text',
+    label: 'Text'
+  },
+  {
+    value: 'icon',
+    label: 'Icon'
+  },
+  {
+    value: 'hidden',
+    label: 'Hidden'
+  },
+] as const satisfies readonly { value: LogSourceDisplay
+  label: string }[]
 
 interface LogSourceDisplayMenuProps {
   value: LogSourceDisplay

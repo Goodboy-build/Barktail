@@ -24,7 +24,12 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number) {
 }
 
 export function useWorktreeActivity(repositories: Repository[]) {
-  const [state, setState] = useState<ActivityState>({ loaded: false, activity: {}, failed: [] })
+  const [state, setState] = useState<ActivityState>({
+    loaded: false,
+    activity: {},
+    failed: []
+  })
+
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
   const available = repositories.filter((repository) => !repository.unavailable)
   const worktreeKey = available
@@ -47,12 +52,14 @@ export function useWorktreeActivity(repositories: Repository[]) {
       if (reading || document.hidden) {
         return
       }
+
       reading = true
       try {
         const next = await read()
         if (cancelled) {
           return
         }
+
         setState((previous) => ({
           loaded: true,
           activity: Object.fromEntries(next.flatMap(({ repository, entries }) => entries
@@ -63,6 +70,7 @@ export function useWorktreeActivity(repositories: Repository[]) {
             }))),
           failed: next.flatMap(({ repository, entries }) => entries ? [] : [repository.commonDir])
         }))
+
         setCheckedAt(Date.now())
       } finally {
         reading = false
@@ -81,5 +89,8 @@ export function useWorktreeActivity(repositories: Repository[]) {
     }
   }, [worktreeKey])
 
-  return { ...state, checkedAt }
+  return {
+    ...state,
+    checkedAt
+  }
 }

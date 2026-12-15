@@ -111,6 +111,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
       element.dataset.entering = ''
     }
   }, [measure, receivedAt])
+
   const detailsId = useId()
 
   useLayoutEffect(() => {
@@ -145,6 +146,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
     if (top >= visible.top && top + 32 <= visible.bottom) {
       return
     }
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     scroller.scrollBy({
       top: top < visible.top ? top - visible.top : top + 32 - visible.bottom,
@@ -158,6 +160,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
       if (scroller && scroller.scrollTop > offset) {
         scroller.scrollTop = offset
       }
+
       onUpdateDetails(line.id, () => undefined)
       return
     }
@@ -170,7 +173,12 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
     }, revealDetails)
 
     function finish(inspection: CloudLogInspection) {
-      onUpdateDetails(line.id, (current) => current?.request === request ? { ...current, inspection } : current)
+      onUpdateDetails(line.id, (current) => current?.request === request
+        ? {
+          ...current,
+          inspection
+        }
+        : current)
     }
 
     void invoke<CloudLogDetail>('inspect_cloud_log', { text: line.text }).then(
@@ -191,23 +199,39 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         scroller.scrollTop -= Math.max(0, distance)
       }
     }
+
     onUpdateDetails(line.id, (current) => {
       if (!current) {
         return current
       }
+
       if (change.kind !== 'toggleField') {
-        return { ...current, expandAll: change.kind === 'expandAll', toggledFields: new Set<string>() }
+        return {
+          ...current,
+          expandAll: change.kind === 'expandAll',
+          toggledFields: new Set<string>()
+        }
       }
+
       const toggledFields = new Set(current.toggledFields)
       if (!toggledFields.delete(change.path)) {
         toggledFields.add(change.path)
       }
-      return { ...current, toggledFields }
+
+      return {
+        ...current,
+        toggledFields
+      }
     })
   }
 
   // Sticky descendants need the expanded item's scroll offset in layout.
-  const positionStyle = expanded ? { marginTop: offset, zIndex: 1 } : { transform: `translateY(${offset}px)` }
+  const positionStyle = expanded
+    ? {
+      marginTop: offset,
+      zIndex: 1
+    }
+    : { transform: `translateY(${offset}px)` }
 
   return (
     <div

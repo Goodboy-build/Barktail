@@ -25,18 +25,28 @@ type SavedWorkspace = {
 }
 
 const initialView: WorkspaceView = {
-  layout: { kind: 'pane', id: 'first' },
+  layout: {
+    kind: 'pane',
+    id: 'first'
+  },
   activePane: 'first',
   panes: { first: null },
 }
 
 type WorktreePreferenceChange =
-  | { kind: 'rename', name: string | null }
-  | { kind: 'pin', pinned: boolean }
+  | { kind: 'rename'
+    name: string | null }
+  | { kind: 'pin'
+    pinned: boolean }
 
 function selectionFor(worktree: Worktree): Selection {
   const { commonDir, root, logDirectory, viewer } = worktree
-  return { commonDir, root, logDirectory, viewer }
+  return {
+    commonDir,
+    root,
+    logDirectory,
+    viewer
+  }
 }
 
 function isAvailable(repositories: Repository[], selection: Selection) {
@@ -49,16 +59,29 @@ function initialSelection({ repositories, selection }: SavedWorkspace) {
   if (selection && isAvailable(repositories, selection)) {
     return selection
   }
+
   const available = repositories.find((entry) => entry.initialRoot)
-  return available?.initialRoot ? { commonDir: available.commonDir, root: available.initialRoot } : null
+  return available?.initialRoot
+    ? {
+      commonDir: available.commonDir,
+      root: available.initialRoot
+    }
+    : null
 }
 
 async function refreshRepository(repository: Repository): Promise<Repository> {
   try {
     const worktrees = await invoke<WorktreeEntry[]>('list_worktrees', { commonDir: repository.commonDir })
-    return { ...repository, worktrees, unavailable: null }
+    return {
+      ...repository,
+      worktrees,
+      unavailable: null
+    }
   } catch (error) {
-    return { ...repository, unavailable: String(error) }
+    return {
+      ...repository,
+      unavailable: String(error)
+    }
   }
 }
 
@@ -82,21 +105,33 @@ export function useWorkspace(suspendRefresh: boolean) {
         if (cancelled) {
           return
         }
+
         setRepositories(saved.repositories)
         setWorktreePreferences(saved.worktreePreferences)
 
-        const next = saved.view ?? { ...initialView, panes: { first: initialSelection(saved) } }
-        const restored: WorkspaceView = { ...next, panes: {} }
+        const next = saved.view ?? {
+          ...initialView,
+          panes: { first: initialSelection(saved) }
+        }
+
+        const restored: WorkspaceView = {
+          ...next,
+          panes: {}
+        }
+
         const results = await Promise.allSettled(Object.entries(next.panes).map(async ([pane, selection]) => {
           restored.panes[pane] = null
           if (!selection || !isAvailable(saved.repositories, selection)) {
             return
           }
+
           restored.panes[pane] = selectionFor(await start(pane, selection.root, selection))
         }))
+
         if (cancelled) {
           return
         }
+
         setView(restored)
         const failure = results.find((result) => result.status === 'rejected')
         if (failure) {
@@ -123,6 +158,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (starting || busyRef.current) {
       return
     }
+
     busyRef.current = true
     setBusy(true)
     setError('')
@@ -142,12 +178,23 @@ export function useWorkspace(suspendRefresh: boolean) {
   }
 
   function savePane(pane: LogPaneId, selection: Selection | null) {
-    return saveView({ ...view, panes: { ...view.panes, [pane]: selection } })
+    return saveView({
+      ...view,
+      panes: {
+        ...view.panes,
+        [pane]: selection
+      }
+    })
   }
 
   function addRepository() {
     void runAction(async () => {
-      const folder = await open({ directory: true, multiple: false, title: 'Add a Git repository' })
+      const folder = await open({
+        directory: true,
+        multiple: false,
+        title: 'Add a Git repository'
+      })
+
       if (folder === null) {
         return
       }
@@ -181,10 +228,15 @@ export function useWorkspace(suspendRefresh: boolean) {
         if (stream?.worktree.commonDir !== repositoryId) {
           continue
         }
+
         await stop(pane)
         panes[pane] = null
       }
-      await saveView({ ...view, panes })
+
+      await saveView({
+        ...view,
+        panes
+      })
     })
   }
 
@@ -201,7 +253,11 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (pane === activePane) {
       return
     }
-    void runAction(() => saveView({ ...view, activePane: pane }))
+
+    void runAction(() => saveView({
+      ...view,
+      activePane: pane
+    }))
   }
 
   function openSplit(root: string, nextLayout: SplitLayout) {
@@ -212,7 +268,10 @@ export function useWorkspace(suspendRefresh: boolean) {
         ...view,
         layout: replaceNode(layout, activePane, (target) => splitPane(target, pane, nextLayout)),
         activePane: pane,
-        panes: { ...view.panes, [pane]: selectionFor(worktree) },
+        panes: {
+          ...view.panes,
+          [pane]: selectionFor(worktree)
+        },
       })
     })
   }
@@ -222,10 +281,12 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (!remaining) {
       return
     }
+
     void runAction(async () => {
       if (streams[pane]) {
         await stop(pane)
       }
+
       const panes = { ...view.panes }
       delete panes[pane]
       await saveView({
@@ -240,9 +301,14 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (source === target || !Object.hasOwn(view.panes, source) || !Object.hasOwn(view.panes, target)) {
       return
     }
+
     void runAction(async () => {
       if (zone === 'center') {
-        await saveView({ ...view, layout: swapPanes(layout, source, target) })
+        await saveView({
+          ...view,
+          layout: swapPanes(layout, source, target)
+        })
+
         return
       }
 
@@ -250,16 +316,25 @@ export function useWorkspace(suspendRefresh: boolean) {
       if (!remaining) {
         return
       }
+
       const direction = zone === 'top' || zone === 'bottom' ? 'stacked' : 'side-by-side'
       const before = zone === 'top' || zone === 'left'
-      await saveView({ ...view, layout: replaceNode(remaining, target, (node) => splitPane(node, source, direction, before)) })
+      await saveView({
+        ...view,
+        layout: replaceNode(remaining, target, (node) => splitPane(node, source, direction, before))
+      })
     })
   }
 
   function resizeSplit(id: string, percent: number) {
     void runAction(() => saveView({
       ...view,
-      layout: replaceNode(layout, id, (node) => node.kind === 'split' ? { ...node, percent } : node),
+      layout: replaceNode(layout, id, (node) => node.kind === 'split'
+        ? {
+          ...node,
+          percent
+        }
+        : node),
     }))
   }
 
@@ -267,21 +342,39 @@ export function useWorkspace(suspendRefresh: boolean) {
     void runAction(async () => {
       const worktree = await updateViewer(pane, change)
       if (worktree) {
-        await saveView({ ...view, activePane: pane, panes: { ...view.panes, [pane]: selectionFor(worktree) } })
+        await saveView({
+          ...view,
+          activePane: pane,
+          panes: {
+            ...view.panes,
+            [pane]: selectionFor(worktree)
+          }
+        })
       }
     })
   }
 
   async function saveWorktreePreferences(commonDir: string, root: string, change: WorktreePreferenceChange) {
-    const saved = await invoke<WorktreePreferences>('save_worktree_preferences', { commonDir, root, change })
+    const saved = await invoke<WorktreePreferences>('save_worktree_preferences', {
+      commonDir,
+      root,
+      change
+    })
+
     setWorktreePreferences((current) => ({
       ...current,
-      [commonDir]: { ...current[commonDir], [root]: saved },
+      [commonDir]: {
+        ...current[commonDir],
+        [root]: saved
+      },
     }))
   }
 
   function pinWorktree(commonDir: string, root: string, pinned: boolean) {
-    void runAction(() => saveWorktreePreferences(commonDir, root, { kind: 'pin', pinned }))
+    void runAction(() => saveWorktreePreferences(commonDir, root, {
+      kind: 'pin',
+      pinned
+    }))
   }
 
   function refreshWorktrees(repositoryId?: string) {
@@ -300,10 +393,12 @@ export function useWorkspace(suspendRefresh: boolean) {
         if (!worktree) {
           continue
         }
+
         const project = refreshed.get(worktree.commonDir)
         if (!project || project.unavailable) {
           continue
         }
+
         const stillAvailable = project.worktrees.some((entry) => entry.root === worktree.root && canOpen(entry))
         if (!stillAvailable) {
           await stop(pane)
@@ -314,7 +409,10 @@ export function useWorkspace(suspendRefresh: boolean) {
 
       setRepositories((current) => current.map((entry) => refreshed.get(entry.commonDir) ?? entry))
       if (stopped) {
-        await saveView({ ...view, panes })
+        await saveView({
+          ...view,
+          panes
+        })
       }
     })
   }
@@ -325,6 +423,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (suspendRefresh) {
       return
     }
+
     const refresh = () => refreshOnFocus()
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)

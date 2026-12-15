@@ -17,7 +17,10 @@ const buttonVariants = cva(
         icon: 'size-8'
       }
     },
-    defaultVariants: { variant: 'default', size: 'default' }
+    defaultVariants: {
+      variant: 'default',
+      size: 'default'
+    }
   }
 )
 
@@ -31,7 +34,10 @@ export function Button({
   return (
     <ButtonPrimitive
       data-slot='button'
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({
+        variant,
+        size
+      }), className)}
       {...props}
     />
   )

@@ -11,10 +11,16 @@ const script = fileURLToPath(new URL('./plan-release.mjs', import.meta.url))
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'barktail-release-'))
-  t.after(() => rmSync(cwd, { force: true, recursive: true }))
+  t.after(() => rmSync(cwd, {
+    force: true,
+    recursive: true
+  }))
 
   function git(...args) {
-    return execFileSync('git', args, { cwd, encoding: 'utf8' })
+    return execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8'
+    })
   }
 
   git('init', '--quiet', '--initial-branch=main')
@@ -25,7 +31,10 @@ function fixture(t) {
   return {
     git,
     commit: (...paragraphs) => git('commit', '--quiet', '--allow-empty', ...paragraphs.flatMap((message) => ['-m', message])),
-    plan: () => JSON.parse(execFileSync(execPath, [script], { cwd, encoding: 'utf8' })),
+    plan: () => JSON.parse(execFileSync(execPath, [script], {
+      cwd,
+      encoding: 'utf8'
+    })),
   }
 }
 

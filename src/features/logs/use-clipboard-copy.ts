@@ -8,6 +8,7 @@ export function useClipboardCopy(resetAfter?: number) {
     if (resetAfter === undefined || (status !== 'copied' && status !== 'failed')) {
       return
     }
+
     const timer = window.setTimeout(() => setStatus('idle'), resetAfter)
     return () => window.clearTimeout(timer)
   }, [resetAfter, status])
@@ -26,5 +27,8 @@ export function useClipboardCopy(resetAfter?: number) {
     }
   }
 
-  return { copy, status }
+  return {
+    copy,
+    status
+  }
 }

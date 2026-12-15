@@ -26,16 +26,38 @@ const dropPreview = {
 }
 
 const dropGuides = [
-  { zone: 'top', label: 'Above', position: 'top-2 left-1/2 -translate-x-1/2' },
-  { zone: 'left', label: 'Left', position: 'top-1/2 left-2 -translate-y-1/2' },
-  { zone: 'center', label: 'Swap', position: 'top-1/2 left-1/2 -translate-1/2' },
-  { zone: 'right', label: 'Right', position: 'top-1/2 right-2 -translate-y-1/2' },
-  { zone: 'bottom', label: 'Below', position: 'bottom-2 left-1/2 -translate-x-1/2' },
+  {
+    zone: 'top',
+    label: 'Above',
+    position: 'top-2 left-1/2 -translate-x-1/2'
+  },
+  {
+    zone: 'left',
+    label: 'Left',
+    position: 'top-1/2 left-2 -translate-y-1/2'
+  },
+  {
+    zone: 'center',
+    label: 'Swap',
+    position: 'top-1/2 left-1/2 -translate-1/2'
+  },
+  {
+    zone: 'right',
+    label: 'Right',
+    position: 'top-1/2 right-2 -translate-y-1/2'
+  },
+  {
+    zone: 'bottom',
+    label: 'Below',
+    position: 'bottom-2 left-1/2 -translate-x-1/2'
+  },
 ] as const
 
 export function App() {
   const settings = useLogSettings()
-  const [renameTarget, setRenameTarget] = useState<{ commonDir: string, entry: WorktreeEntry } | null>(null)
+  const [renameTarget, setRenameTarget] = useState<{ commonDir: string
+    entry: WorktreeEntry } | null>(null)
+
   const workspace = useWorkspace(settings.dialog !== null || renameTarget !== null)
   const { activePane, activeStream, busy, layout, repositories, runAction, streams } = workspace
   const paneDrag = usePaneDrag(busy, workspace.movePane)
@@ -64,12 +86,15 @@ export function App() {
         if (worktree?.commonDir !== target.commonDir) {
           return
         }
+
         if (target.worktreeRoot && worktree.root !== target.worktreeRoot) {
           return
         }
+
         const current = worktree.root === target.worktreeRoot
           ? saved
           : await readLogSettings(target.commonDir, worktree.root)
+
         if (current.effectiveDirectory !== worktree.logDirectory) {
           await workspace.startStream(pane, worktree.root)
         }
@@ -84,16 +109,24 @@ export function App() {
 
   function showRenameWorktree(commonDir: string, entry: WorktreeEntry) {
     workspace.clearError()
-    setRenameTarget({ commonDir, entry })
+    setRenameTarget({
+      commonDir,
+      entry
+    })
   }
 
   function renameWorktree(name: string | null) {
     if (!renameTarget) {
       return
     }
+
     const { commonDir, entry } = renameTarget
     void runAction(async () => {
-      await workspace.saveWorktreePreferences(commonDir, entry.root, { kind: 'rename', name })
+      await workspace.saveWorktreePreferences(commonDir, entry.root, {
+        kind: 'rename',
+        name
+      })
+
       setRenameTarget(null)
     })
   }
@@ -149,9 +182,11 @@ export function App() {
           if (!split || !(target instanceof Element) || !event.currentTarget.contains(target)) {
             return
           }
+
           if (target.closest('[data-pane-header], button[aria-pressed]')) {
             return
           }
+
           workspace.activatePane(pane)
         }}
         className={cn(
@@ -227,6 +262,7 @@ export function App() {
     if (node.kind === 'pane') {
       return renderPane(node.id)
     }
+
     return (
       <SplitLogPanes
         key={node.id}
@@ -297,7 +333,10 @@ export function App() {
             <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
               <div
                 className='flex h-full'
-                style={{ minWidth: minimum?.width, minHeight: minimum?.height }}
+                style={{
+                  minWidth: minimum?.width,
+                  minHeight: minimum?.height
+                }}
               >
                 {renderLayout(layout)}
               </div>

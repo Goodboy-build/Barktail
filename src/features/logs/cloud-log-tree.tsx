@@ -31,6 +31,7 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
   const entries = open && container && (container.kind === 'object'
     ? container.value
     : container.value.map((child, index) => [index, child] as const))
+
   const indentation = { paddingInlineStart: `min(${depth * 14}px, 30%)` }
 
   return (
@@ -46,7 +47,10 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
               className='grid size-4 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
               aria-label={(open ? 'Collapse ' : 'Expand ') + field}
               aria-expanded={open}
-              onClick={() => onChangeFields({ kind: 'toggleField', path })}
+              onClick={() => onChangeFields({
+                kind: 'toggleField',
+                path
+              })}
             >
               <ChevronRight
                 className={'size-3 motion-safe:transition-transform' + (open ? ' rotate-90' : '')}

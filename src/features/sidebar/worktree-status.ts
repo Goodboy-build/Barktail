@@ -24,11 +24,24 @@ export type WorktreeDetails = {
   elapsed: number | null
 }
 
-export const gitToneClasses: Record<GitTone, { icon: string, dot: string }> = {
-  changes: { icon: 'text-(--git-changes)', dot: 'bg-(--git-changes)' },
-  unpushed: { icon: 'text-(--git-unpushed)', dot: 'bg-(--git-unpushed)' },
-  clean: { icon: 'text-(--git-clean)', dot: 'bg-(--git-clean)' },
-  unknown: { icon: 'text-muted-foreground/40', dot: 'bg-muted-foreground/40' },
+export const gitToneClasses: Record<GitTone, { icon: string
+  dot: string }> = {
+  changes: {
+    icon: 'text-(--git-changes)',
+    dot: 'bg-(--git-changes)'
+  },
+  unpushed: {
+    icon: 'text-(--git-unpushed)',
+    dot: 'bg-(--git-unpushed)'
+  },
+  clean: {
+    icon: 'text-(--git-clean)',
+    dot: 'bg-(--git-clean)'
+  },
+  unknown: {
+    icon: 'text-muted-foreground/40',
+    dot: 'bg-muted-foreground/40'
+  },
 }
 
 export const ageToneClasses: Record<AgeTone, string> = {
@@ -38,9 +51,24 @@ export const ageToneClasses: Record<AgeTone, string> = {
 }
 
 const AGE_UNITS = [
-  { ms: DAY_MS, short: 'd', one: 'day', many: 'days' },
-  { ms: HOUR_MS, short: 'h', one: 'hour', many: 'hours' },
-  { ms: MINUTE_MS, short: 'm', one: 'minute', many: 'minutes' },
+  {
+    ms: DAY_MS,
+    short: 'd',
+    one: 'day',
+    many: 'days'
+  },
+  {
+    ms: HOUR_MS,
+    short: 'h',
+    one: 'hour',
+    many: 'hours'
+  },
+  {
+    ms: MINUTE_MS,
+    short: 'm',
+    one: 'minute',
+    many: 'minutes'
+  },
 ]
 
 function plural(count: number, one: string, many: string) {
@@ -55,9 +83,11 @@ export function worktreeTitle(entry: WorktreeEntry, preferences?: WorktreePrefer
   if (preferences?.name) {
     return preferences.name
   }
+
   if (entry.detached || !entry.branch) {
     return folderName(entry.root)
   }
+
   return entry.branch.slice(entry.branch.indexOf('/') + 1) || entry.branch
 }
 
@@ -69,9 +99,11 @@ export function gitTone(git: GitState): GitTone {
   if (git.staged + git.unstaged + git.untracked + git.conflicted > 0) {
     return 'changes'
   }
+
   if (git.unpushed > 0) {
     return 'unpushed'
   }
+
   return 'clean'
 }
 
@@ -100,20 +132,28 @@ export function groupWorktrees(
   const recent = unpinned
     .filter((entry) => placement.recent.includes(entry.root))
     .sort((a, b) => placement.recent.indexOf(a.root) - placement.recent.indexOf(b.root))
+
   const other = unpinned.filter((entry) => !recent.includes(entry))
-  return { pinned, recent, other }
+  return {
+    pinned,
+    recent,
+    other
+  }
 }
 
 export function worktreeStatus(entry: WorktreeEntry) {
   if (entry.bare) {
     return 'Bare repository'
   }
+
   if (entry.missing) {
     return 'Missing'
   }
+
   if (entry.prunable) {
     return 'Unavailable'
   }
+
   if (entry.locked) {
     return 'Locked'
   }
@@ -122,23 +162,47 @@ export function worktreeStatus(entry: WorktreeEntry) {
 function describeGit(entry: WorktreeEntry, git: GitState): DetailLine[] {
   const lines: DetailLine[] = []
   if (git.conflicted) {
-    lines.push({ tone: 'changes', text: plural(git.conflicted, 'file with conflicts', 'files with conflicts') })
+    lines.push({
+      tone: 'changes',
+      text: plural(git.conflicted, 'file with conflicts', 'files with conflicts')
+    })
   }
+
   if (git.staged) {
-    lines.push({ tone: 'changes', text: plural(git.staged, 'file staged', 'files staged') })
+    lines.push({
+      tone: 'changes',
+      text: plural(git.staged, 'file staged', 'files staged')
+    })
   }
+
   if (git.unstaged) {
-    lines.push({ tone: 'changes', text: plural(git.unstaged, 'file changed, not staged', 'files changed, not staged') })
+    lines.push({
+      tone: 'changes',
+      text: plural(git.unstaged, 'file changed, not staged', 'files changed, not staged')
+    })
   }
+
   if (git.untracked) {
-    lines.push({ tone: 'changes', text: plural(git.untracked, 'new file or folder, not tracked', 'new files or folders, not tracked') })
+    lines.push({
+      tone: 'changes',
+      text: plural(git.untracked, 'new file or folder, not tracked', 'new files or folders, not tracked')
+    })
   }
+
   if (git.unpushed) {
-    lines.push({ tone: 'unpushed', text: plural(git.unpushed, 'commit not pushed', 'commits not pushed') })
+    lines.push({
+      tone: 'unpushed',
+      text: plural(git.unpushed, 'commit not pushed', 'commits not pushed')
+    })
   }
+
   if (!lines.length) {
-    lines.push({ tone: 'clean', text: entry.detached || !git.hasRemote ? 'Clean' : 'Clean, everything pushed' })
+    lines.push({
+      tone: 'clean',
+      text: entry.detached || !git.hasRemote ? 'Clean' : 'Clean, everything pushed'
+    })
   }
+
   return lines
 }
 
@@ -146,17 +210,21 @@ export function gitLines(entry: WorktreeEntry, activity?: WorktreeActivity, unre
   if (!canOpen(entry)) {
     return []
   }
+
   if (!activity) {
     return [{ text: unreadable ? 'Git state unavailable' : 'Checking Git…' }]
   }
+
   const { git } = activity
   if (!git) {
     return [{ text: 'Could not read the Git state' }]
   }
+
   const lines = describeGit(entry, git)
   if (unreadable) {
     lines.push({ text: 'May be out of date: Git could not be read just now' })
   }
+
   return lines
 }
 
@@ -174,6 +242,7 @@ export function ageTone(elapsed: number): AgeTone {
   if (elapsed < HOUR_MS) {
     return 'fresh'
   }
+
   return elapsed < DAY_MS ? 'recent' : 'old'
 }
 

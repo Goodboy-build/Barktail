@@ -13,8 +13,14 @@ import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
 
 const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
-  ? { label: '⌘K', keys: 'Meta+K' }
-  : { label: 'Ctrl+K', keys: 'Control+K' }
+  ? {
+    label: '⌘K',
+    keys: 'Meta+K'
+  }
+  : {
+    label: 'Ctrl+K',
+    keys: 'Control+K'
+  }
 
 function statusLabel(status: TailStatus | null) {
   switch (status?.kind) {
@@ -33,12 +39,15 @@ function emptyLogMessage(fileCount: number, matchCount: number, visibleFileCount
   if (fileCount === 0) {
     return 'Barktail watches for .log files in this directory and up to two folder levels below it.'
   }
+
   if (matchCount === 0) {
     return 'No log files match the filter.'
   }
+
   if (visibleFileCount === 0) {
     return 'Choose a file to show its logs.'
   }
+
   return 'New lines from visible files will appear here.'
 }
 
@@ -67,14 +76,17 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
     if (!search && disabledFiles.size === 0) {
       return lines
     }
+
     return lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
   }, [lines, search, disabledFiles, matchesFile])
+
   let warning: string | null = null
   if (status?.kind === 'watching') {
     warning = status.warning
   } else if (status?.kind === 'unavailable') {
     warning = status.message
   }
+
   const canClear = lines.length > 0
 
   useHotkeys('mod+k', onClear, {
@@ -86,8 +98,26 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
   })
 
   const controls = [
-    { label: 'Follow latest', Icon: ArrowDownToLine, pressed: worktree.viewer.follow, disabled: busy, activate: () => onChangeViewer({ kind: 'follow', enabled: !worktree.viewer.follow }) },
-    { label: 'Wrap lines', Icon: TextWrap, pressed: worktree.viewer.wrapLines, disabled: busy, activate: () => onChangeViewer({ kind: 'wrapLines', enabled: !worktree.viewer.wrapLines }) },
+    {
+      label: 'Follow latest',
+      Icon: ArrowDownToLine,
+      pressed: worktree.viewer.follow,
+      disabled: busy,
+      activate: () => onChangeViewer({
+        kind: 'follow',
+        enabled: !worktree.viewer.follow
+      })
+    },
+    {
+      label: 'Wrap lines',
+      Icon: TextWrap,
+      pressed: worktree.viewer.wrapLines,
+      disabled: busy,
+      activate: () => onChangeViewer({
+        kind: 'wrapLines',
+        enabled: !worktree.viewer.wrapLines
+      })
+    },
     {
       label: 'Clear logs',
       Icon: Eraser,
@@ -145,7 +175,11 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
                 busy={busy}
                 triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
-                onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
+                onChange={(names, enabled) => onChangeViewer({
+                  kind: 'files',
+                  names,
+                  enabled
+                })}
               />
             )
             : (
@@ -187,7 +221,10 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
           <LogSourceDisplayMenu
             value={worktree.viewer.sourceDisplay}
             disabled={busy}
-            onChange={(display) => onChangeViewer({ kind: 'sourceDisplay', display })}
+            onChange={(display) => onChangeViewer({
+              kind: 'sourceDisplay',
+              display
+            })}
           />
           {controls.map(({ label, Icon, pressed, disabled, shortcut, activate }) => (
             <Tooltip key={label}>
