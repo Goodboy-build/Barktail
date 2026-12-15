@@ -4,7 +4,7 @@ Barktail is a macOS desktop log viewer for Git worktrees. Watch live logs from s
 
 ![Barktail showing pinned worktrees in the sidebar, two live log panes, and an expanded Cloud Logging entry.](.github/screenshots/barktail.jpg)
 
-https://github.com/user-attachments/assets/11bf2c4f-9d32-435f-9077-eb5c83d352b7
+https://github.com/user-attachments/assets/98f56eb6-d3fb-4e49-9eb7-3df471d9a5c7
 
 ## Run from source on macOS
 
