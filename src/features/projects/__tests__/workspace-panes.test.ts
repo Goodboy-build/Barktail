@@ -149,6 +149,60 @@ test('orders starts within a pane while a second pane remains usable', async () 
   expect(readers.getSnapshot().a?.worktree.root).toBe('/two')
 })
 
+test('resolves rapid toggles against the last successful change in each pane', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  await readers.start('b', '/one')
+  const pending = deferred<void>()
+  invoke.mockClear().mockReturnValueOnce(pending.promise)
+  const follow = {
+    kind: 'toggle',
+    control: 'follow'
+  } as const
+
+  const first = readers.updateViewer('a', follow)
+  const second = readers.updateViewer('a', follow)
+  await readers.updateViewer('b', {
+    kind: 'toggle',
+    control: 'wrapLines'
+  })
+
+  expect(readers.getSnapshot().b?.worktree.viewer.wrapLines).toBe(false)
+  expect(invoke).toHaveBeenCalledTimes(2)
+  pending.resolve()
+  await Promise.all([first, second])
+  expect(invoke.mock.calls.map(([, args]) => args.change)).toEqual([
+    {
+      kind: 'follow',
+      enabled: false
+    },
+    {
+      kind: 'wrapLines',
+      enabled: false
+    },
+    {
+      kind: 'follow',
+      enabled: true
+    },
+  ])
+
+  expect(readers.getSnapshot().a?.worktree.viewer.follow).toBe(true)
+})
+
+test('toggles a file twice in order even when its first write is pending', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const toggle = {
+    kind: 'toggleFile',
+    name: 'app.log'
+  } as const
+
+  invoke.mockClear()
+  await Promise.all([readers.updateViewer('a', toggle), readers.updateViewer('a', toggle)])
+  expect(invoke.mock.calls.map(([, args]) => args.change.enabled)).toEqual([false, true])
+  expect(readers.getSnapshot().a?.worktree.viewer.disabledFiles).toEqual([])
+})
+
 function workspace(view: WorkspaceView): SavedWorkspace {
   return {
     view,
@@ -209,6 +263,67 @@ test('saves restarted directories and restores independent pane preferences', as
   expect(restored.first?.worktree.viewer.disabledFiles).toEqual(['app.log'])
   expect(restored[right]?.worktree.viewer.follow).toBe(false)
   expect(restored[right]?.worktree.viewer.disabledFiles).toEqual([])
+})
+
+test('directory restarts preserve pane controls and keep file selections local to each folder', async () => {
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  await panes.select('first', '/one')
+  await panes.split('/one', 'side-by-side')
+  const right = saved.activePane
+  await panes.changeViewer('first', {
+    kind: 'follow',
+    enabled: false
+  })
+
+  await panes.changeViewer('first', {
+    kind: 'files',
+    names: ['app.log'],
+    enabled: false
+  })
+
+  await panes.changeViewer(right, {
+    kind: 'wrapLines',
+    enabled: false
+  })
+
+  await panes.changeViewer(right, {
+    kind: 'sourceDisplay',
+    display: 'icon'
+  })
+
+  async function switchDirectory(next: string) {
+    directory = next
+    await panes.refreshDirectories(commonDir, '/one', {
+      defaultDirectory: 'tmp/logs',
+      effectiveDirectory: '/one/' + directory,
+      overrideDirectory: directory
+    })
+  }
+
+  const other = checkout('/one', 'other')
+  other.viewer.disabledFiles = ['other.log']
+  invoke.mockResolvedValueOnce(other)
+  await switchDirectory('other')
+  expect(saved.panes.first?.viewer).toMatchObject({
+    follow: false,
+    wrapLines: true,
+    disabledFiles: ['other.log']
+  })
+
+  expect(saved.panes[right]?.viewer).toMatchObject({
+    follow: true,
+    wrapLines: false,
+    sourceDisplay: 'icon'
+  })
+
+  await switchDirectory('tmp/logs')
+  expect(saved.panes.first?.viewer?.disabledFiles).toEqual(['app.log'])
+  expect(saved.panes[right]?.viewer?.disabledFiles).toEqual([])
+  const reopened = createLogReaders()
+  await createWorkspacePanes(reopened).restore(workspace(saved))
+  expect(reopened.getSnapshot().first?.worktree.viewer.follow).toBe(false)
+  expect(reopened.getSnapshot()[right]?.worktree.viewer.sourceDisplay).toBe('icon')
 })
 
 test('restores valid panes and leaves unavailable selections empty', async () => {

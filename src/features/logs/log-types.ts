@@ -1,8 +1,13 @@
-import type { LogSourceDisplay, StreamedLogLine } from '@/lib/bindings'
+import type { LogSourceDisplay, StreamedLogLine, ViewerChange } from '@/lib/bindings'
 
 export type { LogSourceDisplay, SplitLayout, TailStatus, TailUpdate, ViewerChange, ViewerDefaults, ViewerSettings, Worktree } from '@/lib/bindings'
 
 export type LogPaneId = string
+
+export type ViewerAction =
+  | ViewerChange
+  | { kind: 'toggle', control: 'follow' | 'wrapLines' }
+  | { kind: 'toggleFile', name: string }
 
 export type LogLine = StreamedLogLine & {
   id: number

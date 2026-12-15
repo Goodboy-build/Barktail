@@ -1,12 +1,30 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Channel, invoke } from '@tauri-apps/api/core'
 
-import type { LogLine, LogPaneId, TailStatus, TailUpdate, ViewerChange, ViewerSettings, Worktree } from './log-types'
+import type { LogLine, LogPaneId, TailStatus, TailUpdate, ViewerAction, ViewerChange, ViewerSettings, Worktree } from './log-types'
 
 import { createStore } from '@/lib/store'
 
 const HISTORY_LIMIT = 3_000
 const ANIMATED_LINES_PER_UPDATE = 12
+
+function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction): ViewerChange {
+  switch (action.kind) {
+    case 'toggle':
+      return {
+        kind: action.control,
+        enabled: !viewer[action.control]
+      }
+    case 'toggleFile':
+      return {
+        kind: 'files',
+        names: [action.name],
+        enabled: viewer.disabledFiles.includes(action.name)
+      }
+    default:
+      return action
+  }
+}
 
 function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): ViewerSettings {
   switch (change.kind) {
@@ -52,9 +70,15 @@ export type Stream = {
   worktree: Worktree
   ready: boolean
   feed: ReturnType<typeof createStore<Feed>>
+  disabledFilesByDirectory: ReadonlyMap<string, string[]>
 }
 
 type Streams = Partial<Record<LogPaneId, Stream>>
+type SavedViewer = Partial<Pick<Worktree, 'logDirectory' | 'viewer'>>
+type ReaderStart = {
+  saved?: SavedViewer
+  restart?: Stream
+}
 
 export function createLogReaders() {
   const streams = createStore<Streams>({})
@@ -84,7 +108,7 @@ export function createLogReaders() {
     })
   }
 
-  async function startReader(pane: LogPaneId, folder: string, saved?: Partial<Pick<Worktree, 'logDirectory' | 'viewer'>>) {
+  async function startReader(pane: LogPaneId, folder: string, { saved, restart }: ReaderStart) {
     // The channel may deliver batches before start_tail resolves. Buffer them
     // directly in the new bounded feed, which has no subscribers yet.
     const feed = createStore<Feed>({
@@ -130,20 +154,32 @@ export function createLogReaders() {
       onUpdate
     })
 
-    if (saved?.viewer && worktree.logDirectory === saved.logDirectory) {
+    // Keep controls with the pane. File selections belong to a directory,
+    // and two panes watching the same worktree can hide different files.
+    const previous = restart?.worktree
+    const sameWorktree = previous?.root === worktree.root && previous.commonDir === worktree.commonDir
+    const disabledFilesByDirectory = new Map(sameWorktree ? restart?.disabledFilesByDirectory : undefined)
+    if (sameWorktree) {
+      disabledFilesByDirectory.set(previous.logDirectory, previous.viewer.disabledFiles)
+      worktree.viewer = {
+        ...previous.viewer,
+        disabledFiles: disabledFilesByDirectory.get(worktree.logDirectory) ?? worktree.viewer.disabledFiles
+      }
+    } else if (saved?.viewer && worktree.logDirectory === saved.logDirectory) {
       worktree.viewer = saved.viewer
     }
 
     started = true
     replace(pane, {
       worktree,
+      disabledFilesByDirectory,
       ready: feed.getSnapshot().status !== null,
       feed
     })
   }
 
-  function start(pane: LogPaneId, folder: string, saved?: Partial<Pick<Worktree, 'logDirectory' | 'viewer'>>) {
-    return enqueue(pane, () => startReader(pane, folder, saved))
+  function start(pane: LogPaneId, folder: string, saved?: SavedViewer) {
+    return enqueue(pane, () => startReader(pane, folder, { saved }))
   }
 
   async function stopReader(pane: LogPaneId) {
@@ -173,7 +209,7 @@ export function createLogReaders() {
 
       const action = await decide(current.worktree)
       if (action === 'restart') {
-        await startReader(pane, current.worktree.root)
+        await startReader(pane, current.worktree.root, { restart: current })
       } else if (action === 'stop') {
         await stopReader(pane)
       }
@@ -185,7 +221,7 @@ export function createLogReaders() {
     }
   }
 
-  function updateViewer(pane: LogPaneId, change: ViewerChange) {
+  function updateViewer(pane: LogPaneId, action: ViewerAction) {
     const expected = streams.getSnapshot()[pane]?.feed
     return enqueue(pane, async () => {
       const stream = streams.getSnapshot()[pane]
@@ -194,6 +230,8 @@ export function createLogReaders() {
       }
 
       const { worktree } = stream
+      // Resolve toggles after earlier writes finish, using this pane's latest settings.
+      const change = resolveViewerChange(worktree.viewer, action)
       await invoke('update_viewer_settings', {
         root: worktree.root,
         logDirectory: worktree.logDirectory,

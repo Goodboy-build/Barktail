@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
 import type { Repository, WorktreeEntry, WorktreePreferences, WorktreePreferencesByProject } from './project-types'
-import type { LogPaneId, SplitLayout, ViewerChange } from '@/features/logs/log-types'
+import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone } from '@/features/logs/pane-layout'
 import type { SavedWorkspace, WorktreePreferenceChange } from '@/lib/bindings'
 
@@ -201,7 +201,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     activeStream,
     addRepository,
     dialogBusy,
-    changePaneViewer: (id: LogPaneId, change: ViewerChange) => void runAction(() => panes.changeViewer(id, change)),
+    changePaneViewer: (id: LogPaneId, action: ViewerAction) => void runAction(() => panes.changeViewer(id, action)),
     clearPane: readers.clear,
     clearError: () => setError(''),
     closePane: (id: LogPaneId) => void runAction(() => panes.close(id)),

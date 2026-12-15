@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
-import type { LogPaneId, SplitLayout, ViewerChange } from '@/features/logs/log-types'
+import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone, PaneLayout } from '@/features/logs/pane-layout'
 import type { LogReaders } from '@/features/logs/use-log-streams'
 import type { LogSettings, SavedWorkspace, Selection, WorkspaceView, Worktree } from '@/lib/bindings'
@@ -230,11 +230,11 @@ export function createWorkspacePanes(readers: LogReaders) {
     })
   }
 
-  async function changeViewer(pane: LogPaneId, change: ViewerChange) {
+  async function changeViewer(pane: LogPaneId, action: ViewerAction) {
     // Activate immediately, then persist both changes in one snapshot.
     setActivePane(pane)
     try {
-      await readers.updateViewer(pane, change)
+      await readers.updateViewer(pane, action)
     } finally {
       await save()
     }

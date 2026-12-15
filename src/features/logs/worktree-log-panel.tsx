@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
 
-import type { TailStatus, ViewerChange } from './log-types'
+import type { TailStatus, ViewerAction } from './log-types'
 import type { Stream } from './use-log-streams'
 
 import { Button } from '@/components/ui/button'
@@ -56,7 +56,7 @@ interface WorktreeLogPanelProps {
   stream: Stream
   busy: boolean
   clearShortcutEnabled: boolean
-  onChangeViewer: (change: ViewerChange) => void
+  onChangeViewer: (action: ViewerAction) => void
   onClear: () => void
 }
 
@@ -105,8 +105,8 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
       pressed: worktree.viewer.follow,
       disabled: busy,
       activate: () => onChangeViewer({
-        kind: 'follow',
-        enabled: !worktree.viewer.follow
+        kind: 'toggle',
+        control: 'follow'
       })
     },
     {
@@ -115,8 +115,8 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
       pressed: worktree.viewer.wrapLines,
       disabled: busy,
       activate: () => onChangeViewer({
-        kind: 'wrapLines',
-        enabled: !worktree.viewer.wrapLines
+        kind: 'toggle',
+        control: 'wrapLines'
       })
     },
     {
@@ -176,6 +176,10 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
                 busy={busy}
                 triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
+                onToggle={(name) => onChangeViewer({
+                  kind: 'toggleFile',
+                  name
+                })}
                 onChange={(names, enabled) => onChangeViewer({
                   kind: 'files',
                   names,

@@ -16,6 +16,7 @@ interface LogSourcePickerProps {
   busy: boolean
   triggerRef: Ref<HTMLButtonElement>
   onQueryChange: (query: string) => void
+  onToggle: (name: string) => void
   onChange: (files: string[], enabled: boolean) => void
 }
 
@@ -28,6 +29,7 @@ export function LogSourcePicker({
   busy,
   triggerRef,
   onQueryChange,
+  onToggle,
   onChange,
 }: LogSourcePickerProps) {
   const searchInput = useRef<HTMLInputElement>(null)
@@ -139,7 +141,7 @@ export function LogSourcePicker({
                   <Checkbox
                     disabled={busy}
                     checked={!disabledFiles.has(file)}
-                    onCheckedChange={(checked) => onChange([file], checked)}
+                    onCheckedChange={() => onToggle(file)}
                   />
                   <span
                     data-log-file-name=''
