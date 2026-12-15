@@ -75,6 +75,7 @@ mod tests {
         let update = release.update_for(built_at()).unwrap();
 
         assert_eq!(update.version, Version::parse("0.1.0").unwrap());
+        assert_eq!(update.published_at, built_at() + time::Duration::seconds(1));
         assert_eq!(
             update.url,
             "https://github.com/TriPSs/Barktail/releases/tag/v0.1.0"
