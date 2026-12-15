@@ -1,0 +1,60 @@
+src/features/sidebar/worktree-sidebar.tsx
+  s_afec2565e158c8::t_bbe78031723a6f 62,64,68,73
+  s_afec2565e158c8::t_3bb74bbaeaf978 16,19,38,63,65-67,69-72
+  s_afec2565e158c8::t_53002d55aa4504 79,113
+docs/usage.md
+  s_afec2565e158c8::t_0fe940711c17b5 9,27
+  s_afec2565e158c8::t_72e9dc04508247 56
+  s_afec2565e158c8::t_0cae81d81bf0c9 25
+src/features/sidebar/sidebar-skeleton.tsx
+  s_afec2565e158c8::t_0cae81d81bf0c9 14
+src/features/sidebar/project-section.tsx
+  s_afec2565e158c8::t_53002d55aa4504 78-79,98,104-132
+src/styles.css
+  s_afec2565e158c8::t_72e9dc04508247 26-28,32-34,39-41
+  s_afec2565e158c8::t_bbe78031723a6f 5-6
+  s_afec2565e158c8::t_5adfe55d2a283d 8,42
+  s_afec2565e158c8::t_399112237bc60b 103,140-148
+  s_afec2565e158c8::t_65b3e98263b273 77-84,86
+  s_afec2565e158c8::t_0cae81d81bf0c9 85
+  s_afec2565e158c8::t_043157bca8ae9a 7,19,29-31,35-38,43-47,74-76,149
+  s_afec2565e158c8::t_b610cd1fd588ec 51-55
+  s_afec2565e158c8::t_30114e9983c585 150
+src-tauri/tauri.conf.json
+  s_afec2565e158c8::t_bbe78031723a6f 18
+  s_afec2565e158c8::t_043157bca8ae9a 17
+src/features/logs/split-log-panes.tsx
+  s_afec2565e158c8::t_043157bca8ae9a 153
+src/features/projects/add-repository-button.tsx
+  s_afec2565e158c8::t_5adfe55d2a283d 2,13-16,20-26
+src/barktail-app.tsx
+  s_afec2565e158c8::t_619716f4175ba7 192,218-222,251,256,273-275,277-280,321,327,329,339,346,348,400,417,438-443
+  s_afec2565e158c8::t_6d34305dbc667f 281-320
+  s_afec2565e158c8::t_bbe78031723a6f 276
+  s_afec2565e158c8::t_b610cd1fd588ec 345
+src/features/sidebar/worktree-row.tsx
+  s_afec2565e158c8::t_3bb74bbaeaf978 78
+src/features/logs/worktree-log-panel.tsx
+  s_afec2565e158c8::t_399112237bc60b 135,147,217
+src-tauri/icons/mark.svg
+  s_afec2565e158c8::t_bbe78031723a6f 1-7
+  s_afec2565e158c8::t_326e621c71ce1c 8-9
+src/features/logs/pane-layout.ts
+  s_afec2565e158c8::t_043157bca8ae9a 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb33709972ff260b352c86ab94fd8508130e4b92c6808201d6af1a556f808cac",
+  "prompts": {},
+  "sessions": {
+    "s_afec2565e158c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b20-0edb-73e0-9751-a85d65a1dce4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
