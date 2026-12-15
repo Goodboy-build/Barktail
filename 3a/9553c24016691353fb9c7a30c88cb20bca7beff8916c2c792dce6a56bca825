@@ -1,0 +1,46 @@
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_baee846997387c::t_236da729ec6c7e 152-174,187,189-205,268-273,294-312,314-327
+  s_baee846997387c::t_5ed182376b4d98 175-186,188,274-293,313
+  s_baee846997387c::t_e9f0ea49c587dc 328
+src/features/logs/log-types.ts
+  s_baee846997387c::t_433c87e0ff883e 1,7-10
+  s_c3513e03475611::t_452b4ddf9e2014 11
+src/features/logs/log-source-picker.tsx
+  s_baee846997387c::t_433c87e0ff883e 19,32,144
+docs/usage.md
+  s_baee846997387c::t_433c87e0ff883e 49-50
+src/features/projects/use-workspace.ts
+  s_baee846997387c::t_433c87e0ff883e 6,204
+src/features/projects/workspace-panes.ts
+  s_baee846997387c::t_433c87e0ff883e 3,233,237
+src/features/logs/worktree-log-panel.tsx
+  s_baee846997387c::t_433c87e0ff883e 5,59,108-109,118-119,179-182
+src/features/logs/use-log-streams.ts
+  s_baee846997387c::t_92eb38f0e764fa 78-81
+  s_baee846997387c::t_84a3da036d9a5a 111,159-166,168
+  s_baee846997387c::t_433c87e0ff883e 4,11-28,73,77,157-158,167,175,181-182,212,224,233-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a9553c24016691353fb9c7a30c88cb20bca7beff8916c2c792dce6a56bca825",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_c3513e03475611": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27bc4-03a4-78e3-b67c-11993c669920",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
