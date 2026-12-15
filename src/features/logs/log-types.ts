@@ -11,15 +11,19 @@ export type LogLine = StreamedLogLine & {
   receivedAt?: number
 }
 
+export type LogSourceDisplay = 'text' | 'icon' | 'hidden'
+
 export type ViewerSettings = {
   follow: boolean
   wrapLines: boolean
+  sourceDisplay: LogSourceDisplay
   disabledFiles: string[]
 }
 
 export type ViewerChange =
   | { kind: 'follow', enabled: boolean }
   | { kind: 'wrapLines', enabled: boolean }
+  | { kind: 'sourceDisplay', display: LogSourceDisplay }
   | { kind: 'files', names: string[], enabled: boolean }
 
 export type LogPaneId = string

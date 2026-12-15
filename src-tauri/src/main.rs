@@ -5,7 +5,6 @@ mod cloud_logging;
 mod repository;
 mod settings;
 mod tail;
-#[cfg(target_os = "macos")]
 mod updates;
 
 use serde::Serialize;
@@ -320,7 +319,6 @@ fn main() {
             app.manage(
                 SettingsStore::new(directory.clone()).with_previous_directory(previous_directory),
             );
-            #[cfg(target_os = "macos")]
             if let Err(error) = updates::start(app.handle(), directory.join("update-notices")) {
                 eprintln!("Could not start Barktail update checks ({error}).");
             }

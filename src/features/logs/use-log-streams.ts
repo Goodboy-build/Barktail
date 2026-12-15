@@ -11,6 +11,8 @@ function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): Viewer
       return { ...viewer, follow: change.enabled }
     case 'wrapLines':
       return { ...viewer, wrapLines: change.enabled }
+    case 'sourceDisplay':
+      return { ...viewer, sourceDisplay: change.display }
     case 'files': {
       const disabled = new Set(viewer.disabledFiles)
       for (const name of change.names) {

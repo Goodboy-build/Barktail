@@ -1,5 +1,5 @@
-import { Tooltip } from '@base-ui/react/tooltip'
 import { useState } from 'react'
+import { TooltipProvider, createTooltipHandle } from '@/components/ui/tooltip'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from '@/features/projects/add-repository-button'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/features/projects/project-types'
@@ -47,20 +47,22 @@ export function WorktreeSidebar({
 }: WorktreeSidebarProps) {
   const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories)
   const { placement, holdHandlers } = useHeldPlacement(activity, checkedAt)
-  const [rowTooltip] = useState(() => Tooltip.createHandle<WorktreeDetails>())
+  const [rowTooltip] = useState(() => createTooltipHandle<WorktreeDetails>())
 
   return (
     <aside className='flex w-44 shrink-0 flex-col overflow-hidden border-r border-border bg-card md:w-64'>
       <header className='flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4'>
-        <img
-          className='size-7 shrink-0'
-          src={barktailIconUrl}
-          alt=''
-        />
+        <span className='flex w-4 shrink-0 justify-center'>
+          <img
+            className='size-7 max-w-none shrink-0'
+            src={barktailIconUrl}
+            alt=''
+          />
+        </span>
         <h1 className='text-lg font-semibold'>Barktail</h1>
       </header>
       {loaded ? (
-        <Tooltip.Provider delay={400}>
+        <TooltipProvider delay={400}>
           <nav
             className='min-h-0 flex-1 overflow-y-auto'
             aria-label='Projects and worktrees'
@@ -93,7 +95,7 @@ export function WorktreeSidebar({
             })}
           </nav>
           <WorktreeTooltip handle={rowTooltip} />
-        </Tooltip.Provider>
+        </TooltipProvider>
       ) : <SidebarSkeleton />}
       <div className='shrink-0 border-t border-border p-2'>
         <AddRepositoryButton

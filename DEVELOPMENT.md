@@ -42,7 +42,7 @@ Ad hoc signing requires no Apple Developer account, certificates, or signing sec
 
 ## CI and releases
 
-Pull requests and pushes to `main`, including merges, run ESLint, the frontend build and tests, Rust formatting and lint checks, Rust tests, and release version tests on macOS. [Tests workflow](.github/workflows/pull-requests.yml)
+Pull requests and pushes to `main` run ESLint, the frontend build and tests, Rust formatting and lint checks, Rust tests, and release script tests on `ubuntu-latest`. A separate job compiles the Tauri release binary on `macos-latest`. [Tests workflow](.github/workflows/pull-requests.yml)
 
 Start a release from **Actions → Release → Run workflow** and select `main`. Wait for the push-triggered Tests run and the other checks on that commit to succeed before requesting `production` approval. The release verifies those existing results before planning the release and again before publishing. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
@@ -51,7 +51,7 @@ The `production` environment requires no secrets. GitHub Actions supplies `GITHU
 - The first release uses the version in `src-tauri/tauri.conf.json`. Subsequent releases use the highest stable tag on `main` and the Conventional Commits since that tag. Breaking changes bump the major version, `feat:` bumps minor, and `fix:`, `perf:`, and `revert:` bump patch. A run skips publishing when there are no qualifying commits. Use a Conventional Commit title when squash merging. [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 - Run `node scripts/plan-release.mjs` to preview the tag and release notes from the current checkout. It prints `null` when the commit history has no changes that qualify for a release.
 - CI publishes the generated changelog to GitHub Releases. The `vX.Y.Z` tag points to the tested commit and is the only Git ref created by the release.
-- Barktail checks for a newer GitHub release at launch or when you choose **Barktail → Check for Updates…**. It compares the release to the newest stable tag in the build’s Git history or the bundled version, whichever is newer. Each newer version gets one dialog across launches. **View Release** opens the release page. A manual check for an already announced update opens that page directly. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
+- Barktail checks for updates at launch or when you choose **Barktail → Check for Updates…**. The update dialog appears when GitHub published the latest stable release after the running app was built. It shows both times in UTC and appears once per release version across launches. **View Release** opens the release page. A manual check for an already announced update opens that page directly. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 
 ## Architecture
 

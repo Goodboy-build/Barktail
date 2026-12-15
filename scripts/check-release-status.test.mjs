@@ -7,7 +7,10 @@ const sha = 'a'.repeat(40)
 
 function checkFixture({
   tests = [{ status: 'completed', conclusion: 'success' }],
-  checks = [{ name: 'Test on macOS', status: 'completed', conclusion: 'success', check_suite: { id: 1 } }],
+  checks = [
+    { name: 'Test on Ubuntu', status: 'completed', conclusion: 'success', check_suite: { id: 1 } },
+    { name: 'Build on macOS', status: 'completed', conclusion: 'success', check_suite: { id: 1 } },
+  ],
   status = { total_count: 0, state: 'pending' },
 } = {}) {
   const repo = `repos/${repository}`

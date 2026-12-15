@@ -193,7 +193,6 @@ export function App() {
             status={stream.status}
             lines={stream.lines}
             busy={busy}
-            compact={split}
             onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
             onClear={() => workspace.clearPane(pane)}
           />
@@ -282,7 +281,7 @@ export function App() {
             onRefresh={workspace.refreshWorktrees}
             onRemove={workspace.removeRepository}
           />
-          <div className='min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-4'>
+          <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
             <div
               className='flex h-full'
               style={{ minWidth: minimum?.width, minHeight: minimum?.height }}

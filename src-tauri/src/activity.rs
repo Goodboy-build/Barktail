@@ -303,7 +303,6 @@ mod tests {
         assert_eq!(state.untracked, 1);
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn dates_linked_worktrees_but_not_the_main_checkout() {
         let fixture = tempdir().unwrap();
@@ -318,8 +317,11 @@ mod tests {
         );
 
         assert_eq!(created_at(&root), None);
-        let age = unix_millis(SystemTime::now()).unwrap() - created_at(&linked).unwrap();
-        assert!(age < 60_000);
+        let metadata = fs::metadata(linked.join(".git")).unwrap();
+        let created = metadata.created().ok().and_then(unix_millis);
+        #[cfg(target_os = "macos")]
+        assert!(created.is_some());
+        assert_eq!(created_at(&linked), created);
     }
 
     #[test]

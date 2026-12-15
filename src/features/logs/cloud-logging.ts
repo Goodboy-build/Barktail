@@ -10,12 +10,44 @@ export type CloudLogDetail = {
   logName: string | null
   resource: string | null
   trace: string | null
-  json: string
+  json: CloudLogValue
 }
+
+export type CloudLogValue =
+  | { kind: 'null' }
+  | { kind: 'boolean', value: boolean }
+  | { kind: 'number' | 'string', value: string }
+  | { kind: 'array', value: CloudLogValue[] }
+  | { kind: 'object', value: [string, CloudLogValue][] }
 
 export type CloudLogInspection =
   | { detail: CloudLogDetail }
   | { error: string }
+
+export type CloudLogDetailsState = {
+  inspection?: CloudLogInspection
+  expandAll: boolean
+  toggledFields: ReadonlySet<string>
+}
+
+export type CloudLogFieldChange = { kind: 'expandAll' | 'collapseAll' } | { kind: 'toggleField', path: string }
+
+export function formatCloudLogValue(value: CloudLogValue): string {
+  switch (value.kind) {
+    case 'object':
+      return '{' + value.value.map(([key, child]) => JSON.stringify(key) + ': ' + formatCloudLogValue(child)).join(', ') + '}'
+    case 'array':
+      return '[' + value.value.map(formatCloudLogValue).join(', ') + ']'
+    case 'string':
+      return JSON.stringify(value.value)
+    case 'boolean':
+      return String(value.value)
+    case 'number':
+      return value.value
+    case 'null':
+      return 'null'
+  }
+}
 
 export function severityClass(severity: CloudLogSummary['severity']) {
   switch (severity) {

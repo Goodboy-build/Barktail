@@ -58,22 +58,6 @@
     --border: var(--popover-border);
   }
 
-  .worktree {
-    @apply mb-3 grid gap-1 text-xs;
-  }
-
-  .worktree div {
-    @apply grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-2;
-  }
-
-  .worktree dt {
-    @apply text-muted-foreground;
-  }
-
-  .worktree dd {
-    @apply truncate font-mono;
-  }
-
   .viewer {
     @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background;
   }
@@ -92,6 +76,7 @@
 
   .log-viewport {
     @apply flex-1 overflow-auto outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-ring;
+    container-type: size;
     overflow-anchor: none;
   }
 
@@ -101,10 +86,21 @@
 
   .log-item {
     @apply absolute top-0 w-full;
+    /* Leave room for JSON when a wrapped summary is taller than the pane. */
+    --log-visible-row-height: min(var(--log-row-height, 0px), 50cqh);
   }
 
   .log-row {
-    @apply grid min-h-8 w-full grid-cols-[clamp(5rem,24%,10rem)_minmax(0,1fr)_auto] gap-3 border-b border-border/55 px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card data-expanded:bg-card;
+    @apply grid min-h-8 w-full gap-3 border-b border-border/55 bg-background px-3 py-1.5 font-mono text-xs leading-[1.1875rem] hover:bg-card;
+    grid-template-columns: var(--log-source-column,) minmax(var(--log-message-min-width, 0), 1fr) auto;
+  }
+
+  .log-viewport[data-source-display='text'] {
+    --log-source-column: clamp(min(5rem, 36%), 24%, 10rem);
+  }
+
+  .log-viewport[data-source-display='icon'] {
+    --log-source-column: 1.25rem;
   }
 
   .log-source {
@@ -114,6 +110,11 @@
   .log-message {
     @apply whitespace-pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .log-row[data-expanded] {
+    @apply sticky z-20;
+    top: calc(var(--log-visible-row-height) - var(--log-row-height, 0px));
   }
 
   .log-link {
@@ -135,10 +136,6 @@
     }
   }
 
-  .log-viewport[data-wrap-lines='false'] {
-    container-type: inline-size;
-  }
-
   /* The mounted rows share a grid track sized to the longest visible line. */
   .log-viewport[data-wrap-lines='false'] .log-rows {
     display: grid;
@@ -153,8 +150,12 @@
     width: auto;
   }
 
-  .log-viewport[data-wrap-lines='false'] .log-row {
-    grid-template-columns: clamp(5rem, 24cqw, 10rem) minmax(max-content, 1fr) auto;
+  .log-viewport[data-wrap-lines='false'] {
+    --log-message-min-width: max-content;
+  }
+
+  .log-viewport[data-wrap-lines='false'][data-source-display='text'] {
+    --log-source-column: clamp(min(5rem, 36cqw), 24cqw, 10rem);
   }
 
   .log-viewport[data-wrap-lines='false'] .log-message {
@@ -163,7 +164,16 @@
   }
 
   .log-details {
-    @apply min-w-0 border-b border-l-2 border-border bg-card;
+    @apply min-w-0 border-b border-border/55 bg-background;
+  }
+
+  .log-json-actions {
+    @apply sticky z-10 col-start-1 row-start-1 self-start justify-self-end rounded-md bg-background;
+    top: calc(var(--log-visible-row-height) + 0.5rem);
+  }
+
+  .log-value {
+    @apply max-w-full cursor-pointer rounded-sm text-left whitespace-pre-wrap wrap-anywhere hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-accent;
   }
 
   .log-viewport[data-wrap-lines='false'] .log-details {

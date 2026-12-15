@@ -223,6 +223,7 @@ pub enum WorktreePreferenceChange {
 pub struct ViewerSettings {
     follow: bool,
     wrap_lines: bool,
+    source_display: LogSourceDisplay,
     disabled_files: BTreeSet<String>,
 }
 
@@ -231,9 +232,19 @@ impl Default for ViewerSettings {
         Self {
             follow: true,
             wrap_lines: true,
+            source_display: LogSourceDisplay::default(),
             disabled_files: BTreeSet::new(),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LogSourceDisplay {
+    #[default]
+    Text,
+    Icon,
+    Hidden,
 }
 
 #[derive(Deserialize)]
@@ -241,6 +252,7 @@ impl Default for ViewerSettings {
 pub enum ViewerChange {
     Follow { enabled: bool },
     WrapLines { enabled: bool },
+    SourceDisplay { display: LogSourceDisplay },
     Files { names: Vec<String>, enabled: bool },
 }
 
@@ -560,6 +572,7 @@ impl SettingsStore {
             match change {
                 ViewerChange::Follow { enabled } => viewer.follow = enabled,
                 ViewerChange::WrapLines { enabled } => viewer.wrap_lines = enabled,
+                ViewerChange::SourceDisplay { display } => viewer.source_display = display,
                 ViewerChange::Files {
                     names,
                     enabled: true,
@@ -831,6 +844,15 @@ mod tests {
             .update_viewer(
                 main.clone(),
                 logs.clone(),
+                ViewerChange::SourceDisplay {
+                    display: LogSourceDisplay::Icon,
+                },
+            )
+            .unwrap();
+        store
+            .update_viewer(
+                main.clone(),
+                logs.clone(),
                 ViewerChange::Files {
                     names: vec![
                         "api.log".into(),
@@ -867,14 +889,16 @@ mod tests {
         assert_eq!(directory, logs);
         assert!(!viewer.follow);
         assert!(!viewer.wrap_lines);
+        assert_eq!(viewer.source_display, LogSourceDisplay::Icon);
         assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
     }
 
     #[test]
-    fn existing_viewer_settings_default_to_wrapping() {
+    fn existing_viewer_settings_default_to_wrapping_and_text_sources() {
         let viewer: ViewerSettings =
             serde_json::from_str(r#"{"follow":false,"disabledFiles":["api.log"]}"#).unwrap();
         assert!(viewer.wrap_lines);
+        assert_eq!(viewer.source_display, LogSourceDisplay::Text);
         assert!(!viewer.follow);
         assert!(viewer.disabled_files.contains("api.log"));
     }
