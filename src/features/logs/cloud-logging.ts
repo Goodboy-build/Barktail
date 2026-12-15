@@ -1,28 +1,6 @@
-export type CloudLogSummary = {
-  message: string
-  severity?: 'DEFAULT' | 'DEBUG' | 'INFO' | 'NOTICE' | 'WARNING' | 'ERROR' | 'CRITICAL' | 'ALERT' | 'EMERGENCY'
-  timestamp?: string
-}
+import type { CloudLogDetail, CloudLogSummary, CloudLogValue } from '@/lib/bindings'
 
-export type CloudLogDetail = {
-  message: string
-  timestamp: string | null
-  logName: string | null
-  resource: string | null
-  trace: string | null
-  json: CloudLogValue
-}
-
-export type CloudLogValue =
-  | { kind: 'null' }
-  | { kind: 'boolean'
-    value: boolean }
-  | { kind: 'number' | 'string'
-    value: string }
-  | { kind: 'array'
-    value: CloudLogValue[] }
-  | { kind: 'object'
-    value: [string, CloudLogValue][] }
+export type { CloudLogDetail, CloudLogSummary, CloudLogValue } from '@/lib/bindings'
 
 export type CloudLogInspection =
   | { detail: CloudLogDetail }

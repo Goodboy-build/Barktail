@@ -1,0 +1,32 @@
+name: Report a bug
+description: Tell us what went wrong and how we can reproduce it.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use [sample logs](https://github.com/TriPSs/Barktail/blob/main/DEVELOPMENT.md#try-sample-logs) and made-up paths. Check screenshots for secrets and private information.
+        [Report security vulnerabilities privately](https://github.com/TriPSs/Barktail/security/advisories/new).
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: What did you expect to see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include any relevant worktrees, log directory overrides, pane settings, or filters.
+      placeholder: |
+        1. Add a checkout with tmp/logs/web.log and tmp/logs/services/api.log.
+        2. Open the same worktree in a second pane and filter it to api.log.
+        3. Append a line to web.log.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the Barktail release or commit (git rev-parse --short HEAD), macOS version, and Apple Silicon or Intel if known.

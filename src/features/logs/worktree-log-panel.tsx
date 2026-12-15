@@ -1,8 +1,9 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
 
-import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
+import type { TailStatus, ViewerAction } from './log-types'
+import type { Stream } from './use-log-streams'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -52,16 +53,16 @@ function emptyLogMessage(fileCount: number, matchCount: number, visibleFileCount
 }
 
 interface WorktreeLogPanelProps {
-  worktree: Worktree
-  status: TailStatus | null
-  lines: LogLine[]
+  stream: Stream
   busy: boolean
   clearShortcutEnabled: boolean
-  onChangeViewer: (change: ViewerChange) => void
+  onChangeViewer: (action: ViewerAction) => void
   onClear: () => void
 }
 
-export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
+export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
+  const { worktree, feed } = stream
+  const { status, lines } = useSyncExternalStore(feed.subscribe, feed.getSnapshot)
   const pathsId = useId()
   const [query, setQuery] = useState('')
   const filePickerTrigger = useRef<HTMLButtonElement>(null)
@@ -104,8 +105,8 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
       pressed: worktree.viewer.follow,
       disabled: busy,
       activate: () => onChangeViewer({
-        kind: 'follow',
-        enabled: !worktree.viewer.follow
+        kind: 'toggle',
+        control: 'follow'
       })
     },
     {
@@ -114,8 +115,8 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
       pressed: worktree.viewer.wrapLines,
       disabled: busy,
       activate: () => onChangeViewer({
-        kind: 'wrapLines',
-        enabled: !worktree.viewer.wrapLines
+        kind: 'toggle',
+        control: 'wrapLines'
       })
     },
     {
@@ -175,6 +176,10 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
                 busy={busy}
                 triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
+                onToggle={(name) => onChangeViewer({
+                  kind: 'toggleFile',
+                  name
+                })}
                 onChange={(names, enabled) => onChangeViewer({
                   kind: 'files',
                   names,
@@ -257,21 +262,20 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutE
         className='notice m-2'
         role='status'
       >{warning}</p>}
-      {visibleLines.length > 0
-        ? (
-          <LogViewer
-            lines={visibleLines}
-            firstRetainedLineId={lines[0].id}
-            follow={worktree.viewer.follow}
-            wrapLines={worktree.viewer.wrapLines}
-            sourceDisplay={worktree.viewer.sourceDisplay}
-          />
-        )
-        : status?.kind === 'watching' && (
-          <div className='log-empty'>
-            {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
-          </div>
-        )}
+      {lines.length > 0 && (
+        <LogViewer
+          lines={visibleLines}
+          firstRetainedLineId={lines[0].id}
+          follow={worktree.viewer.follow}
+          wrapLines={worktree.viewer.wrapLines}
+          sourceDisplay={worktree.viewer.sourceDisplay}
+        />
+      )}
+      {visibleLines.length === 0 && status?.kind === 'watching' && (
+        <div className='log-empty'>
+          {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
+        </div>
+      )}
     </section>
   )
 }

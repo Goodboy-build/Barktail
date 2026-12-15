@@ -1,0 +1,133 @@
+use super::SettingsStore;
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeSet, path::PathBuf};
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct ViewerDefaults {
+    pub(super) follow: bool,
+    pub(super) wrap_lines: bool,
+    pub(super) source_display: LogSourceDisplay,
+}
+
+impl Default for ViewerDefaults {
+    fn default() -> Self {
+        Self {
+            follow: true,
+            wrap_lines: true,
+            source_display: LogSourceDisplay::default(),
+        }
+    }
+}
+
+// Directory preferences only override controls the user changed. In particular,
+// hiding a file shouldn't freeze the current defaults for the other controls.
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct ViewerOverrides {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    follow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wrap_lines: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_display: Option<LogSourceDisplay>,
+    pub(super) disabled_files: BTreeSet<String>,
+}
+
+impl ViewerOverrides {
+    pub(super) fn resolve(self, defaults: ViewerDefaults) -> ViewerSettings {
+        ViewerSettings {
+            follow: self.follow.unwrap_or(defaults.follow),
+            wrap_lines: self.wrap_lines.unwrap_or(defaults.wrap_lines),
+            source_display: self.source_display.unwrap_or(defaults.source_display),
+            disabled_files: self.disabled_files,
+        }
+    }
+}
+
+// Each open pane keeps a snapshot, even when two panes share a directory.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct ViewerSettings {
+    pub(super) follow: bool,
+    pub(super) wrap_lines: bool,
+    pub(super) source_display: LogSourceDisplay,
+    pub(super) disabled_files: BTreeSet<String>,
+}
+
+impl Default for ViewerSettings {
+    fn default() -> Self {
+        ViewerOverrides::default().resolve(ViewerDefaults::default())
+    }
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum LogSourceDisplay {
+    #[default]
+    Text,
+    Icon,
+    Hidden,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(crate) enum ViewerChange {
+    Follow { enabled: bool },
+    WrapLines { enabled: bool },
+    SourceDisplay { display: LogSourceDisplay },
+    Files { names: Vec<String>, enabled: bool },
+}
+
+impl SettingsStore {
+    pub fn viewer_defaults(&self) -> Result<ViewerDefaults, String> {
+        Ok(self.load()?.viewer_defaults)
+    }
+
+    pub fn save_viewer_defaults(&self, defaults: ViewerDefaults) -> Result<(), String> {
+        self.update(|settings| {
+            settings.viewer_defaults = defaults;
+            Ok(())
+        })
+    }
+
+    pub fn update_viewer(
+        &self,
+        root: PathBuf,
+        log_directory: PathBuf,
+        change: ViewerChange,
+    ) -> Result<ViewerSettings, String> {
+        self.update(|settings| {
+            let viewer = settings
+                .viewers
+                .entry(root)
+                .or_default()
+                .entry(log_directory)
+                .or_default();
+            match change {
+                ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
+                ViewerChange::WrapLines { enabled } => viewer.wrap_lines = Some(enabled),
+                ViewerChange::SourceDisplay { display } => viewer.source_display = Some(display),
+                ViewerChange::Files {
+                    names,
+                    enabled: true,
+                } => {
+                    for name in names {
+                        viewer.disabled_files.remove(&name);
+                    }
+                }
+                ViewerChange::Files {
+                    names,
+                    enabled: false,
+                } => {
+                    viewer.disabled_files.extend(names);
+                }
+            }
+            Ok(viewer.clone().resolve(settings.viewer_defaults))
+        })
+    }
+}

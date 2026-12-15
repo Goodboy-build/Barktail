@@ -44,13 +44,17 @@ If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the r
 | Linked worktree | Inherited | `<worktree-root>/tmp/logs` |
 | Linked worktree | Override set to `var/log/dev` | `<worktree-root>/var/log/dev` |
 
-The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app.
+The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
+
+Changing directories keeps **Follow latest**, **Wrap lines**, and **Log filenames** in each open pane. Each pane remembers its hidden files separately for each directory while you switch back and forth. New worktrees use their own settings.
 
 Barktail reports a log directory as unavailable if its path contains a symlink.
 
 ## Read the live stream
 
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
+- The first scan shows up to 100 complete lines from the last 64 KiB of each file. Barktail reads new files from the beginning and keeps the latest 3,000 lines per pane. It marks lines longer than 16 KiB as truncated.
+- When a log rotates, Barktail finishes reading the open file before showing its replacement. It can miss data overwritten in place or files created and removed entirely between scans.
 - Click **Watching … files** and type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs as you type. While the filter is active, the bulk actions select or deselect only matching files. The filter stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
 - Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
 - Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default. In narrow panes with **Wrap lines** enabled, filenames appear above their messages.
@@ -59,6 +63,8 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 - Click an HTTP or HTTPS link in a log message to open it in your default browser.
 
 ### Structured entries
+
+An expanded entry stays open when you filter it out and show it again, even if the filter briefly matches no files. Clearing the pane or letting the entry leave its history removes the expansion.
 
 Click a recognized Google Cloud JSON log row to open its JSON tree and bring its summary into view. You can keep several entries open at once. The summary row and JSON controls stay visible as you scroll through an entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 

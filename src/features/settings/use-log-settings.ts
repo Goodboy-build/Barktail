@@ -1,16 +1,9 @@
 import { useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
-export type LogSettings = {
-  defaultDirectory: string
-  overrideDirectory: string | null
-  effectiveDirectory: string | null
-}
+import type { LogSettings, SettingsChanges } from '@/lib/bindings'
 
-export type SettingsChanges = {
-  defaultDirectory?: string
-  worktreeOverride?: { directory: string | null }
-}
+export type { LogSettings, SettingsChanges } from '@/lib/bindings'
 
 type SettingsTarget = {
   commonDir: string

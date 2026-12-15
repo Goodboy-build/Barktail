@@ -1,3 +1,4 @@
+use rayon::{prelude::*, ThreadPool, ThreadPoolBuilder};
 use serde::Serialize;
 use std::{
     ffi::OsStr,
@@ -5,15 +6,30 @@ use std::{
     io::{self, Read},
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    sync::LazyLock,
     thread,
     time::{Duration, Instant},
 };
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
+// Shared across projects, including nested worktree refreshes and startup.
+static GIT_POOL: LazyLock<ThreadPool> = LazyLock::new(|| {
+    ThreadPoolBuilder::new()
+        .num_threads(4)
+        .thread_name(|id| format!("barktail-git-{id}"))
+        .build()
+        .expect("could not start Git workers")
+});
+
+pub fn parallel_map<T: Send, U: Send>(items: Vec<T>, map: impl Fn(T) -> U + Sync + Send) -> Vec<U> {
+    GIT_POOL.install(|| items.into_par_iter().map(map).collect())
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Repository {
+pub(crate) struct Repository {
     pub common_dir: PathBuf,
     pub name: String,
     pub worktrees: Vec<WorktreeEntry>,
@@ -21,9 +37,10 @@ pub struct Repository {
     pub unavailable: Option<String>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WorktreeEntry {
+pub(crate) struct WorktreeEntry {
     root: PathBuf,
     head: Option<String>,
     branch: Option<String>,
@@ -56,7 +73,8 @@ pub fn git_lossy(folder: &Path, args: &[&OsStr]) -> Result<String, String> {
 fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
     command.current_dir(folder).args(args);
-    let output = run_with_timeout(command, GIT_TIMEOUT)
+    let output = GIT_POOL
+        .install(|| run_with_timeout(command, GIT_TIMEOUT))
         .map_err(|error| format!("Could not run Git in {}: {error}", folder.display()))?;
 
     if !output.status.success() {
@@ -220,109 +238,4 @@ fn parse(output: &str) -> Vec<WorktreeEntry> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tempfile::tempdir;
-
-    fn run(folder: &Path, args: &[&str]) {
-        let args = args.iter().map(OsStr::new).collect::<Vec<_>>();
-        git(folder, &args).unwrap();
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn kills_a_command_that_outlives_its_timeout() {
-        let mut command = Command::new("sleep");
-        command.arg("5");
-        let started = Instant::now();
-        let error = run_with_timeout(command, Duration::from_millis(200)).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
-        assert!(started.elapsed() < Duration::from_secs(2));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn reads_output_larger_than_a_pipe_buffer() {
-        let mut command = Command::new("head");
-        command.args(["-c", "300000", "/dev/zero"]);
-        let output = run_with_timeout(command, Duration::from_secs(10)).unwrap();
-        assert!(output.status.success());
-        assert_eq!(output.stdout.len(), 300_000);
-    }
-
-    #[test]
-    fn discovers_the_same_repository_from_a_linked_checkout() {
-        let fixture = tempdir().unwrap();
-        let main = fixture.path().join("main");
-        let linked = fixture.path().join("linked checkout");
-        fs::create_dir(&main).unwrap();
-        run(&main, &["init", "-b", "main"]);
-        run(
-            &main,
-            &[
-                "-c",
-                "user.name=Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "commit",
-                "--no-gpg-sign",
-                "--allow-empty",
-                "-m",
-                "fixture",
-            ],
-        );
-        run(
-            &main,
-            &[
-                "worktree",
-                "add",
-                "--detach",
-                linked.to_str().unwrap(),
-                "HEAD",
-            ],
-        );
-        run(
-            &main,
-            &[
-                "worktree",
-                "lock",
-                "--reason",
-                "offline\nlater",
-                linked.to_str().unwrap(),
-            ],
-        );
-
-        let from_main = open(&main).unwrap();
-        let from_linked = open(&linked).unwrap();
-        assert_eq!(from_main.common_dir, from_linked.common_dir);
-        assert_eq!(from_main.worktrees.len(), 2);
-        assert_eq!(
-            from_linked.initial_root,
-            Some(linked.canonicalize().unwrap())
-        );
-        assert_eq!(from_linked.worktrees[0].branch.as_deref(), Some("main"));
-        assert!(from_linked.worktrees[1].detached);
-        assert_eq!(from_linked.worktrees[1].head, from_linked.worktrees[0].head);
-        assert_eq!(
-            from_linked.worktrees[1].head.as_ref().map(String::len),
-            Some(40)
-        );
-        assert!(from_linked.worktrees[1].locked);
-
-        fs::rename(&linked, fixture.path().join("offline")).unwrap();
-        assert!(list(&from_linked.common_dir).unwrap()[1].missing);
-    }
-
-    #[test]
-    fn parses_newlines_in_paths_and_prune_reasons() {
-        let entries = parse(
-            "worktree /one\n two\0detached\0prunable first\nsecond\0\0worktree /three\0bare\0\0",
-        );
-        assert_eq!(entries[0].root, Path::new("/one\n two"));
-        assert!(entries[0].prunable);
-        assert_eq!(entries[0].head, None);
-        assert!(entries[1].bare);
-    }
-}
+mod tests;

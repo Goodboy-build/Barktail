@@ -2,7 +2,7 @@
 
 ## Run on macOS
 
-Install Git, Node.js LTS, pnpm, rustup, and the Xcode command line tools. Rustup selects the Rust version pinned by the project. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+Install Git, Node.js 24, pnpm 12.15.0, rustup, and the Xcode command line tools (`xcode-select --install`). Rustup selects the Rust version pinned in [rust-toolchain.toml](rust-toolchain.toml). [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
 pnpm install --frozen-lockfile
@@ -11,11 +11,28 @@ pnpm tauri dev
 
 pnpm checks that each locked dependency was published at least three days ago.
 
-To send a test line using the initial default, run this from the checkout root.
+## Try sample logs
+
+In Barktail, choose **Add repository…** and select your Barktail checkout. With the default log directory set to `tmp/logs`, run these commands from that checkout in a second terminal. Git ignores the sample files here.
 
 ```sh
-mkdir -p tmp/logs
-printf 'INFO Barktail is receiving logs\n' >> tmp/logs/api.log
+mkdir -p tmp/logs/services
+printf '\033[32mINFO\033[0m Checkout started\n' >> tmp/logs/web.log
+printf '%s\n' '{"severity":"WARNING","message":"Payment retry","attempt":2}' >> tmp/logs/services/api.log
+```
+
+Look for a green **INFO** and a **Payment retry** row. Expand the retry and check that `attempt` is `2`. Open the worktree’s **…** menu and choose **Add right**. Filter one pane to `api.log` and leave the other unfiltered. Run the commands again. Both panes should receive the retry and only the unfiltered pane should show **Checkout started**.
+
+If you see no lines, check **Worktree paths** in the pane toolbar and compare the log directory with `pwd -P` followed by `/tmp/logs`. See [log directory overrides](docs/usage.md#configure-log-directories) if they differ.
+
+### Try a burst of logs
+
+With the pane already watching `tmp/logs`, run `pnpm logs:generate`. It writes 100,000 numbered JSON entries to a fresh `tmp/logs/burst-*/requests.log`. Pass a smaller count with `pnpm logs:generate 5000`. Filter one pane to the new filename, leave another pane on a different worktree, and check that both respond to controls while the burst arrives. With **Follow latest** on, the last message should show the requested count.
+
+To measure the Rust reader and JSON parser without the webview or channel, run the manual benchmark. It checks the number of records and prints elapsed time and throughput. Compare runs on the same machine.
+
+```sh
+cargo test --release --locked --manifest-path src-tauri/Cargo.toml benchmark_log_burst -- --ignored --nocapture
 ```
 
 ## Build the macOS app
@@ -23,7 +40,7 @@ printf 'INFO Barktail is receiving logs\n' >> tmp/logs/api.log
 From the Barktail repository root, build the release app bundle.
 
 ```sh
-pnpm tauri build --bundles app
+pnpm tauri build --bundles app -- --locked
 ```
 
 The bundle is written to `src-tauri/target/release/bundle/macos/Barktail.app`.
@@ -42,15 +59,15 @@ Ad hoc signing requires no Apple Developer account, certificates, or signing sec
 
 ## CI and releases
 
-Pull requests and pushes to `main` run ESLint, the frontend build and tests, Rust formatting and lint checks, Rust tests, and release script tests on `ubuntu-latest`. A separate job compiles the Tauri release binary on `macos-latest`. [Tests workflow](.github/workflows/pull-requests.yml)
+Pull requests and pushes to `main` run ESLint, the desktop frontend and website builds, frontend tests, Rust formatting and lint checks, Rust tests, and release script tests on `ubuntu-latest`. A separate job compiles the Tauri release binary on `macos-latest`. See the [local checks by area](CONTRIBUTING.md#check-your-work) and the [tests workflow](.github/workflows/pull-requests.yml).
 
-Start a release from **Actions → Release → Run workflow** and select `main`. Wait for the push-triggered Tests run and the other checks on that commit to succeed before requesting `production` approval. The release verifies those existing results before planning the release and again before publishing. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+Start a release from **Actions → Release → Run workflow** and select `main`. Complete any approval required by the `production` environment to start the publishing job. [Release workflow](.github/workflows/release.yml) · [Run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 The `production` environment requires no secrets. GitHub Actions supplies `GITHUB_TOKEN` automatically, and the publishing job grants it `contents: write` to create the tag and release. [GitHub token](https://docs.github.com/en/actions/concepts/security/github_token)
 
 - The first release uses the version in `src-tauri/tauri.conf.json`. Subsequent releases use the highest stable tag on `main` and the Conventional Commits since that tag. Breaking changes bump the major version, `feat:` bumps minor, and `fix:`, `perf:`, and `revert:` bump patch. A run skips publishing when there are no qualifying commits. Use a Conventional Commit title when squash merging. [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 - Run `node scripts/plan-release.mjs` to preview the tag and release notes from the current checkout. It prints `null` when the commit history has no changes that qualify for a release.
-- CI publishes the generated changelog to GitHub Releases. The `vX.Y.Z` tag points to the tested commit and is the only Git ref created by the release.
+- The workflow publishes the generated changelog to GitHub Releases and creates a single `vX.Y.Z` tag for the selected `main` commit.
 - Barktail checks for updates at launch or when you choose **Barktail → Check for Updates…**. The update dialog appears when GitHub published the latest stable release after the running app was built. It shows both times in UTC and appears once per release version across launches. **View Release** opens the release page. A manual check for an already announced update opens that page directly. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 
 ## Architecture
@@ -58,9 +75,13 @@ The `production` environment requires no secrets. GitHub Actions supplies `GITHU
 Barktail uses Tauri 2, Rust, React, TypeScript, and Vite.
 
 - Tauri hosts the UI in the macOS webview and opens native directory pickers. [Tauri dialog plugin](https://v2.tauri.app/plugin/dialog/)
-- Rust discovers checkouts with `git worktree list --porcelain -z` and uses the canonical Git common directory to identify a project. It stores repository defaults and worktree overrides in a local JSON file. [Tauri commands](https://v2.tauri.app/develop/calling-rust/)
-- The log reader tracks each file’s identity and byte offset. It discovers new files, handles rotation and truncation, parses Cloud Logging entries, and sends batches to the viewer. Switching worktrees ends the previous subscription. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
+- Rust discovers checkouts with `git worktree list --porcelain -z` and uses the canonical Git common directory to identify a project. Startup and activity refreshes share four Git workers. The settings store handles persistence, with separate modules for migration, pane layouts and viewer preferences. [Tauri commands](https://v2.tauri.app/develop/calling-rust/)
+- Each pane has a reader in `readers.rs`. The tailer keeps open handles to drain unread bytes after rotation, checks for truncation and gives each file a turn during bursts. The frontend queues reader changes per pane. Only the affected log panel subscribes to its stream of lines. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
 - React handles ANSI styling and viewer controls. The controls use Tailwind CSS and shadcn/ui with Base UI primitives. TanStack Virtual renders the visible rows from a bounded history. [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction)
+
+### Update shared types
+
+The Rust structs and enums define the payloads shared by Tauri and React. Follow the test-only `ts_rs::TS` derives on existing types and add new declarations to [bindings.rs](src-tauri/src/bindings.rs). Run `pnpm bindings` after changing a payload and include the generated [bindings.ts](src/lib/bindings.ts) in the same change. The Rust test suite checks for drift. Command names and argument objects still need to match their `invoke` calls.
 
 ## Frontend conventions
 

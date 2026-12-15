@@ -1,14 +1,7 @@
 import type { LogPaneId, SplitLayout } from './log-types'
+import type { PaneLayout } from '@/lib/bindings'
 
-export type PaneLayout = { kind: 'pane'
-  id: LogPaneId } | {
-    kind: 'split'
-    id: string
-    direction: SplitLayout
-    percent: number
-    first: PaneLayout
-    second: PaneLayout
-  }
+export type { PaneLayout } from '@/lib/bindings'
 
 export type PaneDropZone = 'top' | 'bottom' | 'left' | 'right' | 'center'
 

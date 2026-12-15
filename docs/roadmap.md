@@ -1,5 +1,7 @@
 # Barktail roadmap
 
+Looking for something to work on now? See [first contributions and larger changes](../up_next.md).
+
 ## Why Barktail
 
 AI agents now start our development environments for us. When we need to debug, we often have to reconstruct which worktree an agent used, which services it started, and where it sent their output. Barktail lets us find those logs again by opening the worktree and seeing its live output in one place.
