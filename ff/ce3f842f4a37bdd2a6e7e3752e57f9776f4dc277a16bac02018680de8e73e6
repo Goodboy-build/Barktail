@@ -1,0 +1,35 @@
+.github/workflows/release.yml
+  s_384df63d51f2f6::t_26b553bc5852f6 15,18,79
+DEVELOPMENT.md
+  s_384df63d51f2f6::t_955dba0d2c0649 54
+  s_384df63d51f2f6::t_26b553bc5852f6 31,41,47,53
+src-tauri/src/updates.rs
+  s_384df63d51f2f6::t_91f474b22d08c9 213-218
+  s_384df63d51f2f6::t_955dba0d2c0649 99-104,189,192,198,200,211,220
+src-tauri/Cargo.toml
+  s_384df63d51f2f6::t_955dba0d2c0649 8
+README.md
+  s_384df63d51f2f6::t_955dba0d2c0649 20-21
+  s_384df63d51f2f6::t_4c96b575016ebd 22-30
+  s_384df63d51f2f6::t_26b553bc5852f6 9,11-19,31,44
+src-tauri/build.rs
+  s_384df63d51f2f6::t_995221cb7c010c 32-36
+  s_384df63d51f2f6::t_955dba0d2c0649 1-5,11-12,15-31,37-42
+  s_384df63d51f2f6::t_91f474b22d08c9 6-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ffce3f842f4a37bdd2a6e7e3752e57f9776f4dc277a16bac02018680de8e73e6",
+  "prompts": {},
+  "sessions": {
+    "s_384df63d51f2f6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27860-70ff-7863-8d13-51aac2644993",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
