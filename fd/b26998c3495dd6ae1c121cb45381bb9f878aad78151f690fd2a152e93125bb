@@ -1,0 +1,21 @@
+eslint.config.mjs
+  s_0796a44590e058::t_b670d706205eb1 61
+src/main.tsx
+  s_0796a44590e058::t_b670d706205eb1 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fdb26998c3495dd6ae1c121cb45381bb9f878aad78151f690fd2a152e93125bb",
+  "prompts": {},
+  "sessions": {
+    "s_0796a44590e058": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b01-6346-7382-9840-1d2d718728a6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
