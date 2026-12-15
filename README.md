@@ -6,9 +6,29 @@ Barktail is a macOS desktop log viewer for Git worktrees. Watch live logs from s
 
 https://github.com/user-attachments/assets/06b1a662-ac50-47a7-a63b-d43c5479ad9f
 
-## Get started
+## Run from source on macOS
 
-Download the macOS DMG for Apple Silicon or Intel from [GitHub Releases](https://github.com/TriPSs/Barktail/releases/latest).
+Install Git, Node.js 24, pnpm 12.15.0, rustup, and the Xcode command line tools (`xcode-select --install`).
+
+```sh
+git clone https://github.com/TriPSs/Barktail.git
+cd Barktail
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
+
+To update, quit Barktail, run `git pull --tags`, and rerun `pnpm install --frozen-lockfile` and `pnpm tauri dev`.
+
+## Build the production macOS app
+
+After installing the dependencies above, build and open the app from the repository root.
+
+```sh
+pnpm tauri build --bundles app -- --locked
+open src-tauri/target/release/bundle/macos/Barktail.app
+```
+
+## Watch logs
 
 1. Click **Add repository…** and choose any checkout of a local Git repository.
 2. Select a worktree in the sidebar. Barktail follows the `*.log` files in that checkout’s `tmp/logs` directory by default.
@@ -21,3 +41,4 @@ Barktail shows the source file on every row and preserves ANSI colors. Search an
 - [Usage guide](docs/usage.md) for log directory settings, file filters, and structured entries
 - [Development](DEVELOPMENT.md) for macOS setup, builds, and architecture
 - [Roadmap](docs/roadmap.md) for the project’s motivation and future ideas
+- [Release notes](https://github.com/TriPSs/Barktail/releases)
