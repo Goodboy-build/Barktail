@@ -12,10 +12,10 @@ concurrency:
 
 jobs:
   release:
-    name: Publish macOS release
+    name: Publish GitHub release
     if: github.ref == 'refs/heads/main'
     environment: production
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       checks: read
@@ -58,28 +58,6 @@ jobs:
           jq -r '.notes' <<< "$plan" > "$RUNNER_TEMP/release-notes.md"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Build universal macOS installer
-        if: steps.plan.outputs.tag != ''
-        shell: bash
-        env:
-          TAG: ${{ steps.plan.outputs.tag }}
-          CARGO_TARGET_DIR: ${{ runner.temp }}/barktail-target
-        run: |
-          version=${TAG#v}
-          config=$(jq -cn --arg version "$version" '{
-            version: $version,
-            bundle: {macOS: {signingIdentity: "-"}}
-          }')
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          pnpm tauri build --ci --target universal-apple-darwin --bundles dmg --config "$config" -- --locked
-
-          dmgs=("$CARGO_TARGET_DIR"/universal-apple-darwin/release/bundle/dmg/*.dmg)
-          if [[ ${#dmgs[@]} -ne 1 || ! -s "${dmgs[0]}" ]]; then
-            echo 'Expected one macOS disk image from Tauri.' >&2
-            exit 1
-          fi
-          cp "${dmgs[0]}" "$RUNNER_TEMP/Barktail-$version-macos-universal.dmg"
-
       - name: Publish tag and GitHub release
         if: steps.plan.outputs.tag != ''
         shell: bash
@@ -92,13 +70,12 @@ jobs:
             echo "Release tag $TAG already exists." >&2
             exit 1
           fi
-          asset="$RUNNER_TEMP/Barktail-${TAG#v}-macos-universal.dmg"
           node scripts/check-release-status.mjs
           main_ref=$(git ls-remote --exit-code origin refs/heads/main)
           if [[ "${main_ref%%$'\t'*}" != "$GITHUB_SHA" ]]; then
             echo 'A newer revision of main is available. Skipping release.'
             exit 0
           fi
-          gh release create "$TAG" "$asset#macOS installer (Apple Silicon and Intel)" \
+          gh release create "$TAG" \
             --target "$GITHUB_SHA" --title "Barktail $TAG" \
             --notes-file "$RUNNER_TEMP/release-notes.md" --latest
