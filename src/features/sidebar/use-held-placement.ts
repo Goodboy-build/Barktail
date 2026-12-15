@@ -1,4 +1,4 @@
-import { useState, type FocusEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type FocusEvent } from 'react'
 import type { ActivityByRoot, Placement } from './sidebar-types'
 import { placementOf } from './worktree-status'
 
@@ -8,6 +8,7 @@ export function useHeldPlacement(activity: ActivityByRoot, now: number) {
   const [held, setHeld] = useState<Placement | null>(null)
   const [pointerInside, setPointerInside] = useState(false)
   const [focusInside, setFocusInside] = useState(false)
+  const focused = useRef<Element | null>(null)
 
   function hold(pointer: boolean, focus: boolean) {
     setPointerInside(pointer)
@@ -15,12 +16,24 @@ export function useHeldPlacement(activity: ActivityByRoot, now: number) {
     setHeld(pointer || focus ? (held ?? latest) : null)
   }
 
+  const releaseRemovedFocus = useEffectEvent(() => {
+    if (focusInside && !focused.current?.isConnected) {
+      hold(pointerInside, false)
+    }
+  })
+
+  // React sends no blur when the focused element is removed, so check after each refresh.
+  useEffect(() => releaseRemovedFocus(), [activity])
+
   return {
     placement: held ?? latest,
     holdHandlers: {
       onPointerEnter: () => hold(true, focusInside),
       onPointerLeave: () => hold(false, focusInside),
-      onFocus: () => hold(pointerInside, true),
+      onFocus: (event: FocusEvent<HTMLElement>) => {
+        focused.current = event.target
+        hold(pointerInside, true)
+      },
       onBlur: (event: FocusEvent<HTMLElement>) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           hold(pointerInside, false)

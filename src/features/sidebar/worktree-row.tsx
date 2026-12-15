@@ -88,7 +88,7 @@ export function WorktreeRow({
             className={cn(
               'w-7 shrink-0 text-right text-[11px] font-normal tabular-nums',
               // The actions button takes this spot while it shows.
-              'group-hover/worktree:invisible group-has-focus-visible/worktree:invisible group-has-data-popup-open/worktree:invisible',
+              'group-hover/worktree:invisible group-has-focus-visible/worktree:invisible group-has-data-popup-open/worktree:invisible [@media(hover:none)]:invisible',
               ageToneClasses[ageTone(elapsed)]
             )}
           >

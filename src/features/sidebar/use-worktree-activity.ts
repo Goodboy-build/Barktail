@@ -6,6 +6,8 @@ import type { ActivityByRoot, WorktreeActivity } from './sidebar-types'
 const REFRESH_INTERVAL_MS = 10_000
 // A Git call that never answers must not hold back every later refresh.
 const READ_TIMEOUT_MS = 30_000
+// The sidebar shows a skeleton until the first read is done, so a slow repository can't hold it up for long.
+const FIRST_READ_TIMEOUT_MS = 5_000
 
 type ActivityState = {
   loaded: boolean
@@ -13,9 +15,9 @@ type ActivityState = {
   failed: string[]
 }
 
-function withTimeout<T>(promise: Promise<T>) {
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number) {
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('Git took too long to answer')), READ_TIMEOUT_MS)
+    const timer = window.setTimeout(() => reject(new Error('Git took too long to answer')), timeoutMs)
     promise.then(resolve, reject).finally(() => window.clearTimeout(timer))
   })
 }
@@ -30,8 +32,10 @@ export function useWorktreeActivity(repositories: Repository[]) {
 
   const read = useEffectEvent(() => Promise.all(available.map(async (repository) => ({
     repository,
-    entries: await withTimeout(invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }))
-      .catch(() => null)
+    entries: await withTimeout(
+      invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }),
+      state.loaded ? READ_TIMEOUT_MS : FIRST_READ_TIMEOUT_MS
+    ).catch(() => null)
   }))))
 
   useEffect(() => {
