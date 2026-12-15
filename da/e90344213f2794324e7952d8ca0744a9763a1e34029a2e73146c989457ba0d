@@ -1,0 +1,24 @@
+AGENTS.md
+  s_6a85f21c2b448c::t_b17abce44efebb 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dae90344213f2794324e7952d8ca0744a9763a1e34029a2e73146c989457ba0d",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_6a85f21c2b448c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ab0-8a2e-7170-9900-8244c899b0ac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
