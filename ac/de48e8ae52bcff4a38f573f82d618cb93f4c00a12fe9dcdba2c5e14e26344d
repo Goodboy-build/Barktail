@@ -1,0 +1,21 @@
+DEVELOPMENT.md
+  s_baee846997387c::t_b2febdbeb4bce2 52
+.github/workflows/pull-requests.yml
+  s_baee846997387c::t_b1343ead145bf5 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "acde48e8ae52bcff4a38f573f82d618cb93f4c00a12fe9dcdba2c5e14e26344d",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
