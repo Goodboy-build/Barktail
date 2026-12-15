@@ -4,11 +4,18 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 ## Open a project or worktree
 
-Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail lists each checkout on one line with its branch or display name and, once it has log files, how long ago they last changed. The icon colour shows the most pressing Git state: orange for unstaged, untracked, or conflicting changes, otherwise green for staged changes, otherwise blue for unpushed commits, and grey when it’s clean. A faded icon means Barktail hasn’t read the Git state yet or couldn’t read it. Hover over a worktree for its full branch, the Git state in words, and when its logs changed. Barktail checks this every 10 seconds while it’s visible. At startup, the sidebar shows placeholders until the first check is done. It restores saved projects and reopens the last selected worktree when it is available.
+Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
 
-Unpinned worktrees whose logs changed in the last 24 hours appear under **Recently active**, newest first. The rest appear under **Other worktrees**, where clean worktrees are folded away behind **N clean worktrees** when the project also has pinned or recently active worktrees. Click it to show them, and Barktail remembers your choice per project on this computer. The selected worktree always stays visible. While your pointer or keyboard focus is in the sidebar, worktrees keep their place, and they move to their new group when you leave it.
+Each worktree shows how long ago its logs changed. Its icon color shows the Git state, and hovering over it shows the details:
+
+- Orange: uncommitted changes
+- Green: staged changes
+- Blue: unpushed commits
+- Grey: clean
+
+Worktrees with log changes in the last 24 hours appear under **Recently active**. Clean worktrees without recent logs are folded under **Other worktrees**.
 
 Choose **Remove from sidebar** from a project’s actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
 
@@ -49,4 +56,4 @@ Click a recognized Google Cloud JSON log row to expand its message, metadata, an
 
 ## Local settings
 
-Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, and wrapping preferences in `~/.barktail/config.json`. Whether a project shows its clean worktrees is kept in the app’s local storage instead, so it isn’t in that file. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
+Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, and wrapping preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
