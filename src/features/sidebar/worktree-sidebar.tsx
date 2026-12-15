@@ -56,7 +56,7 @@ export function WorktreeSidebar({
           <img
             className='size-7 max-w-none shrink-0'
             src={barktailIconUrl}
-            alt='Barktail'
+            alt=''
           />
         </span>
         <h1 className='text-lg font-semibold'>Barktail</h1>
