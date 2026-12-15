@@ -1,5 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState, type FocusEvent } from 'react'
+import { type FocusEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
+
 import type { ActivityByRoot, Placement } from './sidebar-types'
+
 import { placementOf } from './worktree-status'
 
 export function useHeldPlacement(activity: ActivityByRoot, now: number) {

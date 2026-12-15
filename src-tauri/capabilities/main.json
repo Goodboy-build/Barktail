@@ -3,5 +3,10 @@
   "identifier": "main",
   "description": "Open local worktrees and copy log entries from the main window",
   "windows": ["main"],
-  "permissions": ["dialog:allow-open", "clipboard-manager:allow-write-text"]
+  "permissions": [
+    "dialog:allow-open",
+    "clipboard-manager:allow-write-text",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }

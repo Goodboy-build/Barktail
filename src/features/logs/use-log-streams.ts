@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { Channel, invoke } from '@tauri-apps/api/core'
+
 import type { LogLine, LogPaneId, TailStatus, TailUpdate, ViewerChange, ViewerSettings, Worktree } from './log-types'
 
 const HISTORY_LIMIT = 3_000
@@ -8,11 +9,20 @@ const ANIMATED_LINES_PER_UPDATE = 12
 function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): ViewerSettings {
   switch (change.kind) {
     case 'follow':
-      return { ...viewer, follow: change.enabled }
+      return {
+        ...viewer,
+        follow: change.enabled
+      }
     case 'wrapLines':
-      return { ...viewer, wrapLines: change.enabled }
+      return {
+        ...viewer,
+        wrapLines: change.enabled
+      }
     case 'sourceDisplay':
-      return { ...viewer, sourceDisplay: change.display }
+      return {
+        ...viewer,
+        sourceDisplay: change.display
+      }
     case 'files': {
       const disabled = new Set(viewer.disabledFiles)
       for (const name of change.names) {
@@ -22,12 +32,18 @@ function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): Viewer
           disabled.add(name)
         }
       }
-      return { ...viewer, disabledFiles: [...disabled] }
+
+      return {
+        ...viewer,
+        disabledFiles: [...disabled]
+      }
     }
   }
 }
 
-type Stream = { worktree: Worktree, status: TailStatus | null, lines: LogLine[] }
+type Stream = { worktree: Worktree
+  status: TailStatus | null
+  lines: LogLine[] }
 
 export function useLogStreams() {
   const [streams, setStreams] = useState<Partial<Record<LogPaneId, Stream>>>({})
@@ -49,16 +65,26 @@ export function useLogStreams() {
         id: nextId.current++,
         receivedAt: index >= animateFrom ? receivedAt : undefined,
       }))
+
       if (incoming.length > 0) {
         receivedLines = true
       }
+
       setStreams((current) => {
         const stream = current[pane]
         if (!stream) {
           return current
         }
+
         const lines = incoming.length ? [...stream.lines, ...incoming].slice(-HISTORY_LIMIT) : stream.lines
-        return { ...current, [pane]: { ...stream, status: update.status, lines } }
+        return {
+          ...current,
+          [pane]: {
+            ...stream,
+            status: update.status,
+            lines
+          }
+        }
       })
     }
 
@@ -70,16 +96,31 @@ export function useLogStreams() {
       }
     })
 
-    const next = await invoke<Worktree>('start_tail', { pane, folder, onUpdate })
+    const next = await invoke<Worktree>('start_tail', {
+      pane,
+      folder,
+      onUpdate
+    })
+
     if (saved?.viewer && next.logDirectory === saved.logDirectory) {
       next.viewer = saved.viewer
     }
+
     channels.current.set(pane, onUpdate)
-    setStreams((current) => ({ ...current, [pane]: { worktree: next, status: null, lines: [] } }))
+    setStreams((current) => ({
+      ...current,
+      [pane]: {
+        worktree: next,
+        status: null,
+        lines: []
+      }
+    }))
+
     started = true
     for (const update of pending) {
       receiveUpdate(update)
     }
+
     pending.length = 0
     return next
   }, [])
@@ -99,26 +140,58 @@ export function useLogStreams() {
     if (!worktree) {
       return
     }
+
     const { root, logDirectory } = worktree
-    await invoke('update_viewer_settings', { root, logDirectory, change })
+    await invoke('update_viewer_settings', {
+      root,
+      logDirectory,
+      change
+    })
+
     // Panes on the same worktree share saved defaults and keep their current controls independent.
-    const next = { ...worktree, viewer: applyViewerChange(worktree.viewer, change) }
+    const next = {
+      ...worktree,
+      viewer: applyViewerChange(worktree.viewer, change)
+    }
+
     setStreams((current) => {
       const stream = current[pane]
       if (stream?.worktree !== worktree) {
         return current
       }
-      return { ...current, [pane]: { ...stream, worktree: next } }
+
+      return {
+        ...current,
+        [pane]: {
+          ...stream,
+          worktree: next
+        }
+      }
     })
+
     return next
   }
 
   function clear(pane: LogPaneId) {
     setStreams((current) => {
       const stream = current[pane]
-      return stream ? { ...current, [pane]: { ...stream, lines: [] } } : current
+      return stream
+        ? {
+          ...current,
+          [pane]: {
+            ...stream,
+            lines: []
+          }
+        }
+        : current
     })
   }
 
-  return { streams, start, stop, updateViewer, clear }
+  return {
+    streams,
+    start,
+    stop,
+    updateViewer,
+    clear
+  }
 }

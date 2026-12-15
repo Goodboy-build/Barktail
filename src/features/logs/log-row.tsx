@@ -1,11 +1,16 @@
 import { memo, useCallback, useId, useLayoutEffect, useRef } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import Anser from 'anser'
 import { Check, ChevronRight, Clipboard, ClipboardX, FileText } from 'lucide-react'
-import { TooltipTrigger, type TooltipHandle } from '@/components/ui/tooltip'
-import { CloudLogDetails } from './cloud-log-details'
-import { severityClass, type CloudLogDetailsState, type CloudLogFieldChange } from './cloud-logging'
-import { LogText } from './log-text'
+
 import type { LogLine, LogSourceDisplay } from './log-types'
+
+import { type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
+
+import { CloudLogDetails } from './cloud-log-details'
+import { type CloudLogDetail, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogInspection, severityClass } from './cloud-logging'
+import { getLogHeaderScrollOffset } from './log-reveal'
+import { LogText } from './log-text'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 const ENTRANCE_WINDOW_MS = 150
@@ -47,8 +52,15 @@ interface CopyLogLineProps {
 
 function CopyLogLine({ text }: CopyLogLineProps) {
   const { copy, status } = useClipboardCopy(2000)
-  const Icon = status === 'copied' ? Check : status === 'failed' ? ClipboardX : Clipboard
-  const feedback = status === 'copied' ? 'Line copied to clipboard' : status === 'failed' ? 'Could not copy line' : ''
+  let Icon = Clipboard
+  let feedback = ''
+  if (status === 'copied') {
+    Icon = Check
+    feedback = 'Line copied to clipboard'
+  } else if (status === 'failed') {
+    Icon = ClipboardX
+    feedback = 'Could not copy line'
+  }
 
   return (
     <button
@@ -74,6 +86,9 @@ function CopyLogLine({ text }: CopyLogLineProps) {
   )
 }
 
+export type ExpandedLog = CloudLogDetailsState & { request: symbol }
+export type LogDetailsUpdate = (details: ExpandedLog | undefined) => ExpandedLog | undefined
+
 interface LogRowProps {
   line: LogLine
   index: number
@@ -81,12 +96,12 @@ interface LogRowProps {
   measure: (element: HTMLElement | null) => void
   sourceDisplay: LogSourceDisplay
   sourceTooltip: TooltipHandle<string>
-  details?: CloudLogDetailsState
-  onChangeFields: (change: CloudLogFieldChange) => void
-  onToggleDetails: (line: LogLine, offset: number) => void
+  details?: ExpandedLog
+  onOpenDetails: (lineId: number, details: ExpandedLog, reveal: () => void) => void
+  onUpdateDetails: (lineId: number, update: LogDetailsUpdate) => void
 }
 
-export const LogRow = memo(function LogRow({ line, index, offset, measure, sourceDisplay, sourceTooltip, details, onChangeFields, onToggleDetails }: LogRowProps) {
+export const LogRow = memo(function LogRow({ line, index, offset, measure, sourceDisplay, sourceTooltip, details, onOpenDetails, onUpdateDetails }: LogRowProps) {
   const entry = line.cloudEntry
   const expanded = details !== undefined
   const row = useRef<HTMLDivElement>(null)
@@ -97,6 +112,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
       element.dataset.entering = ''
     }
   }, [measure, receivedAt])
+
   const detailsId = useId()
 
   useLayoutEffect(() => {
@@ -119,8 +135,103 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
     }
   }, [expanded])
 
+  function revealDetails() {
+    const header = row.current
+    const scroller = header?.closest('.log-viewport')
+    if (!header || !scroller) {
+      return
+    }
+
+    const distance = getLogHeaderScrollOffset(header.getBoundingClientRect(), scroller.getBoundingClientRect())
+    if (distance === 0) {
+      return
+    }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    scroller.scrollBy({
+      top: distance,
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    })
+  }
+
+  function toggleDetails() {
+    if (expanded) {
+      const scroller = row.current?.closest('.log-viewport')
+      if (scroller && scroller.scrollTop > offset) {
+        scroller.scrollTop = offset
+      }
+
+      onUpdateDetails(line.id, () => undefined)
+      return
+    }
+
+    const request = Symbol()
+    onOpenDetails(line.id, {
+      request,
+      expandAll: false,
+      toggledFields: new Set<string>(),
+    }, revealDetails)
+
+    function finish(inspection: CloudLogInspection) {
+      onUpdateDetails(line.id, (current) => current?.request === request
+        ? {
+          ...current,
+          inspection
+        }
+        : current)
+    }
+
+    void invoke<CloudLogDetail>('inspect_cloud_log', { text: line.text }).then(
+      (detail) => finish({ detail }),
+      (error: unknown) => finish({ error: String(error) }),
+    )
+  }
+
+  function changeFields(change: CloudLogFieldChange) {
+    if (change.kind === 'collapseAll') {
+      const header = row.current
+      const scroller = header?.closest('.log-viewport')
+      const actions = header?.parentElement?.querySelector('.log-json-actions')
+      const tree = actions?.nextElementSibling
+      if (scroller && actions && tree) {
+        // Bring the root back into view before the tree shrinks.
+        const distance = actions.getBoundingClientRect().top - tree.getBoundingClientRect().top
+        scroller.scrollTop -= Math.max(0, distance)
+      }
+    }
+
+    onUpdateDetails(line.id, (current) => {
+      if (!current) {
+        return current
+      }
+
+      if (change.kind !== 'toggleField') {
+        return {
+          ...current,
+          expandAll: change.kind === 'expandAll',
+          toggledFields: new Set<string>()
+        }
+      }
+
+      const toggledFields = new Set(current.toggledFields)
+      if (!toggledFields.delete(change.path)) {
+        toggledFields.add(change.path)
+      }
+
+      return {
+        ...current,
+        toggledFields
+      }
+    })
+  }
+
   // Sticky descendants need the expanded item's scroll offset in layout.
-  const positionStyle = expanded ? { marginTop: offset, zIndex: 1 } : { transform: `translateY(${offset}px)` }
+  const positionStyle = expanded
+    ? {
+      marginTop: offset,
+      zIndex: 1
+    }
+    : { transform: `translateY(${offset}px)` }
 
   return (
     <div
@@ -133,7 +244,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         className={entry ? 'log-row cursor-pointer' : 'log-row'}
         data-expanded={expanded ? '' : undefined}
         ref={expanded ? row : undefined}
-        onClick={entry ? () => onToggleDetails(line, offset) : undefined}
+        onClick={entry ? toggleDetails : undefined}
       >
         {sourceDisplay === 'text' && (
           <span
@@ -143,13 +254,14 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         )}
         {sourceDisplay === 'icon' && (
           <TooltipTrigger
-            render={<span
-              role='img'
-              tabIndex={0}
-            />}
+            render={(
+              <span
+                role='img'
+                tabIndex={0}
+              />
+            )}
             handle={sourceTooltip}
             payload={line.source}
-            delay={300}
             aria-label={line.source}
             className='flex size-5 items-center justify-start rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring'
           >
@@ -160,28 +272,30 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
           </TooltipTrigger>
         )}
         <span className='log-message'>
-          {entry ? (
-            <>
-              <button
-                type='button'
-                className='mr-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
-                aria-label={'Log entry details for ' + line.source}
-                aria-expanded={expanded}
-                aria-controls={expanded ? detailsId : undefined}
-              >
-                <ChevronRight
-                  className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')}
-                  aria-hidden='true'
-                />
-              </button>
-              {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
-              {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
-              <LogText text={entry.message} />
-            </>
-          ) : <LogText
-            text={line.text}
-            highlightLevel
-          />}
+          {entry
+            ? (
+              <>
+                <button
+                  type='button'
+                  className='mr-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
+                  aria-label={'Log entry details for ' + line.source}
+                  aria-expanded={expanded}
+                  aria-controls={expanded ? detailsId : undefined}
+                >
+                  <ChevronRight
+                    className={'size-3 motion-safe:transition-transform' + (expanded ? ' rotate-90' : '')}
+                    aria-hidden='true'
+                  />
+                </button>
+                {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
+                {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
+                <LogText text={entry.message} />
+              </>
+            )
+            : <LogText
+              text={line.text}
+              highlightLevel
+            />}
         </span>
         <CopyLogLine text={line.text} />
       </div>
@@ -189,7 +303,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         id={detailsId}
         line={line}
         details={details}
-        onChangeFields={onChangeFields}
+        onChangeFields={changeFields}
       />}
     </div>
   )

@@ -1,10 +1,11 @@
-import { useRef, useState, type Ref } from 'react'
+import { type Ref, useRef, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown, Search, X } from 'lucide-react'
+
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Tooltip, TooltipContent, TooltipTrigger, createTooltipHandle } from '@/components/ui/tooltip'
+import { createTooltipHandle, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 interface LogSourcePickerProps {
   fileCount: number
@@ -43,10 +44,12 @@ export function LogSourcePicker({
     <Popover.Root>
       <Popover.Trigger
         ref={triggerRef}
-        render={<Button
-          variant='ghost'
-          className='h-auto min-h-8 min-w-0 shrink gap-2 px-2 py-1 text-left text-xs whitespace-normal @max-[14rem]/log-viewer:gap-1 @max-[14rem]/log-viewer:px-1'
-        />}
+        render={(
+          <Button
+            variant='ghost'
+            className='h-auto min-h-8 min-w-0 shrink gap-2 px-2 py-1 text-left text-xs whitespace-normal @max-[14rem]/log-viewer:gap-1 @max-[14rem]/log-viewer:px-1'
+          />
+        )}
       >
         <span
           aria-hidden='true'
@@ -130,7 +133,6 @@ export function LogSourcePicker({
                   key={file}
                   handle={fileTooltip}
                   payload={file}
-                  delay={300}
                   render={<label />}
                   className='flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-accent'
                 >

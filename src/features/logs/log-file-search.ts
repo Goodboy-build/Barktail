@@ -16,8 +16,10 @@ function matchesPathSegment(segment: string, parts: string[]) {
     if (matchIndex === -1) {
       return false
     }
+
     offset = matchIndex + part.length
   }
+
   return offset <= segment.length - suffix.length
 }
 
@@ -25,6 +27,7 @@ export function createLogFileMatcher(search: string): (file: string) => boolean 
   if (!search) {
     return () => true
   }
+
   if (!search.includes('*')) {
     return (file) => file.toLowerCase().includes(search)
   }
@@ -36,6 +39,7 @@ export function createLogFileMatcher(search: string): (file: string) => boolean 
     if (pattern.length === 1) {
       return segments.some((segment) => matchesPathSegment(segment, pattern[0]))
     }
+
     return segments.length === pattern.length
       && pattern.every((parts, index) => matchesPathSegment(segments[index], parts))
   }

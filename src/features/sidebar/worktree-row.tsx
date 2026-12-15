@@ -1,19 +1,22 @@
 import { CircleDot, GitBranch, Pin } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { TooltipTrigger, type TooltipHandle } from '@/components/ui/tooltip'
-import type { SplitLayout } from '@/features/logs/log-types'
-import { cn } from '@/lib/utils'
-import { canOpen, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
+
 import type { WorktreeActivity } from './sidebar-types'
+import type { SplitLayout } from '@/features/logs/log-types'
+
+import { Button } from '@/components/ui/button'
+import { type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
+import { canOpen, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
+import { cn } from '@/lib/utils'
+
 import { WorktreeActions } from './worktree-actions'
 import {
-  ageToneClasses,
   ageTone,
+  ageToneClasses,
   gitToneClasses,
   shortAge,
+  type WorktreeDetails,
   worktreeDetails,
-  worktreeTitle,
-  type WorktreeDetails
+  worktreeTitle
 } from './worktree-status'
 
 interface WorktreeRowProps {
@@ -48,7 +51,8 @@ export function WorktreeRow({
   onSettings
 }: WorktreeRowProps) {
   const pinned = preferences?.pinned ?? false
-  const Icon = pinned ? Pin : entry.detached ? CircleDot : GitBranch
+  const WorktreeIcon = entry.detached ? CircleDot : GitBranch
+  const Icon = pinned ? Pin : WorktreeIcon
   const title = worktreeTitle(entry, preferences)
   const details = worktreeDetails(entry, activity, unreadable, now)
   const { elapsed } = details
@@ -64,11 +68,13 @@ export function WorktreeRow({
       <TooltipTrigger
         handle={tooltip}
         payload={details}
-        render={<Button
-          variant='ghost'
-          disabled={disabled || !canOpen(entry)}
-          focusableWhenDisabled
-        />}
+        render={(
+          <Button
+            variant='ghost'
+            disabled={disabled || !canOpen(entry)}
+            focusableWhenDisabled
+          />
+        )}
         className='h-8 w-full justify-start gap-2 px-2 text-left aria-disabled:opacity-50 [&_svg]:size-3.5 aria-[current=true]:text-primary'
         aria-current={selected ? 'true' : undefined}
         onClick={onSelect}

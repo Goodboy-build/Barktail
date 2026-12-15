@@ -24,7 +24,8 @@ struct SettingsFile {
     selection: Option<Selection>,
     #[serde(deserialize_with = "deserialize_workspace_view")]
     view: Option<WorkspaceView>,
-    viewers: BTreeMap<PathBuf, BTreeMap<PathBuf, ViewerSettings>>,
+    viewer_defaults: ViewerDefaults,
+    viewers: BTreeMap<PathBuf, BTreeMap<PathBuf, ViewerOverrides>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     worktree_preferences: WorktreePreferencesByProject,
 }
@@ -56,7 +57,7 @@ impl SettingsFile {
             .and_then(|directories| directories.get(&log_directory))
             .cloned()
             .unwrap_or_default();
-        Ok((log_directory, viewer))
+        Ok((log_directory, viewer.resolve(self.viewer_defaults)))
     }
 }
 
@@ -218,7 +219,51 @@ pub enum WorktreePreferenceChange {
     Pin { pinned: bool },
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ViewerDefaults {
+    follow: bool,
+    wrap_lines: bool,
+    source_display: LogSourceDisplay,
+}
+
+impl Default for ViewerDefaults {
+    fn default() -> Self {
+        Self {
+            follow: true,
+            wrap_lines: true,
+            source_display: LogSourceDisplay::default(),
+        }
+    }
+}
+
+// Directory preferences only override controls the user changed. In particular,
+// hiding a file shouldn't freeze the current defaults for the other controls.
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+struct ViewerOverrides {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    follow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wrap_lines: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_display: Option<LogSourceDisplay>,
+    disabled_files: BTreeSet<String>,
+}
+
+impl ViewerOverrides {
+    fn resolve(self, defaults: ViewerDefaults) -> ViewerSettings {
+        ViewerSettings {
+            follow: self.follow.unwrap_or(defaults.follow),
+            wrap_lines: self.wrap_lines.unwrap_or(defaults.wrap_lines),
+            source_display: self.source_display.unwrap_or(defaults.source_display),
+            disabled_files: self.disabled_files,
+        }
+    }
+}
+
+// Each open pane keeps a snapshot, even when two panes share a directory.
+#[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ViewerSettings {
     follow: bool,
@@ -229,12 +274,7 @@ pub struct ViewerSettings {
 
 impl Default for ViewerSettings {
     fn default() -> Self {
-        Self {
-            follow: true,
-            wrap_lines: true,
-            source_display: LogSourceDisplay::default(),
-            disabled_files: BTreeSet::new(),
-        }
+        ViewerOverrides::default().resolve(ViewerDefaults::default())
     }
 }
 
@@ -556,6 +596,17 @@ impl SettingsStore {
         })
     }
 
+    pub fn viewer_defaults(&self) -> Result<ViewerDefaults, String> {
+        Ok(self.load()?.viewer_defaults)
+    }
+
+    pub fn save_viewer_defaults(&self, defaults: ViewerDefaults) -> Result<(), String> {
+        self.update(|settings| {
+            settings.viewer_defaults = defaults;
+            Ok(())
+        })
+    }
+
     pub fn update_viewer(
         &self,
         root: PathBuf,
@@ -570,9 +621,9 @@ impl SettingsStore {
                 .entry(log_directory)
                 .or_default();
             match change {
-                ViewerChange::Follow { enabled } => viewer.follow = enabled,
-                ViewerChange::WrapLines { enabled } => viewer.wrap_lines = enabled,
-                ViewerChange::SourceDisplay { display } => viewer.source_display = display,
+                ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
+                ViewerChange::WrapLines { enabled } => viewer.wrap_lines = Some(enabled),
+                ViewerChange::SourceDisplay { display } => viewer.source_display = Some(display),
                 ViewerChange::Files {
                     names,
                     enabled: true,
@@ -588,7 +639,7 @@ impl SettingsStore {
                     viewer.disabled_files.extend(names);
                 }
             }
-            Ok(viewer.clone())
+            Ok(viewer.clone().resolve(settings.viewer_defaults))
         })
     }
 
@@ -901,6 +952,109 @@ mod tests {
         assert_eq!(viewer.source_display, LogSourceDisplay::Text);
         assert!(!viewer.follow);
         assert!(viewer.disabled_files.contains("api.log"));
+    }
+
+    #[test]
+    fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories() {
+        let temp = tempdir().unwrap();
+        let store = SettingsStore::new(temp.path().to_owned());
+        assert_eq!(
+            serde_json::to_value(store.viewer_defaults().unwrap()).unwrap(),
+            serde_json::json!({"follow": true, "wrapLines": true, "sourceDisplay": "text"})
+        );
+
+        let defaults = ViewerDefaults {
+            follow: false,
+            wrap_lines: false,
+            source_display: LogSourceDisplay::Hidden,
+        };
+        store.save_viewer_defaults(defaults).unwrap();
+        let reopened = SettingsStore::new(temp.path().to_owned());
+        assert_eq!(reopened.viewer_defaults().unwrap(), defaults);
+
+        let root = temp.path().join("project");
+        let repo = root.join(".git");
+        reopened.add_project(&repo, "Project").unwrap();
+        let (logs, viewer) = reopened.worktree_settings(&repo, &root).unwrap();
+        assert!(!viewer.follow);
+        assert!(!viewer.wrap_lines);
+        assert_eq!(viewer.source_display, LogSourceDisplay::Hidden);
+        assert!(viewer.disabled_files.is_empty());
+
+        reopened
+            .update_viewer(
+                root.clone(),
+                logs.clone(),
+                ViewerChange::Files {
+                    names: vec!["api.log".into()],
+                    enabled: false,
+                },
+            )
+            .unwrap();
+        reopened
+            .update_viewer(root.clone(), logs, ViewerChange::Follow { enabled: false })
+            .unwrap();
+        reopened
+            .save_viewer_defaults(ViewerDefaults::default())
+            .unwrap();
+
+        let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
+        assert!(!viewer.follow);
+        assert!(viewer.wrap_lines);
+        assert_eq!(viewer.source_display, LogSourceDisplay::Text);
+        assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
+        let (_, other) = store
+            .worktree_settings(&repo, &temp.path().join("linked"))
+            .unwrap();
+        assert!(other.follow);
+        assert!(other.disabled_files.is_empty());
+    }
+
+    #[test]
+    fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
+        let temp = tempdir().unwrap();
+        let store = SettingsStore::new(temp.path().to_owned());
+        let root = temp.path().join("project");
+        let repo = root.join(".git");
+        let logs = root.join(DEFAULT_DIRECTORY);
+        let saved = serde_json::json!({
+            "projects": [{"common_dir": repo, "name": "Project"}],
+            "viewers": {root.to_str().unwrap(): {logs.to_str().unwrap(): {
+                "follow": true, "wrapLines": false, "sourceDisplay": "icon", "disabledFiles": ["api.log"]
+            }}},
+            "view": {
+                "layout": {"kind": "pane", "id": "first"},
+                "activePane": "first",
+                "panes": {"first": {
+                    "commonDir": repo, "root": root, "logDirectory": logs,
+                    "viewer": {"follow": true, "wrapLines": true, "sourceDisplay": "text"}
+                }}
+            }
+        });
+        fs::write(temp.path().join(CONFIG_NAME), saved.to_string()).unwrap();
+        store
+            .save_viewer_defaults(ViewerDefaults {
+                follow: false,
+                wrap_lines: true,
+                source_display: LogSourceDisplay::Hidden,
+            })
+            .unwrap();
+
+        let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
+        assert!(viewer.follow);
+        assert!(!viewer.wrap_lines);
+        assert_eq!(viewer.source_display, LogSourceDisplay::Icon);
+        assert!(viewer.disabled_files.contains("api.log"));
+        let view = store.workspace().unwrap().view.unwrap();
+        let pane = view.panes["first"]
+            .as_ref()
+            .unwrap()
+            .viewer
+            .as_ref()
+            .unwrap();
+        assert!(pane.follow);
+        assert!(pane.wrap_lines);
+        assert_eq!(pane.source_display, LogSourceDisplay::Text);
     }
 
     #[test]

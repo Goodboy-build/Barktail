@@ -1,7 +1,10 @@
+import { type ReactNode, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
+
 import type { WorktreeEntry } from '@/features/projects/project-types'
+
+import { cn } from '@/lib/utils'
+
 import { WorktreeGroup } from './worktree-group'
 
 const STORAGE_PREFIX = 'barktail.showCleanWorktrees:'
@@ -28,6 +31,7 @@ export function OtherWorktrees({ repositoryId, entries, foldable, listLabel, sel
   const [open, setOpen] = useState(() => readOpen(repositoryId))
   const clean = foldable ? entries.filter((entry) => entry.root !== selectedRoot && isClean(entry)) : []
   const visible = open ? entries : entries.filter((entry) => !clean.includes(entry))
+  const cleanLabel = clean.length === 1 ? '1 clean worktree' : `${clean.length} clean worktrees`
 
   function toggle() {
     const next = !open
@@ -58,7 +62,7 @@ export function OtherWorktrees({ repositoryId, entries, foldable, listLabel, sel
             className={cn('size-3.5 shrink-0', open && 'rotate-180')}
             aria-hidden='true'
           />
-          {open ? 'Hide clean worktrees' : clean.length === 1 ? '1 clean worktree' : `${clean.length} clean worktrees`}
+          {open ? 'Hide clean worktrees' : cleanLabel}
         </button>
       )}
     </WorktreeGroup>

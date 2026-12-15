@@ -1,12 +1,26 @@
 import { useId, useMemo, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
+
+import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
+
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+
 import { createLogFileMatcher } from './log-file-search'
 import { LogSourceDisplayMenu } from './log-source-display-menu'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
-import type { LogLine, TailStatus, ViewerChange, Worktree } from './log-types'
+
+const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
+  ? {
+    label: '⌘K',
+    keys: 'Meta+K'
+  }
+  : {
+    label: 'Ctrl+K',
+    keys: 'Control+K'
+  }
 
 function statusLabel(status: TailStatus | null) {
   switch (status?.kind) {
@@ -25,12 +39,15 @@ function emptyLogMessage(fileCount: number, matchCount: number, visibleFileCount
   if (fileCount === 0) {
     return 'Barktail watches for .log files in this directory and up to two folder levels below it.'
   }
+
   if (matchCount === 0) {
     return 'No log files match the filter.'
   }
+
   if (visibleFileCount === 0) {
     return 'Choose a file to show its logs.'
   }
+
   return 'New lines from visible files will appear here.'
 }
 
@@ -39,11 +56,12 @@ interface WorktreeLogPanelProps {
   status: TailStatus | null
   lines: LogLine[]
   busy: boolean
+  clearShortcutEnabled: boolean
   onChangeViewer: (change: ViewerChange) => void
   onClear: () => void
 }
 
-export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer, onClear }: WorktreeLogPanelProps) {
+export function WorktreeLogPanel({ worktree, status, lines, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
   const pathsId = useId()
   const [query, setQuery] = useState('')
   const filePickerTrigger = useRef<HTMLButtonElement>(null)
@@ -58,53 +76,96 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
     if (!search && disabledFiles.size === 0) {
       return lines
     }
+
     return lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
   }, [lines, search, disabledFiles, matchesFile])
-  const warning = status?.kind === 'watching' ? status.warning : status?.kind === 'unavailable' ? status.message : null
+
+  let warning: string | null = null
+  if (status?.kind === 'watching') {
+    warning = status.warning
+  } else if (status?.kind === 'unavailable') {
+    warning = status.message
+  }
+
+  const canClear = lines.length > 0
+
+  useHotkeys('mod+k', onClear, {
+    enabled: clearShortcutEnabled && canClear,
+    enableOnFormTags: true,
+    ignoreEventWhen: (event) => event.defaultPrevented || event.isComposing || event.repeat,
+    preventDefault: true,
+    useKey: true,
+  })
+
   const controls = [
-    { label: 'Follow latest', Icon: ArrowDownToLine, pressed: worktree.viewer.follow, disabled: busy, activate: () => onChangeViewer({ kind: 'follow', enabled: !worktree.viewer.follow }) },
-    { label: 'Wrap lines', Icon: TextWrap, pressed: worktree.viewer.wrapLines, disabled: busy, activate: () => onChangeViewer({ kind: 'wrapLines', enabled: !worktree.viewer.wrapLines }) },
-    { label: 'Clear logs', Icon: Eraser, disabled: lines.length === 0, activate: onClear },
+    {
+      label: 'Follow latest',
+      Icon: ArrowDownToLine,
+      pressed: worktree.viewer.follow,
+      disabled: busy,
+      activate: () => onChangeViewer({
+        kind: 'follow',
+        enabled: !worktree.viewer.follow
+      })
+    },
+    {
+      label: 'Wrap lines',
+      Icon: TextWrap,
+      pressed: worktree.viewer.wrapLines,
+      disabled: busy,
+      activate: () => onChangeViewer({
+        kind: 'wrapLines',
+        enabled: !worktree.viewer.wrapLines
+      })
+    },
+    {
+      label: 'Clear logs',
+      Icon: Eraser,
+      disabled: !canClear,
+      shortcut: clearShortcutEnabled ? clearLogsShortcut : undefined,
+      activate: onClear,
+    },
   ]
 
   return (
-    <TooltipProvider delay={600}>
-      <section
-        className='viewer @container/log-viewer'
-        aria-label='Worktree logs'
-      >
-        <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card py-1 ps-1 pe-3 text-xs @max-[14rem]/log-viewer:pe-2'>
-          <div className='flex min-w-0 items-center gap-1'>
-            <Tooltip>
-              <TooltipTrigger
-                render={<Button
+    <section
+      className='viewer @container/log-viewer'
+      aria-label='Worktree logs'
+    >
+      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card py-1 ps-1 pe-3 text-xs @max-[14rem]/log-viewer:pe-2'>
+        <div className='flex min-w-0 items-center gap-1'>
+          <Tooltip>
+            <TooltipTrigger
+              render={(
+                <Button
                   variant='ghost'
                   size='icon'
-                />}
-                aria-label='Worktree paths'
-                aria-describedby={pathsId}
-                delay={150}
-                className='text-muted-foreground'
-              >
-                <Info aria-hidden='true' />
-              </TooltipTrigger>
-              <TooltipContent
-                id={pathsId}
-                side='bottom'
-                align='start'
-                sideOffset={6}
-                keepMounted
-                className='block max-w-[min(36rem,var(--available-width,100vw))] py-2'
-              >
-                <dl className='grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1'>
-                  <dt className='text-background/70'>Worktree</dt>
-                  <dd className='font-mono wrap-anywhere'>{worktree.root}</dd>
-                  <dt className='text-background/70'>Log directory</dt>
-                  <dd className='font-mono wrap-anywhere'>{worktree.logDirectory}</dd>
-                </dl>
-              </TooltipContent>
-            </Tooltip>
-            {files.length > 0 ? (
+                />
+              )}
+              aria-label='Worktree paths'
+              aria-describedby={pathsId}
+              className='text-muted-foreground'
+            >
+              <Info aria-hidden='true' />
+            </TooltipTrigger>
+            <TooltipContent
+              id={pathsId}
+              side='bottom'
+              align='start'
+              sideOffset={6}
+              keepMounted
+              className='block max-w-[min(36rem,var(--available-width,100vw))] py-2'
+            >
+              <dl className='grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1'>
+                <dt className='text-background/70'>Worktree</dt>
+                <dd className='font-mono wrap-anywhere'>{worktree.root}</dd>
+                <dt className='text-background/70'>Log directory</dt>
+                <dd className='font-mono wrap-anywhere'>{worktree.logDirectory}</dd>
+              </dl>
+            </TooltipContent>
+          </Tooltip>
+          {files.length > 0
+            ? (
               <LogSourcePicker
                 fileCount={files.length}
                 matchingFiles={matchingFiles}
@@ -114,9 +175,14 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
                 busy={busy}
                 triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
-                onChange={(names, enabled) => onChangeViewer({ kind: 'files', names, enabled })}
+                onChange={(names, enabled) => onChangeViewer({
+                  kind: 'files',
+                  names,
+                  enabled
+                })}
               />
-            ) : (
+            )
+            : (
               <p
                 ref={fileStatus}
                 role='status'
@@ -130,71 +196,82 @@ export function WorktreeLogPanel({ worktree, status, lines, busy, onChangeViewer
                 <span className='wrap-anywhere'>{statusLabel(status)}</span>
               </p>
             )}
-            {search && (
-              <Button
-                variant='ghost'
-                size='icon'
-                aria-label='Clear file filter'
-                title='Clear file filter'
-                className='text-muted-foreground @max-[14rem]/log-viewer:size-6'
-                onClick={() => {
-                  setQuery('')
-                  const focusTarget = filePickerTrigger.current ?? fileStatus.current
-                  focusTarget?.focus()
-                }}
-              >
-                <X aria-hidden='true' />
-              </Button>
-            )}
-          </div>
-          <div
-            className='ml-auto flex items-center gap-1 @max-[10rem]/log-viewer:[&>button]:size-6'
-            role='group'
-            aria-label='Log controls'
-          >
-            <LogSourceDisplayMenu
-              value={worktree.viewer.sourceDisplay}
-              disabled={busy}
-              onChange={(display) => onChangeViewer({ kind: 'sourceDisplay', display })}
-            />
-            {controls.map(({ label, Icon, pressed, disabled, activate }) => (
-              <Tooltip key={label}>
-                <TooltipTrigger
-                  render={<Button
+          {search && (
+            <Button
+              variant='ghost'
+              size='icon'
+              aria-label='Clear file filter'
+              title='Clear file filter'
+              className='text-muted-foreground @max-[14rem]/log-viewer:size-6'
+              onClick={() => {
+                setQuery('')
+                const focusTarget = filePickerTrigger.current ?? fileStatus.current
+                focusTarget?.focus()
+              }}
+            >
+              <X aria-hidden='true' />
+            </Button>
+          )}
+        </div>
+        <div
+          className='ml-auto flex items-center gap-1 @max-[10rem]/log-viewer:[&>button]:size-6'
+          role='group'
+          aria-label='Log controls'
+        >
+          <LogSourceDisplayMenu
+            value={worktree.viewer.sourceDisplay}
+            disabled={busy}
+            onChange={(display) => onChangeViewer({
+              kind: 'sourceDisplay',
+              display
+            })}
+          />
+          {controls.map(({ label, Icon, pressed, disabled, shortcut, activate }) => (
+            <Tooltip key={label}>
+              <TooltipTrigger
+                render={(
+                  <Button
                     variant='ghost'
                     size='icon'
                     disabled={disabled}
                     focusableWhenDisabled
-                  />}
-                  aria-label={label}
-                  aria-pressed={pressed}
-                  className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:opacity-50'
-                  onClick={activate}
-                >
-                  <Icon aria-hidden='true' />
-                </TooltipTrigger>
-                <TooltipContent sideOffset={6}>{label}</TooltipContent>
-              </Tooltip>
-            ))}
-          </div>
+                  />
+                )}
+                aria-label={label}
+                aria-keyshortcuts={shortcut?.keys}
+                aria-pressed={pressed}
+                className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:opacity-50'
+                onClick={activate}
+              >
+                <Icon aria-hidden='true' />
+              </TooltipTrigger>
+              <TooltipContent sideOffset={6}>
+                {label}
+                {shortcut && <kbd className='rounded-sm bg-background/15 px-1 font-mono'>{shortcut.label}</kbd>}
+              </TooltipContent>
+            </Tooltip>
+          ))}
         </div>
-        {warning && <p
-          className='notice m-2'
-          role='status'
-        >{warning}</p>}
-        {visibleLines.length > 0 ? (
+      </div>
+      {warning && <p
+        className='notice m-2'
+        role='status'
+      >{warning}</p>}
+      {visibleLines.length > 0
+        ? (
           <LogViewer
             lines={visibleLines}
+            firstRetainedLineId={lines[0].id}
             follow={worktree.viewer.follow}
             wrapLines={worktree.viewer.wrapLines}
             sourceDisplay={worktree.viewer.sourceDisplay}
           />
-        ) : status?.kind === 'watching' && (
+        )
+        : status?.kind === 'watching' && (
           <div className='log-empty'>
             {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
           </div>
         )}
-      </section>
-    </TooltipProvider>
+    </section>
   )
 }

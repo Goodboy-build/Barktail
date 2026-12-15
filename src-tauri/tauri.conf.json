@@ -13,6 +13,8 @@
     "windows": [
       {
         "title": "Barktail",
+        "titleBarStyle": "Overlay",
+        "backgroundColor": "#061722",
         "width": 1050,
         "height": 720,
         "minWidth": 520,

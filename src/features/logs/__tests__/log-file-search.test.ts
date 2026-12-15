@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+
 import { createLogFileMatcher } from '../log-file-search'
 
 test.each(['apis-*', 'apis-*.', 'apis-*.l', 'apis-*.lo', 'apis-*.log'])('finds matching files as the user types %s', (search) => {

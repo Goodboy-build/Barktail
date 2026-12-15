@@ -7,6 +7,7 @@ import {
   type MenuTriggerProps
 } from '@base-ui/react/menu'
 import { Check } from 'lucide-react'
+
 import { cn } from '@/lib/utils'
 
 const createDropdownMenuHandle = MenuPrimitive.createHandle
@@ -106,12 +107,12 @@ function DropdownMenuRadioItem({ className, children, ...props }: MenuRadioItemP
 }
 
 export {
+  createDropdownMenuHandle,
   DropdownMenu,
   DropdownMenuContent,
+  type DropdownMenuHandle,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  createDropdownMenuHandle,
-  type DropdownMenuHandle
+  DropdownMenuTrigger
 }

@@ -5,10 +5,7 @@ use std::{
     sync::mpsc,
     thread,
 };
-use tauri::{
-    menu::{MenuItem, MenuItemKind},
-    AppHandle, Manager, Wry,
-};
+use tauri::{menu::MenuItem, AppHandle, Manager, Wry};
 use tauri_plugin_dialog::{
     DialogExt, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind,
 };
@@ -111,10 +108,7 @@ pub(crate) fn start(
     app: &AppHandle,
     notice_directory: PathBuf,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let menu = app.menu().ok_or("The Barktail menu is unavailable.")?;
-    let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() else {
-        return Err("The Barktail application submenu is unavailable.".into());
-    };
+    let app_menu = crate::application_menu(app)?;
     let item = MenuItem::with_id(
         app,
         CHECK_FOR_UPDATES_ID,

@@ -24,7 +24,10 @@ type SettingsDialog = {
 }
 
 export function readLogSettings(commonDir: string, worktree: string | null) {
-  return invoke<LogSettings>('get_log_settings', { commonDir, worktree })
+  return invoke<LogSettings>('get_log_settings', {
+    commonDir,
+    worktree
+  })
 }
 
 export function useLogSettings() {
@@ -32,7 +35,10 @@ export function useLogSettings() {
 
   async function open(target: SettingsTarget) {
     const values = await readLogSettings(target.commonDir, target.worktreeRoot)
-    setDialog({ target, values })
+    setDialog({
+      target,
+      values
+    })
   }
 
   async function save(changes: SettingsChanges) {
@@ -46,9 +52,18 @@ export function useLogSettings() {
       worktree: target.worktreeRoot,
       changes,
     })
+
     setDialog(null)
-    return { target, saved }
+    return {
+      target,
+      saved
+    }
   }
 
-  return { dialog, open, save, close: () => setDialog(null) }
+  return {
+    dialog,
+    open,
+    save,
+    close: () => setDialog(null)
+  }
 }

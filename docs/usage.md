@@ -6,6 +6,8 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
+When the workspace is ready, the loading screen fades across the window, including the title bar.
+
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
 
 Each worktree shows how long ago its logs changed. Its icon color shows the Git state, and hovering over it shows the details:
@@ -23,6 +25,12 @@ Choose **Remove from sidebar** from a project’s actions menu to remove it from
 Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click inside a pane or on its header to target it for the next sidebar selection or split.
 
 Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its header and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
+
+## Set terminal defaults
+
+Press **⌘,** or choose **Barktail → Settings…** to set **Log filenames** (Text, Icon, or Hidden), **Follow latest**, and **Wrap lines**. Choose **Save settings** to use these defaults the next time you open a worktree or add a split.
+
+Open panes keep their current settings, including when Barktail restores them at launch. A choice you make in a pane’s toolbar takes precedence over the corresponding default for that worktree and log directory. File selections stay local to the directory.
 
 ## Configure log directories
 
@@ -52,8 +60,8 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 
 ### Structured entries
 
-Click a recognized Google Cloud JSON log row to open its JSON tree. The summary row and JSON controls stay visible as you scroll through the entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
+Click a recognized Google Cloud JSON log row to open its JSON tree and bring its summary into view. You can keep several entries open at once. The summary row and JSON controls stay visible as you scroll through an entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 
 ## Local settings
 
-Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, wrapping, and filename display preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
+Barktail stores projects, worktree display names and pins, log directory settings, terminal defaults, and each stream’s display preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.

@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
+
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
@@ -16,7 +17,10 @@ const buttonVariants = cva(
         icon: 'size-8'
       }
     },
-    defaultVariants: { variant: 'default', size: 'default' }
+    defaultVariants: {
+      variant: 'default',
+      size: 'default'
+    }
   }
 )
 
@@ -30,7 +34,10 @@ export function Button({
   return (
     <ButtonPrimitive
       data-slot='button'
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({
+        variant,
+        size
+      }), className)}
       {...props}
     />
   )

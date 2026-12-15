@@ -1,16 +1,41 @@
+import { CommitParser } from 'conventional-commits-parser'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { stdout } from 'node:process'
 import { URL } from 'node:url'
-import { CommitParser } from 'conventional-commits-parser'
 import { inc, prerelease, rcompare, valid } from 'semver'
 
 const groups = [
-  { type: 'breaking', title: 'Breaking changes', bump: 'major', entries: [] },
-  { type: 'feat', title: 'Features', bump: 'minor', entries: [] },
-  { type: 'fix', title: 'Fixes', bump: 'patch', entries: [] },
-  { type: 'perf', title: 'Performance', bump: 'patch', entries: [] },
-  { type: 'revert', title: 'Reverts', bump: 'patch', entries: [] },
+  {
+    type: 'breaking',
+    title: 'Breaking changes',
+    bump: 'major',
+    entries: []
+  },
+  {
+    type: 'feat',
+    title: 'Features',
+    bump: 'minor',
+    entries: []
+  },
+  {
+    type: 'fix',
+    title: 'Fixes',
+    bump: 'patch',
+    entries: []
+  },
+  {
+    type: 'perf',
+    title: 'Performance',
+    bump: 'patch',
+    entries: []
+  },
+  {
+    type: 'revert',
+    title: 'Reverts',
+    bump: 'patch',
+    entries: []
+  },
 ]
 
 const parser = new CommitParser({ breakingHeaderPattern: /^(\w*)(?:\((.*)\))?!: (.*)$/ })
@@ -26,6 +51,7 @@ function planRelease() {
       return version && tag === `v${version}` && !prerelease(version)
     })
     .sort(rcompare)[0]
+
   const range = previousTag ? `${previousTag}..HEAD` : 'HEAD'
   const log = git('log', '--no-show-signature', '--format=%H%x00%B', '-z', range, '--').split('\0')
 
@@ -49,6 +75,7 @@ function planRelease() {
     const details = notes.map((note) => note.text.trim())
       .filter((note) => note && note !== subject)
       .map((note) => '\n\n' + note.split('\n').map((line) => `  ${line}`).join('\n'))
+
     group.entries.push(`- ${summary} (${sha.slice(0, 7)})${details.join('')}`)
   }
 

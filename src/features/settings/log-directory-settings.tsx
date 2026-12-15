@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { open } from '@tauri-apps/plugin-dialog'
 import { FolderOpen } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 import type { LogSettings, SettingsChanges } from './use-log-settings'
+
+import { Button } from '@/components/ui/button'
 
 interface LogDirectorySettingsProps {
   settings: LogSettings
@@ -35,7 +36,12 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
     setPickerError('')
     setPicking(true)
     try {
-      const folder = await open({ directory: true, multiple: false, title: 'Choose a worktree log folder' })
+      const folder = await open({
+        directory: true,
+        multiple: false,
+        title: 'Choose a worktree log folder'
+      })
+
       if (folder !== null) {
         setDirectory(folder)
       }
@@ -65,6 +71,7 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
           if (busy || picking || !changed) {
             return
           }
+
           onSave(worktreeRoot ? { worktreeOverride: { directory: directory || null } } : { defaultDirectory: directory })
         }}
       >

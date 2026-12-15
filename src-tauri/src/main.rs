@@ -10,7 +10,7 @@ mod updates;
 use serde::Serialize;
 use settings::{
     LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, ViewerChange,
-    ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
+    ViewerDefaults, ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
     WorktreePreferencesByProject,
 };
 use std::{
@@ -146,6 +146,25 @@ async fn remove_repository(
 ) -> Result<(), String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || store.remove_project(&common_dir))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn get_viewer_defaults(settings: State<'_, SettingsStore>) -> Result<ViewerDefaults, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || store.viewer_defaults())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn save_viewer_defaults(
+    defaults: ViewerDefaults,
+    settings: State<'_, SettingsStore>,
+) -> Result<(), String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || store.save_viewer_defaults(defaults))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -308,17 +327,57 @@ fn stream_logs(directory: &Path, updates: Channel<TailUpdate>, cancelled: Receiv
     }
 }
 
+#[cfg(target_os = "macos")]
+fn application_menu(
+    app: &tauri::AppHandle,
+) -> Result<tauri::menu::Submenu<tauri::Wry>, Box<dyn std::error::Error>> {
+    let menu = app.menu().ok_or("The Barktail menu is unavailable.")?;
+    let Some(tauri::menu::MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next()
+    else {
+        return Err("The Barktail application submenu is unavailable.".into());
+    };
+    Ok(app_menu)
+}
+
+#[cfg(target_os = "macos")]
+fn setup_settings_menu(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    use tauri::{
+        menu::{MenuItem, PredefinedMenuItem},
+        Emitter,
+    };
+
+    let menu = application_menu(app)?;
+    let item = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+Comma"))?;
+    menu.insert(&item, 2)?;
+    menu.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+    app.on_menu_event(move |app, event| {
+        if event.id() == item.id() {
+            if let Err(error) = app.emit("open-settings", ()) {
+                eprintln!("Could not open Barktail settings ({error}).");
+            }
+        }
+    });
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ActiveTails::default())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_theme(Some(tauri::Theme::Dark));
+
             let directory = app.path().home_dir()?.join(".barktail");
             let previous_directory = app.path().app_config_dir()?;
             app.manage(
                 SettingsStore::new(directory.clone()).with_previous_directory(previous_directory),
             );
+            #[cfg(target_os = "macos")]
+            if let Err(error) = setup_settings_menu(app.handle()) {
+                eprintln!("Could not set up the Settings menu ({error}).");
+            }
             if let Err(error) = updates::start(app.handle(), directory.join("update-notices")) {
                 eprintln!("Could not start Barktail update checks ({error}).");
             }
@@ -328,6 +387,8 @@ fn main() {
             load_workspace,
             open_repository,
             remove_repository,
+            get_viewer_defaults,
+            save_viewer_defaults,
             update_viewer_settings,
             list_worktrees,
             worktree_activity,

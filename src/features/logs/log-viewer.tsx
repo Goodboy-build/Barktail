@@ -1,62 +1,64 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { invoke } from '@tauri-apps/api/core'
-import { Tooltip, TooltipContent, createTooltipHandle } from '@/components/ui/tooltip'
-import type { CloudLogDetail, CloudLogDetailsState, CloudLogFieldChange, CloudLogInspection } from './cloud-logging'
-import { LogRow } from './log-row'
+
 import type { LogLine, LogSourceDisplay } from './log-types'
+
+import { createTooltipHandle, Tooltip, TooltipContent } from '@/components/ui/tooltip'
+
+import { type PendingLogReveal, revealInspectedLogs } from './log-reveal'
+import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
 
 interface LogViewerProps {
   lines: LogLine[]
+  firstRetainedLineId: number
   follow: boolean
   wrapLines: boolean
   sourceDisplay: LogSourceDisplay
 }
 
-export function LogViewer({ lines, follow, wrapLines, sourceDisplay }: LogViewerProps) {
+export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourceDisplay }: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
-  const [expanded, setExpanded] = useState<(CloudLogDetailsState & { line: LogLine }) | null>(null)
-  const selectedLine = expanded?.line
-  const inspection = expanded?.inspection
-  const hasExpandedLine = selectedLine !== undefined && lines.some((line) => line.id === selectedLine.id)
+  const [expanded, setExpanded] = useState(() => new Map<number, ExpandedLog>())
+  // Keep the expansion state of filtered-out lines until they age out of the log history.
+  if ([...expanded.keys()].some((id) => id < firstRetainedLineId)) {
+    setExpanded(new Map([...expanded].filter(([id]) => id >= firstRetainedLineId)))
+  }
+
+  const hasExpandedLine = expanded.size > 0 && lines.some((line) => expanded.has(line.id))
   const viewport = useRef<HTMLDivElement>(null)
+  const pendingReveals = useRef(new Map<number, PendingLogReveal>())
+
+  const measuredWrapLines = useRef(wrapLines)
   const getItemKey = useCallback((index: number) => lines[index].id, [lines])
-  const toggleDetails = useCallback((line: LogLine, offset: number) => {
-    const scroller = viewport.current
-    if (selectedLine?.id === line.id && scroller && scroller.scrollTop > offset) {
-      scroller.scrollTop = offset
-    }
-    setExpanded((current) => current?.line.id === line.id ? null : {
-      line,
-      expandAll: false,
-      toggledFields: new Set<string>(),
-    })
-  }, [selectedLine])
-  const changeFields = useCallback((change: CloudLogFieldChange) => {
-    if (change.kind === 'collapseAll') {
-      const scroller = viewport.current
-      const actions = scroller?.querySelector('.log-json-actions')
-      const tree = actions?.nextElementSibling
-      if (scroller && actions && tree) {
-        // Bring the root back into view before the tree shrinks.
-        const distance = actions.getBoundingClientRect().top - tree.getBoundingClientRect().top
-        scroller.scrollTop -= Math.max(0, distance)
-      }
-    }
+
+  const updateDetails = useCallback((lineId: number, update: LogDetailsUpdate) => {
     setExpanded((current) => {
-      if (!current) {
+      const entry = current.get(lineId)
+      const details = update(entry)
+      if (details === entry) {
         return current
       }
-      if (change.kind !== 'toggleField') {
-        return { ...current, expandAll: change.kind === 'expandAll', toggledFields: new Set<string>() }
+
+      const next = new Map(current)
+      if (details) {
+        next.set(lineId, details)
+      } else {
+        next.delete(lineId)
       }
-      const toggledFields = new Set(current.toggledFields)
-      if (!toggledFields.delete(change.path)) {
-        toggledFields.add(change.path)
-      }
-      return { ...current, toggledFields }
+
+      return next
     })
   }, [])
+
+  const openDetails = useCallback((lineId: number, details: ExpandedLog, reveal: () => void) => {
+    pendingReveals.current.set(lineId, {
+      request: details.request,
+      reveal
+    })
+
+    updateDetails(lineId, () => details)
+  }, [updateDetails])
+
   // eslint-disable-next-line react-hooks/incompatible-library -- The virtualizer stays local to this component and Vite uses the standard React transform.
   const list = useVirtualizer<HTMLDivElement, HTMLElement>({
     count: lines.length,
@@ -67,58 +69,33 @@ export function LogViewer({ lines, follow, wrapLines, sourceDisplay }: LogViewer
     anchorTo: 'end',
   })
 
-  useLayoutEffect(() => {
-    list.measure()
-  }, [list, wrapLines])
+  const isScrolling = list.isScrolling
 
   useLayoutEffect(() => {
+    if (isScrolling || measuredWrapLines.current === wrapLines) {
+      return
+    }
+
+    measuredWrapLines.current = wrapLines
+    list.measure()
+    // Measure mounted rows again because the observer only reports sizes that changed.
+    viewport.current?.querySelectorAll<HTMLElement>('.log-item').forEach(list.measureElement)
+  }, [isScrolling, list, wrapLines])
+
+  // Expansion only controls whether to follow the next stream or viewer update.
+  const followLatest = useEffectEvent(() => {
     if (follow && !hasExpandedLine) {
       list.scrollToEnd()
     }
-  }, [follow, hasExpandedLine, lines, list, wrapLines, sourceDisplay])
-
-  useEffect(() => {
-    if (!selectedLine) {
-      return
-    }
-    let active = true
-
-    function finish(inspection: CloudLogInspection) {
-      if (active) {
-        setExpanded((current) => current && current.line === selectedLine ? { ...current, inspection } : current)
-      }
-    }
-
-    void invoke<CloudLogDetail>('inspect_cloud_log', { text: selectedLine.text }).then(
-      (detail) => finish({ detail }),
-      (error: unknown) => finish({ error: String(error) }),
-    )
-    return () => {
-      active = false
-    }
-  }, [selectedLine])
+  })
 
   useLayoutEffect(() => {
-    if (!selectedLine || !inspection) {
-      return
-    }
-    const scroller = viewport.current
-    const toolbar = scroller?.querySelector('.log-row[data-expanded]')
-    if (!scroller || !toolbar) {
-      return
-    }
+    followLatest()
+  }, [follow, lines, wrapLines, sourceDisplay])
 
-    const visible = scroller.getBoundingClientRect()
-    const top = toolbar.getBoundingClientRect().top
-    if (top >= visible.top && top + 32 <= visible.bottom) {
-      return
-    }
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    scroller.scrollBy({
-      top: top < visible.top ? top - visible.top : top + 32 - visible.bottom,
-      behavior: reducedMotion ? 'auto' : 'smooth',
-    })
-  }, [selectedLine, inspection])
+  useLayoutEffect(() => {
+    revealInspectedLogs(pendingReveals.current, expanded)
+  }, [expanded])
 
   return (
     <div
@@ -144,9 +121,9 @@ export function LogViewer({ lines, follow, wrapLines, sourceDisplay }: LogViewer
               measure={list.measureElement}
               sourceDisplay={sourceDisplay}
               sourceTooltip={sourceTooltip}
-              details={expanded?.line.id === line.id ? expanded : undefined}
-              onChangeFields={changeFields}
-              onToggleDetails={toggleDetails}
+              details={expanded.get(line.id)}
+              onOpenDetails={openDetails}
+              onUpdateDetails={updateDetails}
             />
           )
         })}

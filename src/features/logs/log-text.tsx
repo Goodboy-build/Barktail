@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { type CSSProperties, memo, type MouseEvent, type ReactNode, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import Anser from 'anser'
 
@@ -14,7 +14,10 @@ type TextRun = {
 
 function textRuns(text: string, highlightLevel: boolean): TextRun[] {
   if (text.includes('\x1b')) {
-    return Anser.ansiToJson(text, { remove_empty: true, hyperlinks: true }).map((part) => ({
+    return Anser.ansiToJson(text, {
+      remove_empty: true,
+      hyperlinks: true
+    }).map((part) => ({
       content: part.content,
       style: {
         color: part.fg ? 'rgb(' + part.fg + ')' : undefined,
@@ -33,7 +36,10 @@ function textRuns(text: string, highlightLevel: boolean): TextRun[] {
 
   return [
     { content: text.slice(0, level.index) },
-    { content: level[0], className: 'level-' + level[0].toLowerCase() },
+    {
+      content: level[0],
+      className: 'level-' + level[0].toLowerCase()
+    },
     { content: text.slice(level.index + level[0].length) },
   ]
 }
@@ -48,6 +54,7 @@ function urlLength(candidate: string) {
   const excess = new Map<string, number>(closingBrackets.map(([close, open]) =>
     [close, candidate.split(close).length - candidate.split(open).length],
   ))
+
   let end = candidate.length
   while (end > trailing.index) {
     const character = candidate[end - 1]
@@ -56,10 +63,13 @@ function urlLength(candidate: string) {
       if (count <= 0) {
         break
       }
+
       excess.set(character, count - 1)
     }
+
     end--
   }
+
   return end
 }
 
@@ -73,7 +83,12 @@ function* webLinks(text: string) {
     } catch {
       continue
     }
-    yield { start, end, href: url.href }
+
+    yield {
+      start,
+      end,
+      href: url.href
+    }
   }
 }
 
@@ -138,12 +153,14 @@ function linkify(runs: TextRun[]) {
           >{segment}</span>
           : segment)
       }
+
       position = next
       if (position === runEnd) {
         index++
         runStart = runEnd
       }
     }
+
     return children
   }
 
@@ -155,6 +172,7 @@ function linkify(runs: TextRun[]) {
       href={href}
     >{renderTo(end)}</LogLink>)
   }
+
   children.push(...renderTo(plainText.length))
   return children
 }

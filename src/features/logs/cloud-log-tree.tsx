@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { DropdownMenuTrigger, type DropdownMenuHandle } from '@/components/ui/dropdown-menu'
-import { formatCloudLogValue, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue } from './cloud-logging'
+
+import type { ReactNode } from 'react'
+
+import { type DropdownMenuHandle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+
+import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue, formatCloudLogValue } from './cloud-logging'
 
 interface CloudLogTreeProps {
   value: CloudLogValue
@@ -23,10 +26,12 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
   const open = hasChildren && (depth === 0 || expansion.expandAll !== expansion.toggledFields.has(path))
   const start = value.kind === 'array' ? '[' : '{'
   const end = value.kind === 'array' ? ']' : '}'
-  const label = hasChildren ? open ? start : start + '…' + end : formatCloudLogValue(value)
+  const branchLabel = open ? start : start + '…' + end
+  const label = hasChildren ? branchLabel : formatCloudLogValue(value)
   const entries = open && container && (container.kind === 'object'
     ? container.value
     : container.value.map((child, index) => [index, child] as const))
+
   const indentation = { paddingInlineStart: `min(${depth * 14}px, 30%)` }
 
   return (
@@ -35,20 +40,25 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
         className={depth === 0 ? 'flex min-h-6 items-center gap-1' : 'flex items-start gap-1'}
         style={indentation}
       >
-        {hasChildren && depth > 0 ? (
-          <button
-            type='button'
-            className='grid size-4 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
-            aria-label={(open ? 'Collapse ' : 'Expand ') + field}
-            aria-expanded={open}
-            onClick={() => onChangeFields({ kind: 'toggleField', path })}
-          >
-            <ChevronRight
-              className={'size-3 motion-safe:transition-transform' + (open ? ' rotate-90' : '')}
-              aria-hidden='true'
-            />
-          </button>
-        ) : <span className='w-4 shrink-0' />}
+        {hasChildren && depth > 0
+          ? (
+            <button
+              type='button'
+              className='grid size-4 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
+              aria-label={(open ? 'Collapse ' : 'Expand ') + field}
+              aria-expanded={open}
+              onClick={() => onChangeFields({
+                kind: 'toggleField',
+                path
+              })}
+            >
+              <ChevronRight
+                className={'size-3 motion-safe:transition-transform' + (open ? ' rotate-90' : '')}
+                aria-hidden='true'
+              />
+            </button>
+          )
+          : <span className='w-4 shrink-0' />}
         <div className='min-w-0 flex-1 wrap-anywhere'>
           {field !== undefined && (
             <span className='text-muted-foreground'>{typeof field === 'string' ? JSON.stringify(field) : field}{': '}</span>

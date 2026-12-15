@@ -1,5 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from 'react'
+
 import { cn } from '@/lib/utils'
+
 import { dividerSize, minimumPaneSize, type PaneLayout } from './pane-layout'
 
 const minimum = 25
@@ -18,7 +20,12 @@ interface SplitLogPanesProps {
 
 export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanesProps) {
   const [preview, setPreview] = useState<number | null>(null)
-  const drag = useRef<{ pointerId: number, start: number, size: number, percent: number, current: number } | null>(null)
+  const drag = useRef<{ pointerId: number
+    start: number
+    size: number
+    percent: number
+    current: number } | null>(null)
+
   const displayed = preview ?? split.percent
   const stacked = split.direction === 'stacked'
   const first = minimumPaneSize(split.first)
@@ -41,6 +48,7 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
     if (!grid) {
       return
     }
+
     const size = (stacked ? grid.clientHeight : grid.clientWidth) - dividerSize
     if (size <= 0) {
       return
@@ -50,7 +58,14 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
     const gridBounds = grid.getBoundingClientRect()
     const position = stacked ? handleBounds.top - gridBounds.top : handleBounds.left - gridBounds.left
     const percent = 100 * position / size
-    drag.current = { pointerId: event.pointerId, start: coordinate(event), size, percent, current: split.percent }
+    drag.current = {
+      pointerId: event.pointerId,
+      start: coordinate(event),
+      size,
+      percent,
+      current: split.percent
+    }
+
     handle.setPointerCapture(event.pointerId)
   }
 
@@ -59,6 +74,7 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
     if (!current || current.pointerId !== event.pointerId) {
       return
     }
+
     current.current = clampPercent(current.percent + 100 * (coordinate(event) - current.start) / current.size)
     setPreview(current.current)
   }
@@ -68,6 +84,7 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
     if (!current || current.pointerId !== event.pointerId) {
       return
     }
+
     drag.current = null
     setPreview(null)
     onResize(current.current)
@@ -77,6 +94,7 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
     if (busy) {
       return
     }
+
     let next: number
     if (event.key === (stacked ? 'ArrowUp' : 'ArrowLeft')) {
       next = split.percent - 5
@@ -89,6 +107,7 @@ export function SplitLogPanes({ split, busy, onResize, children }: SplitLogPanes
     } else {
       return
     }
+
     event.preventDefault()
     onResize(clampPercent(next))
   }

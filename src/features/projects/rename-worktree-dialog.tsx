@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+
 import { Button } from '@/components/ui/button'
+
 import { gitWorktreeLabel, type WorktreeEntry } from './project-types'
 
 interface RenameWorktreeDialogProps {
