@@ -42,3 +42,7 @@ Barktail shows the source file on each row by default and preserves ANSI colors.
 - [Development](DEVELOPMENT.md) for macOS setup, builds, and architecture
 - [Roadmap](docs/roadmap.md) for the project’s motivation and future ideas
 - [Release notes](https://github.com/TriPSs/Barktail/releases)
+
+## License
+
+Barktail is available under the [MIT License](LICENSE). The website’s Geist font has its own [SIL Open Font License](website/public/fonts/geist-license.txt).
