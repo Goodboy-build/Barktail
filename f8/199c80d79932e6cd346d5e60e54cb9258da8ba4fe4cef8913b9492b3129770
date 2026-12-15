@@ -1,0 +1,25 @@
+docs/usage.md
+  s_baee846997387c::t_297c939fc69dfd 54-55
+src-tauri/src/readers.rs
+  s_baee846997387c::t_334e94305ef2a5 57,67-79
+src-tauri/src/tail.rs
+  s_baee846997387c::t_4622029140cb6f 4,13-14,21,33,42-100,104-107,109-112,118-128,130,132,134-142,145,147-151,154-193,196-203,269-271,281-286,292-294,304-306,321-330,332-344,347,369-371,374-386
+src-tauri/src/tail/tests.rs
+  s_baee846997387c::t_d87d7fd9487992 170-355
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f8199c80d79932e6cd346d5e60e54cb9258da8ba4fe4cef8913b9492b3129770",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
