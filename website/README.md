@@ -11,6 +11,6 @@ Vite prints the local URL. Run `pnpm build:website` to produce the static site i
 
 The page uses HTML, Tailwind CSS, and a small script for the demo dialog and copying the setup commands. Check the demo, the full-size screenshot, and the setup instructions after updating the app.
 
-- The screenshot and video in `public/` link to the README captures in `.github/`. Build from a checkout that preserves symlinks. Vite copies both files into the output.
+- The screenshot and video in `public/` link to the captures in `.github/`, and the branch mark links to the app’s SVG in `src-tauri/icons/`. Build from a checkout that preserves symlinks. Vite copies these files into the output.
 - The hero illustration in `assets/night-watch.webp` is based on the [Barktail banner](../.github/banner/barktail.png). The animated branches are inline SVG.
 - The Latin variable font comes from `@fontsource-variable/geist` 5.3.1. Its [SIL Open Font License](public/fonts/geist-license.txt) ships with the site.

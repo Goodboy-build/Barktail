@@ -110,13 +110,9 @@
   .window {
     overflow: clip;
     border-radius: 1rem;
-    border: 1px solid #49545c;
-    background: #0a0a0a;
+    border: 1px solid #36566d;
+    background: var(--color-night);
     box-shadow: 0 24px 70px -22px #000b, 0 0 0 6px #ffffff08;
-  }
-
-  .window-bar {
-    background: linear-gradient(#232629, #181a1c);
   }
 
   .feature-icon {

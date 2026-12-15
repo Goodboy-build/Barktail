@@ -93,18 +93,7 @@
       </section>
 
       <div class="wrap">
-        <a class="window group block cursor-zoom-in" href="./barktail.jpg" target="_blank" rel="noopener" aria-label="Open full-size Barktail screenshot in a new tab">
-          <div class="window-bar relative flex h-8 items-center justify-center border-b border-white/10 text-xs font-medium text-neutral-300 sm:h-11 sm:text-sm" aria-hidden="true">
-            <div class="absolute left-4 flex gap-2 *:size-2 *:rounded-full sm:*:size-3">
-              <span class="bg-[#ff5f57]"></span>
-              <span class="bg-[#febc2e]"></span>
-              <span class="bg-[#28c840]"></span>
-            </div>
-            Barktail
-            <svg class="absolute right-4 size-4 text-slate-400 transition-colors group-hover:text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 3h6v6M9 21H3v-6m18-12-7 7M3 21l7-7"/>
-            </svg>
-          </div>
+        <a class="window block cursor-zoom-in hover:border-mint/60" href="./barktail.jpg" target="_blank" rel="noopener" aria-label="Open full-size Barktail screenshot in a new tab">
           <img class="w-full" src="./barktail.jpg" width="2880" height="1620" alt="Barktail comparing payment-retry and main side by side, with the successful checkout’s JSON expanded.">
         </a>
 
@@ -192,7 +181,8 @@
           </button>
         </form>
       </div>
-      <video src="./barktail.mp4" aria-label="Silent walkthrough of the Barktail workspace" controls playsinline preload="none" width="1920" height="1080" class="max-h-[calc(90dvh-3rem)]"></video>
+      <video src="./barktail.mp4" aria-label="Silent walkthrough of the Barktail workspace" aria-describedby="demo-description" controls playsinline preload="none" width="1920" height="1080" class="max-h-[calc(90dvh-3rem)]"></video>
+      <p class="sr-only" id="demo-description">Two panes compare a failed checkout on main with a successful retry on payment-retry. The walkthrough filters the retry pane to api.log, expands the payment details, changes the filename display for new panes to icons, then clears the filter to follow both streams.</p>
     </dialog>
   </body>
 </html>
