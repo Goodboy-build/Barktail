@@ -25,6 +25,16 @@ Look for a green **INFO** and a **Payment retry** row. Expand the retry and chec
 
 If you see no lines, check **Worktree paths** in the pane toolbar and compare the log directory with `pwd -P` followed by `/tmp/logs`. See [log directory overrides](docs/usage.md#configure-log-directories) if they differ.
 
+### Try a burst of logs
+
+With the pane already watching `tmp/logs`, run `pnpm logs:generate`. It writes 100,000 numbered JSON entries to a fresh `tmp/logs/burst-*/requests.log`. Pass a smaller count with `pnpm logs:generate 5000`. Filter one pane to the new filename, leave another pane on a different worktree, and check that both respond to controls while the burst arrives. With **Follow latest** on, the last message should show the requested count.
+
+To measure the Rust reader and JSON parser without the webview or channel, run the manual benchmark. It checks the number of records and prints elapsed time and throughput. Compare runs on the same machine.
+
+```sh
+cargo test --release --locked --manifest-path src-tauri/Cargo.toml benchmark_log_burst -- --ignored --nocapture
+```
+
 ## Build the macOS app
 
 From the Barktail repository root, build the release app bundle.

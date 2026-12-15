@@ -37,7 +37,7 @@ Run the checks for the parts you changed. The [CI workflow](.github/workflows/pu
 | --- | --- |
 | React and TypeScript | `pnpm lint`, `pnpm build`, `pnpm test` |
 | Website | `pnpm lint`, `pnpm build:website`, preview with `pnpm dev:website` |
-| Release scripts | `node --test scripts/*.test.mjs` |
+| Node scripts | `node --test scripts/*.test.mjs` |
 | Rust | Run the three commands below with rustup installed |
 
 ```sh

@@ -44,7 +44,7 @@ cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 
-# Release scripts
+# Node scripts
 node --test scripts/*.test.mjs
 ```
 
