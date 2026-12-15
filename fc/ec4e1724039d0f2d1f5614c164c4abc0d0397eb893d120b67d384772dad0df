@@ -1,0 +1,19 @@
+src/features/sidebar/worktree-sidebar.tsx
+  s_b7cfa8e4ca6585::t_126449777e34d1 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fcec4e1724039d0f2d1f5614c164c4abc0d0397eb893d120b67d384772dad0df",
+  "prompts": {},
+  "sessions": {
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
