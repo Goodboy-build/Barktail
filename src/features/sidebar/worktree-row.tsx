@@ -85,7 +85,12 @@ export function WorktreeRow({
         {elapsed != null && (
           <span
             aria-hidden='true'
-            className={cn('w-7 shrink-0 text-right text-[11px] font-normal tabular-nums', ageToneClasses[ageTone(elapsed)])}
+            className={cn(
+              'w-7 shrink-0 text-right text-[11px] font-normal tabular-nums',
+              // The actions button takes this spot while it shows.
+              'group-hover/worktree:invisible group-has-focus-visible/worktree:invisible group-has-data-popup-open/worktree:invisible',
+              ageToneClasses[ageTone(elapsed)]
+            )}
           >
             {shortAge(elapsed)}
           </span>
