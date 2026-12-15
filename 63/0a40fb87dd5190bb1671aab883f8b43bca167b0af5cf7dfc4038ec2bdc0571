@@ -1,0 +1,29 @@
+AGENTS.md
+  s_baee846997387c::t_0cd88f5440dafc 47
+CONTRIBUTING.md
+  s_baee846997387c::t_602d6f32d7be6a 40
+DEVELOPMENT.md
+  s_baee846997387c::t_58699bd80a4708 28-37
+package.json
+  s_baee846997387c::t_399515ec250237 13
+scripts/generate-logs.mjs
+  s_baee846997387c::t_db4fa5ca906e0c 1-35
+scripts/generate-logs.test.mjs
+  s_baee846997387c::t_1ae6e31e181967 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "630a40fb87dd5190bb1671aab883f8b43bca167b0af5cf7dfc4038ec2bdc0571",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
