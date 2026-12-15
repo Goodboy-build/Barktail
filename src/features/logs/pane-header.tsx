@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 interface PaneHeaderProps {
   pane: string
-  label?: string
+  paneName: string
   atTop: boolean
   hasMacTitleBar: boolean
   split: boolean
@@ -18,8 +18,7 @@ interface PaneHeaderProps {
   onClose: () => void
 }
 
-export function PaneHeader({ pane, label, atTop, hasMacTitleBar, split, active, busy, paneDrag, onSelect, onClose }: PaneHeaderProps) {
-  const paneName = label ?? 'Empty log pane'
+export function PaneHeader({ pane, paneName, atTop, hasMacTitleBar, split, active, busy, paneDrag, onSelect, onClose }: PaneHeaderProps) {
   return (
     <div
       className={cn(
@@ -67,7 +66,7 @@ export function PaneHeader({ pane, label, atTop, hasMacTitleBar, split, active, 
           </>
         )
         : (
-          <span className='truncate px-2 text-xs font-semibold'>{label}</span>
+          <span className='truncate px-2 text-xs font-semibold'>{paneName}</span>
         )}
     </div>
   )

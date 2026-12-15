@@ -136,7 +136,7 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
       )}
       <PaneHeader
         pane={pane}
-        label={label}
+        paneName={paneName}
         atTop={atTop}
         hasMacTitleBar={hasMacTitleBar}
         split={split}
