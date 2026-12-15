@@ -130,7 +130,6 @@ export function LogSourcePicker({
                   key={file}
                   handle={fileTooltip}
                   payload={file}
-                  delay={300}
                   render={<label />}
                   className='flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-accent'
                 >

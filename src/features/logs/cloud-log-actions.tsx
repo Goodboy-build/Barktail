@@ -32,7 +32,6 @@ function JsonAction({ label, tooltip = label, icon: Icon, disabled, onClick }: J
           focusableWhenDisabled
         />}
         aria-label={label}
-        delay={150}
         onClick={onClick}
       >
         <Icon aria-hidden='true' />

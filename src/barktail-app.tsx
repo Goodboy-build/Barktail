@@ -193,6 +193,7 @@ export function App() {
             status={stream.status}
             lines={stream.lines}
             busy={busy}
+            clearShortcutEnabled={pane === activePane && !settings.dialog && !renameTarget}
             onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
             onClear={() => workspace.clearPane(pane)}
           />

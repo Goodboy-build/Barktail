@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TooltipProvider, createTooltipHandle } from '@/components/ui/tooltip'
+import { createTooltipHandle } from '@/components/ui/tooltip'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { AddRepositoryButton } from '@/features/projects/add-repository-button'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/features/projects/project-types'
@@ -62,7 +62,7 @@ export function WorktreeSidebar({
         <h1 className='text-lg font-semibold'>Barktail</h1>
       </header>
       {loaded ? (
-        <TooltipProvider delay={400}>
+        <>
           <nav
             className='min-h-0 flex-1 overflow-y-auto'
             aria-label='Projects and worktrees'
@@ -95,7 +95,7 @@ export function WorktreeSidebar({
             })}
           </nav>
           <WorktreeTooltip handle={rowTooltip} />
-        </TooltipProvider>
+        </>
       ) : <SidebarSkeleton />}
       <div className='shrink-0 border-t border-border p-2'>
         <AddRepositoryButton
