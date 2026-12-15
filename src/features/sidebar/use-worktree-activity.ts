@@ -8,6 +8,7 @@ const REFRESH_INTERVAL_MS = 10_000
 const READ_TIMEOUT_MS = 30_000
 
 type ActivityState = {
+  loaded: boolean
   activity: ActivityByRoot
   failed: string[]
 }
@@ -20,7 +21,7 @@ function withTimeout<T>(promise: Promise<T>) {
 }
 
 export function useWorktreeActivity(repositories: Repository[]) {
-  const [state, setState] = useState<ActivityState>({ activity: {}, failed: [] })
+  const [state, setState] = useState<ActivityState>({ loaded: false, activity: {}, failed: [] })
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
   const available = repositories.filter((repository) => !repository.unavailable)
   const worktreeKey = available
@@ -48,6 +49,7 @@ export function useWorktreeActivity(repositories: Repository[]) {
           return
         }
         setState((previous) => ({
+          loaded: true,
           activity: Object.fromEntries(next.flatMap(({ repository, entries }) => entries
             ? entries.map((entry) => [entry.root, entry])
             : repository.worktrees.flatMap((entry) => {
