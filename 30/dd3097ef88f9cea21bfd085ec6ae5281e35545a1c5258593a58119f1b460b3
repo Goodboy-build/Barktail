@@ -1,0 +1,45 @@
+src-tauri/build.rs
+  s_b7cfa8e4ca6585::t_b509362e69cc24 1,6-13
+src-tauri/src/updates/release.rs
+  s_b7cfa8e4ca6585::t_fdaad3a489fede 1-115
+src-tauri/src/updates/platform.rs
+  s_b7cfa8e4ca6585::t_fdaad3a489fede 1-157
+src-tauri/src/updates.rs
+  s_b7cfa8e4ca6585::t_b509362e69cc24 4
+  s_b7cfa8e4ca6585::t_fdaad3a489fede 1-2,5,7-13,17
+src-tauri/Cargo.toml
+  s_b7cfa8e4ca6585::t_b509362e69cc24 18
+DEVELOPMENT.md
+  s_44a78bcdbcf557::t_6aa2cb9357c414 54
+src-tauri/Cargo.lock
+  s_b7cfa8e4ca6585::t_bf2dc63597027f 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "30dd3097ef88f9cea21bfd085ec6ae5281e35545a1c5258593a58119f1b460b3",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_44a78bcdbcf557": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278f9-52a7-7062-ab04-e09854673c6f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
