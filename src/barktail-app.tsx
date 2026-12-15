@@ -189,7 +189,7 @@ export function App() {
     })
   }
 
-  function renderPane(pane: LogPaneId) {
+  function renderPane(pane: LogPaneId, atTop: boolean) {
     const stream = streams[pane]
     const worktree = stream?.worktree
     const repository = repositories.find((entry) => entry.commonDir === worktree?.commonDir)
@@ -215,9 +215,11 @@ export function App() {
       )
     } else if (split) {
       content = (
-        <p className='grid flex-1 place-content-center p-2 text-center text-sm text-muted-foreground'>
-          {hasWorktrees ? 'Choose a worktree from the sidebar.' : 'No worktrees available.'}
-        </p>
+        <div className='viewer'>
+          <p className='log-empty'>
+            {hasWorktrees ? 'Choose a worktree from the sidebar.' : 'No worktrees available.'}
+          </p>
+        </div>
       )
     } else {
       content = (
@@ -246,15 +248,12 @@ export function App() {
 
           workspace.activatePane(pane)
         }}
-        className={cn(
-          'relative flex min-h-0 min-w-0 flex-1 flex-col',
-          split && 'rounded-lg border border-border p-2 data-[active=true]:border-primary/45',
-        )}
+        className='relative flex min-h-0 min-w-0 flex-1 flex-col'
       >
         {dropZone && (
           <div
             aria-hidden='true'
-            className='pointer-events-none absolute inset-0 z-10 rounded-lg bg-background/55'
+            className='pointer-events-none absolute inset-0 z-30 rounded-lg bg-background/55'
           >
             <div className={cn('absolute rounded-lg border-2 border-primary bg-primary/15', dropPreview[dropZone])} />
             {dropGuides.map(({ zone, label, position }) => (
@@ -271,53 +270,63 @@ export function App() {
             ))}
           </div>
         )}
-        {split && (
-          <div
-            className='mb-1 flex items-center gap-1'
-            data-pane-header=''
-          >
-            <Button
-              variant='ghost'
-              aria-label={'Select pane for ' + paneName}
-              aria-pressed={pane === activePane}
-              title='Drag to rearrange panes'
-              className='h-7 min-w-0 flex-1 cursor-grab touch-none justify-start gap-1 px-1 text-xs text-muted-foreground select-none active:cursor-grabbing aria-pressed:bg-accent aria-pressed:text-primary'
-              disabled={busy}
-              onPointerDown={(event) => paneDrag.start(event, pane)}
-              onPointerMove={paneDrag.move}
-              onPointerUp={paneDrag.finish}
-              onPointerCancel={paneDrag.finish}
-              onLostPointerCapture={paneDrag.finish}
-              onClick={(event) => {
-                if (paneDrag.allowClick(event)) {
-                  workspace.activatePane(pane)
-                }
-              }}
-            >
-              <GripHorizontal aria-hidden='true' />
-              <span className='truncate'>{paneName}</span>
-            </Button>
-            <Button
-              variant='ghost'
-              size='icon'
-              className='size-7 text-muted-foreground'
-              aria-label={'Close pane for ' + paneName}
-              title='Close pane'
-              disabled={busy}
-              onClick={() => workspace.closePane(pane)}
-            >
-              <X aria-hidden='true' />
-            </Button>
-          </div>
-        )}
+        <div
+          className={cn(
+            'flex shrink-0 items-center justify-between gap-2 select-none',
+            atTop ? 'h-titlebar pt-2' : 'h-9 pb-1'
+          )}
+          data-pane-header=''
+          data-tauri-drag-region={atTop && hasMacTitleBar ? 'deep' : undefined}
+        >
+          {split
+            ? (
+              <>
+                <Button
+                  variant='ghost'
+                  aria-label={'Select pane for ' + paneName}
+                  aria-pressed={pane === activePane}
+                  title='Drag to rearrange panes'
+                  className='h-7 min-w-0 shrink cursor-grab touch-none justify-start gap-1 px-1 text-xs text-muted-foreground active:cursor-grabbing aria-pressed:font-semibold aria-pressed:text-primary'
+                  disabled={busy}
+                  onPointerDown={(event) => paneDrag.start(event, pane)}
+                  onPointerMove={paneDrag.move}
+                  onPointerUp={paneDrag.finish}
+                  onPointerCancel={paneDrag.finish}
+                  onLostPointerCapture={paneDrag.finish}
+                  onClick={(event) => {
+                    if (paneDrag.allowClick(event)) {
+                      workspace.activatePane(pane)
+                    }
+                  }}
+                >
+                  <GripHorizontal aria-hidden='true' />
+                  <span className='truncate'>{paneName}</span>
+                </Button>
+                <Button
+                  variant='ghost'
+                  size='icon'
+                  className='size-7 text-muted-foreground'
+                  aria-label={'Close pane for ' + paneName}
+                  title='Close pane'
+                  disabled={busy}
+                  onClick={() => workspace.closePane(pane)}
+                >
+                  <X aria-hidden='true' />
+                </Button>
+              </>
+            )
+            : (
+              <span className='truncate px-2 text-xs font-semibold'>{label}</span>
+            )}
+        </div>
         {content}
       </section>
     )
   }
 
-  function renderLayout(node: PaneLayout) {
+  function renderLayout(node: PaneLayout, atTop = true) {
     if (node.kind === 'pane') {
-      return renderPane(node.id)
+      return renderPane(node.id, atTop)
     }
 
     return (
@@ -327,16 +336,16 @@ export function App() {
         busy={busy}
         onResize={(percent) => workspace.resizeSplit(node.id, percent)}
       >
-        {[renderLayout(node.first), renderLayout(node.second)]}
+        {[renderLayout(node.first, atTop), renderLayout(node.second, atTop && node.direction !== 'stacked')]}
       </SplitLogPanes>
     )
   }
 
   return (
-    <div className='flex h-dvh flex-col'>
-      {hasMacTitleBar && (
+    <div className='fixed inset-0 flex flex-col bg-frame'>
+      {hasMacTitleBar && (!workspaceVisible || repositories.length === 0) && (
         <div
-          className='h-8 shrink-0 border-b border-border bg-card select-none'
+          className='absolute inset-x-0 top-0 h-titlebar select-none'
           data-tauri-drag-region=''
           aria-hidden='true'
         />
@@ -384,17 +393,11 @@ export function App() {
             onSave={renameWorktree}
           />
         )}
-        {!dialogOpen && workspace.error && (
-          <p
-            className='notice mx-4 mt-2 whitespace-pre-line'
-            role='alert'
-          >{workspace.error}</p>
-        )}
-
         {repositories.length > 0
           ? (
             <div className='flex min-h-0 flex-1'>
               <WorktreeSidebar
+                hasMacTitleBar={hasMacTitleBar}
                 repositories={repositories}
                 worktreePreferences={workspace.worktreePreferences}
                 activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
@@ -411,7 +414,7 @@ export function App() {
                 onRefresh={workspace.refreshWorktrees}
                 onRemove={workspace.removeRepository}
               />
-              <div className='min-h-0 min-w-0 flex-1 overflow-auto px-3 pt-1.5 pb-3 md:px-4 md:pb-4'>
+              <div className='min-h-0 min-w-0 flex-1 overflow-auto px-2 pb-2'>
                 <div
                   className='flex h-full'
                   style={{
@@ -432,6 +435,12 @@ export function App() {
               onAdd={workspace.addRepository}
             />
           )}
+        {!dialogOpen && workspace.error && (
+          <p
+            className='notice mx-2 mb-2 max-h-[30dvh] shrink-0 overflow-auto whitespace-pre-line'
+            role='alert'
+          >{workspace.error}</p>
+        )}
       </main>
       <WorkspaceLoadingScreen exiting={workspaceVisible} />
     </div>

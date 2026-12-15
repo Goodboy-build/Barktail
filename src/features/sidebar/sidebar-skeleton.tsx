@@ -11,7 +11,7 @@ export function SidebarSkeleton() {
         className='motion-safe:animate-pulse'
         aria-hidden='true'
       >
-        <div className='flex h-10 items-center gap-2 pt-2 pr-2 pl-3 md:pl-4'>
+        <div className='flex min-h-10.5 items-center gap-2 pr-2 pl-3 md:pl-4'>
           <div className='size-4 shrink-0 rounded bg-accent' />
           <div className='h-3.5 w-1/3 rounded bg-accent' />
         </div>

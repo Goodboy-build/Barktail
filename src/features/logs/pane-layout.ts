@@ -30,7 +30,7 @@ export function paneDropZone(bounds: DOMRect, x: number, y: number): PaneDropZon
   return closest
 }
 
-export const dividerSize = 12
+export const dividerSize = 8
 
 export function minimumPaneSize(node: PaneLayout): { width: number
   height: number } {

@@ -6,7 +6,7 @@ Barktail follows local log files for the worktree selected in the sidebar.
 
 Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
-When the workspace is ready, the loading screen fades across the window, including the title bar.
+When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window.
 
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
 
@@ -22,9 +22,9 @@ Choose **Remove from sidebar** from a project’s actions menu to remove it from
 
 ## Split the log view
 
-Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click inside a pane or on its header to target it for the next sidebar selection or split.
+Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click inside a pane or on its title to target it for the next sidebar selection or split. The active pane has a blue outline and the other panes dim to 60% opacity.
 
-Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its header and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
+Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its title or grip and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
 
 ## Set terminal defaults
 
@@ -53,7 +53,7 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
 - Click **Watching … files** and type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs as you type. While the filter is active, the bulk actions select or deselect only matching files. The filter stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
 - Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
-- Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default.
+- Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default. In narrow panes with **Wrap lines** enabled, filenames appear above their messages.
 - **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.
 - Hover over a log line and click its clipboard icon to copy the line. Structured entries copy their original JSON.
 - Click an HTTP or HTTPS link in a log message to open it in your default browser.

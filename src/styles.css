@@ -2,6 +2,10 @@
 @source not "../website";
 
 @theme inline {
+  /* Match the traffic light inset in tauri.conf.json. */
+  --spacing-titlebar: 50px;
+  --color-frame: var(--frame);
+  --color-gold: #ffb452;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -12,36 +16,43 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--primary);
+  --color-ring: var(--ring);
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --background: #000000;
-  --card: #0a0a0a;
-  --foreground: #ededed;
-  --muted-foreground: #a1a1a1;
-  --primary: #fafafa;
-  --primary-foreground: #0a0a0a;
-  --accent: #1a1a1a;
-  --border: #262626;
-  --input: #595959;
-  --live: #9dcdb3;
-  --warning: #efbd82;
-  --popover: #262626;
-  --popover-accent: #363636;
-  --popover-border: #3d3d3d;
-  --git-changes: #f0b45f;
-  --git-unpushed: #7db4ff;
-  --git-clean: #6b6b6b;
-  --age-recent: #c8c8c8;
-  --error: #f3a89a;
-  --debug: #b0bfe0;
+  --frame: #031620;
+  --background: #030b11;
+  --card: #06121b;
+  --foreground: #e6eff6;
+  --muted-foreground: #9bb2c3;
+  --primary: #f2f8fc;
+  --primary-foreground: var(--frame);
+  --accent: #112d3d;
+  --border: #192e3a;
+  --input: #607f95;
+  --ring: #88ccff;
+  --live: #7ed7bb;
+  --warning: #ffc078;
+  --popover: #0e2532;
+  --popover-accent: #1a394b;
+  --popover-border: #2a485b;
+  --git-changes: var(--color-gold);
+  --git-unpushed: #7abaff;
+  --git-clean: #7790a3;
+  --age-recent: #c2d5e0;
+  --error: #ff9a87;
+  --debug: #accbff;
 }
 
 @layer base {
+  /* Keep the title bar aligned with the native window controls during elastic scrolling. */
+  html {
+    @apply overflow-hidden overscroll-none;
+  }
+
   body {
     @apply bg-background font-sans text-foreground;
   }
@@ -60,7 +71,19 @@
   }
 
   .viewer {
-    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background;
+    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
+  }
+
+  [data-layout] [data-log-pane] {
+    @apply motion-safe:transition-opacity;
+
+    &[data-active='true'] > .viewer {
+      @apply border-ring/60;
+    }
+
+    &[data-active='false'] {
+      @apply opacity-60;
+    }
   }
 
   .status-dot {
@@ -77,6 +100,7 @@
 
   .log-viewport {
     @apply flex-1 overflow-auto outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-ring;
+    container-name: logs;
     container-type: size;
     overflow-anchor: none;
   }
@@ -111,6 +135,17 @@
   .log-message {
     @apply whitespace-pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  /* In narrow splits, give wrapped messages the full width below the filename. */
+  @container logs (width < 18rem) {
+    .log-viewport[data-wrap-lines='true'][data-source-display='text'] .log-row {
+      @apply grid-cols-[minmax(0,1fr)_auto] gap-y-0 px-2;
+
+      .log-message {
+        @apply col-span-full row-start-2;
+      }
+    }
   }
 
   .log-row[data-expanded] {
