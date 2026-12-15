@@ -11,12 +11,30 @@ export type LogLine = StreamedLogLine & {
   receivedAt?: number
 }
 
-export type LogSourceDisplay = 'text' | 'icon' | 'hidden'
+export const logSourceDisplays = [
+  {
+    value: 'text',
+    label: 'Text'
+  },
+  {
+    value: 'icon',
+    label: 'Icon'
+  },
+  {
+    value: 'hidden',
+    label: 'Hidden'
+  },
+] as const
 
-export type ViewerSettings = {
+export type LogSourceDisplay = typeof logSourceDisplays[number]['value']
+
+export type ViewerDefaults = {
   follow: boolean
   wrapLines: boolean
   sourceDisplay: LogSourceDisplay
+}
+
+export type ViewerSettings = ViewerDefaults & {
   disabledFiles: string[]
 }
 

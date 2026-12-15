@@ -1,26 +1,10 @@
 import { FileText } from 'lucide-react'
 
-import type { LogSourceDisplay } from './log-types'
-
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-const modes = [
-  {
-    value: 'text',
-    label: 'Text'
-  },
-  {
-    value: 'icon',
-    label: 'Icon'
-  },
-  {
-    value: 'hidden',
-    label: 'Hidden'
-  },
-] as const satisfies readonly { value: LogSourceDisplay
-  label: string }[]
+import { type LogSourceDisplay, logSourceDisplays } from './log-types'
 
 interface LogSourceDisplayMenuProps {
   value: LogSourceDisplay
@@ -58,13 +42,13 @@ export function LogSourceDisplayMenu({ value, disabled, onChange }: LogSourceDis
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(selected: unknown) => {
-            const mode = modes.find((option) => option.value === selected)
+            const mode = logSourceDisplays.find((option) => option.value === selected)
             if (mode && mode.value !== value) {
               onChange(mode.value)
             }
           }}
         >
-          {modes.map((mode) => (
+          {logSourceDisplays.map((mode) => (
             <DropdownMenuRadioItem
               key={mode.value}
               value={mode.value}

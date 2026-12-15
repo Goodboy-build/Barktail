@@ -26,6 +26,12 @@ Open the **…** menu next to a worktree and choose **Add right** or **Add below
 
 Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its header and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
 
+## Set terminal defaults
+
+Press **⌘,** or choose **Barktail → Settings…** to set **Log filenames** (Text, Icon, or Hidden), **Follow latest**, and **Wrap lines**. Choose **Save settings** to use these defaults the next time you open a worktree or add a split.
+
+Open panes keep their current settings, including when Barktail restores them at launch. A choice you make in a pane’s toolbar takes precedence over the corresponding default for that worktree and log directory. File selections stay local to the directory.
+
 ## Configure log directories
 
 Choose **Log directories…** from a project’s actions menu to set its repository default. To set an override for a checkout, open that worktree’s **…** menu and choose **Log directory override…**. Choose **Use repository default** and save to clear an override.
@@ -58,4 +64,4 @@ Click a recognized Google Cloud JSON log row to open its JSON tree. The summary 
 
 ## Local settings
 
-Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, wrapping, and filename display preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
+Barktail stores projects, worktree display names and pins, log directory settings, terminal defaults, and each stream’s display preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.

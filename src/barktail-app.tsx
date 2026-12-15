@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { GripHorizontal, X } from 'lucide-react'
 
-import type { LogPaneId } from '@/features/logs/log-types'
+import type { LogPaneId, ViewerDefaults } from '@/features/logs/log-types'
 
 import { Button } from '@/components/ui/button'
 import { minimumPaneSize, type PaneLayout } from '@/features/logs/pane-layout'
@@ -15,7 +15,9 @@ import { useWorkspace } from '@/features/projects/use-workspace'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
 import { WorkspaceLoadingScreen } from '@/features/projects/workspace-loading-screen'
 import { LogDirectorySettings } from '@/features/settings/log-directory-settings'
+import { TerminalDefaultsDialog } from '@/features/settings/terminal-defaults-dialog'
 import { readLogSettings, type SettingsChanges, useLogSettings } from '@/features/settings/use-log-settings'
+import { useSettingsShortcut } from '@/features/settings/use-settings-shortcut'
 import { WorktreeSidebar } from '@/features/sidebar/worktree-sidebar'
 import { cn } from '@/lib/utils'
 
@@ -60,13 +62,14 @@ const dropGuides = [
 
 export function App() {
   const settings = useLogSettings()
+  const [viewerDefaults, setViewerDefaults] = useState<ViewerDefaults | null>(null)
   const [workspaceVisible, setWorkspaceVisible] = useState(false)
   const [sidebarLoaded, setSidebarLoaded] = useState(false)
   const [initialLogReadTimedOut, setInitialLogReadTimedOut] = useState(false)
   const [renameTarget, setRenameTarget] = useState<{ commonDir: string
     entry: WorktreeEntry } | null>(null)
 
-  const dialogOpen = settings.dialog !== null || renameTarget !== null
+  const dialogOpen = settings.dialog !== null || renameTarget !== null || viewerDefaults !== null
   const workspace = useWorkspace(!workspaceVisible || dialogOpen)
   const { activePane, activeStream, busy, layout, repositories, runAction, starting, streams } = workspace
   const paneDrag = usePaneDrag(busy, workspace.movePane)
@@ -104,6 +107,21 @@ export function App() {
       cancelAnimationFrame(revealFrame)
     }
   }, [workspaceVisible, readyToReveal])
+
+  useSettingsShortcut(() => {
+    if (workspaceVisible && !dialogOpen) {
+      void runAction(async () => {
+        setViewerDefaults(await invoke<ViewerDefaults>('get_viewer_defaults'))
+      })
+    }
+  })
+
+  function saveViewerDefaults(defaults: ViewerDefaults) {
+    void runAction(async () => {
+      await invoke('save_viewer_defaults', { defaults })
+      setViewerDefaults(null)
+    })
+  }
 
   function openLogSettings(project: Repository, worktreeRoot: string | null = null) {
     void runAction(() => settings.open({
@@ -327,6 +345,18 @@ export function App() {
         className='flex min-h-0 flex-1 flex-col'
         inert={!workspaceVisible}
       >
+        {viewerDefaults && (
+          <TerminalDefaultsDialog
+            defaults={viewerDefaults}
+            busy={busy}
+            error={workspace.error}
+            onClose={() => {
+              setViewerDefaults(null)
+              workspace.clearError()
+            }}
+            onSave={saveViewerDefaults}
+          />
+        )}
         {settings.dialog && (
           <LogDirectorySettings
             settings={settings.dialog.values}
