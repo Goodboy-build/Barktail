@@ -1,0 +1,28 @@
+DEVELOPMENT.md
+  s_b7cfa8e4ca6585::t_3bdcf22109375c 45
+scripts/check-release-status.test.mjs
+  s_b7cfa8e4ca6585::t_a3949753f49242 10-13
+.github/workflows/pull-requests.yml
+  s_b7cfa8e4ca6585::t_a3949753f49242 17-18,34-38,43-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8aaf6d380cd4360204eda41a69f65bb65f5d8ce7791b673371852425bc72601f",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_b7cfa8e4ca6585": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278d5-9547-79f1-b34b-70c875a383a8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
