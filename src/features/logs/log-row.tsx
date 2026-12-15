@@ -9,6 +9,7 @@ import { type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
 
 import { CloudLogDetails } from './cloud-log-details'
 import { type CloudLogDetail, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogInspection, severityClass } from './cloud-logging'
+import { getLogHeaderScrollOffset } from './log-reveal'
 import { LogText } from './log-text'
 import { useClipboardCopy } from './use-clipboard-copy'
 
@@ -141,15 +142,14 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
       return
     }
 
-    const visible = scroller.getBoundingClientRect()
-    const top = header.getBoundingClientRect().top
-    if (top >= visible.top && top + 32 <= visible.bottom) {
+    const distance = getLogHeaderScrollOffset(header.getBoundingClientRect(), scroller.getBoundingClientRect())
+    if (distance === 0) {
       return
     }
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     scroller.scrollBy({
-      top: top < visible.top ? top - visible.top : top + 32 - visible.bottom,
+      top: distance,
       behavior: reducedMotion ? 'auto' : 'smooth',
     })
   }

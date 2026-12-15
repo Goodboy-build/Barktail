@@ -5,6 +5,7 @@ import type { LogLine, LogSourceDisplay } from './log-types'
 
 import { createTooltipHandle, Tooltip, TooltipContent } from '@/components/ui/tooltip'
 
+import { type PendingLogReveal, revealInspectedLogs } from './log-reveal'
 import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
 
 interface LogViewerProps {
@@ -25,8 +26,7 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
 
   const hasExpandedLine = expanded.size > 0 && lines.some((line) => expanded.has(line.id))
   const viewport = useRef<HTMLDivElement>(null)
-  const pendingReveal = useRef<{ lineId: number
-    reveal: () => void } | null>(null)
+  const pendingReveals = useRef(new Map<number, PendingLogReveal>())
 
   const measuredWrapLines = useRef(wrapLines)
   const getItemKey = useCallback((index: number) => lines[index].id, [lines])
@@ -51,10 +51,10 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
   }, [])
 
   const openDetails = useCallback((lineId: number, details: ExpandedLog, reveal: () => void) => {
-    pendingReveal.current = {
-      lineId,
+    pendingReveals.current.set(lineId, {
+      request: details.request,
       reveal
-    }
+    })
 
     updateDetails(lineId, () => details)
   }, [updateDetails])
@@ -94,20 +94,7 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
   }, [follow, lines, wrapLines, sourceDisplay])
 
   useLayoutEffect(() => {
-    const pending = pendingReveal.current
-    if (!pending) {
-      return
-    }
-
-    const entry = expanded.get(pending.lineId)
-    if (entry && !entry.inspection) {
-      return
-    }
-
-    pendingReveal.current = null
-    if (entry) {
-      pending.reveal()
-    }
+    revealInspectedLogs(pendingReveals.current, expanded)
   }, [expanded])
 
   return (
