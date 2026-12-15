@@ -1,0 +1,14 @@
+package.json
+  h_b13471b77746e9 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8a2d0f441d35faf8cd6b6f077910313d1edc09f26fc272b35372e24512fe7635",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
