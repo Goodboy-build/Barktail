@@ -1,0 +1,26 @@
+website/README.md
+  s_afec2565e158c8::t_0fe940711c17b5 14
+website/index.html
+  s_afec2565e158c8::t_0fe940711c17b5 96,184-185
+website/styles.css
+  s_afec2565e158c8::t_72e9dc04508247 114
+  s_afec2565e158c8::t_0fe940711c17b5 113
+website/public/mark.svg
+  s_afec2565e158c8::t_b65645c4fd9d58 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e738c34c329879e41570347df956ecd6f75802bf27dd0476707b4e469cfec06",
+  "prompts": {},
+  "sessions": {
+    "s_afec2565e158c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b20-0edb-73e0-9751-a85d65a1dce4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
