@@ -1,0 +1,55 @@
+src-tauri/src/activity.rs
+  s_baee846997387c::t_e9b8f22a28a354 193
+src-tauri/src/activity/tests.rs
+  s_baee846997387c::t_842b78a010ea96 1-153
+src-tauri/src/cloud_logging.rs
+  s_baee846997387c::t_276735e5a454cb 5,18,28,39,187
+src-tauri/src/cloud_logging/tests.rs
+  s_baee846997387c::t_03d712242984fe 1-75
+src-tauri/src/commands.rs
+  s_baee846997387c::t_044b7d82a67b40 1-264
+src-tauri/src/commands/tests.rs
+  s_baee846997387c::t_0594bda4246e19 1-16
+src-tauri/src/main.rs
+  s_baee846997387c::t_242c8ad88e6ceb 5-6,12-14,73-88
+src-tauri/src/readers.rs
+  s_baee846997387c::t_c7c7bd236093d8 1-73
+src-tauri/src/readers/tests.rs
+  s_baee846997387c::t_c117c32e8ec981 1-66
+src-tauri/src/repository.rs
+  s_baee846997387c::t_c3c7a9502cd001 223
+src-tauri/src/repository/tests.rs
+  s_baee846997387c::t_4cc4d860cf0448 1-104
+src-tauri/src/settings.rs
+  s_baee846997387c::t_a457498bd1d665 1-9,12,14,90,97,119,127,133,401
+src-tauri/src/settings/layout.rs
+  s_baee846997387c::t_f77594476125d8 1-151
+src-tauri/src/settings/migration.rs
+  s_baee846997387c::t_e260fb39b3b3f2 1-73
+src-tauri/src/settings/tests.rs
+  s_baee846997387c::t_400c45ddebc873 1-535
+src-tauri/src/settings/viewer.rs
+  s_baee846997387c::t_33f1504a515bf5 1-129
+src-tauri/src/tail.rs
+  s_baee846997387c::t_749963046bebc1 278
+src-tauri/src/tail/tests.rs
+  s_baee846997387c::t_cc354a8978c0a8 1-169
+src-tauri/src/updates/platform.rs
+  s_baee846997387c::t_854d535e2a8cf2 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "08eaccc38648bc5a36dea9d96ce8b4e778b9c928b32532e80e2a8706c1e30df9",
+  "prompts": {},
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
