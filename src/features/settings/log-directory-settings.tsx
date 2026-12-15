@@ -156,6 +156,7 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
           >Cancel</Button>
           <Button
             type='submit'
+            variant='gold'
             disabled={busy || picking || !changed}
           >
             {busy ? 'Saving…' : 'Save settings'}

@@ -154,6 +154,7 @@ export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave 
           >Cancel</Button>
           <Button
             type='submit'
+            variant='gold'
             disabled={busy || !changed}
           >{busy ? 'Saving…' : 'Save settings'}</Button>
         </div>

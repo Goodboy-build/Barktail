@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 interface AddRepositoryButtonProps {
   busy: boolean
@@ -10,10 +9,8 @@ interface AddRepositoryButtonProps {
 export function AddRepositoryButton({ busy, onAdd, className }: AddRepositoryButtonProps) {
   return (
     <Button
-      className={cn(
-        'bg-gold font-semibold text-frame inset-shadow-[0_1px_0_#ffffff60] hover:bg-[#ffca82]',
-        className,
-      )}
+      variant='gold'
+      className={className}
       disabled={busy}
       onClick={onAdd}
     >

@@ -10,6 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/85',
+        gold: 'bg-gold font-semibold text-frame inset-shadow-[0_1px_0_#ffffff60] hover:bg-[#ffca82]',
         ghost: 'hover:bg-accent hover:text-accent-foreground'
       },
       size: {
