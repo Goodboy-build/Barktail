@@ -272,7 +272,7 @@ export function App() {
         )}
         {split && (
           <div
-            className='flex h-10.5 items-center gap-1'
+            className='frame-surface flex h-10.5 items-center gap-1'
             data-pane-header=''
           >
             <Button
@@ -280,7 +280,7 @@ export function App() {
               aria-label={'Select pane for ' + paneName}
               aria-pressed={pane === activePane}
               title='Drag to rearrange panes'
-              className='h-7 min-w-0 flex-1 cursor-grab touch-none justify-start gap-1 px-1 text-xs text-muted-foreground select-none active:cursor-grabbing aria-pressed:bg-accent aria-pressed:text-primary'
+              className='h-7 min-w-0 flex-1 cursor-grab touch-none justify-start gap-1 px-1 text-xs text-muted-foreground select-none active:cursor-grabbing aria-pressed:text-primary'
               disabled={busy}
               onPointerDown={(event) => paneDrag.start(event, pane)}
               onPointerMove={paneDrag.move}

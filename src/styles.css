@@ -82,7 +82,7 @@
     --border: var(--popover-border);
   }
 
-  /* The sidebar shares the window frame, so its hover and selection fills step up from the frame instead. */
+  /* The sidebar and pane titles sit on the window frame, so their hover and selection fills step up from it. */
   .frame-surface {
     --card: var(--frame);
     --accent: var(--frame-accent);
