@@ -1,6 +1,6 @@
 [package]
 name = "barktail"
-version = "0.1.0"
+version = "1.0.0"
 description = "Live logs for Git worktrees"
 license = "MIT"
 edition = "2021"
