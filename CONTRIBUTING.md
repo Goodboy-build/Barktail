@@ -38,7 +38,7 @@ Run the checks for the parts you changed. The [CI workflow](.github/workflows/pu
 | React and TypeScript | `pnpm lint`, `pnpm build`, `pnpm test` |
 | Website | `pnpm lint`, `pnpm build:website`, preview with `pnpm dev:website` |
 | Node scripts | `node --test scripts/*.test.mjs` |
-| Rust | Run the three commands below with rustup installed |
+| Rust | Install rustup and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), then run the three commands below. On Ubuntu, see the [packages installed by CI](.github/workflows/pull-requests.yml). |
 
 ```sh
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
