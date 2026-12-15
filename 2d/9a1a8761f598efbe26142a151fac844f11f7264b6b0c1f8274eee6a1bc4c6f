@@ -1,0 +1,31 @@
+README.md
+  s_baee846997387c::t_a0644dad1a11aa 45-47
+  s_baee846997387c::t_543f0d9c6fa149 48
+src-tauri/Cargo.toml
+  s_baee846997387c::t_a0644dad1a11aa 5
+package.json
+  s_baee846997387c::t_a0644dad1a11aa 4
+LICENSE
+  s_baee846997387c::t_a0644dad1a11aa 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d9a1a8761f598efbe26142a151fac844f11f7264b6b0c1f8274eee6a1bc4c6f",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_baee846997387c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ba9-f61e-7a51-9f2b-9c22aa505ca6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
