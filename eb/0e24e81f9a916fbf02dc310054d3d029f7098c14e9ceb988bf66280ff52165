@@ -1,0 +1,63 @@
+src/components/ui/tooltip.tsx
+  s_7250e100b92d27::t_ce914304a371db 76-78
+  h_b13471b77746e9 12
+  s_7250e100b92d27::t_94ce506f607d58 79
+src/features/logs/log-viewer.tsx
+  s_7250e100b92d27::t_a301262e74b4ca 22,30-32,35-39,41,44-47,91,121
+  s_7250e100b92d27::t_293f2135ea11f9 1,76,78
+  s_7250e100b92d27::t_8246cedf7b1daa 62-65,67
+  s_7250e100b92d27::t_eca81c2125a8b8 69
+  s_7250e100b92d27::t_3d2a8b48a26852 15,17-20,25,27-28,93
+  s_7250e100b92d27::t_421f8b1fc15442 21
+  s_7250e100b92d27::t_fb4da1980f4c96 24
+  s_7250e100b92d27::t_13bce4609ec70e 48-49
+  s_7250e100b92d27::t_684785188c1e9b 68
+  s_7250e100b92d27::t_f6668ff102ada1 79-80
+  s_7250e100b92d27::t_4e8268c3902aa8 92
+  s_7250e100b92d27::t_19ec32462a1b00 122-123
+  s_7250e100b92d27::t_4f1db6f81f54a9 4,9,59,71-72,83-84,87-88,95
+src/features/logs/worktree-log-panel.tsx
+  s_7250e100b92d27::t_5e8d325c4fa532 96-103,110-131,144,160-181,186-187,195,197-199,202,204-215,217
+  s_7250e100b92d27::t_48832dc271e610 70-72
+  s_7250e100b92d27::t_a6ea22c2656f5c 132-143,145-159
+  s_7250e100b92d27::t_86baa84fc103d7 47,52,73-74,86-89
+  s_7250e100b92d27::t_99d3f7fe3be2ed 75-79
+  s_7250e100b92d27::t_48002ef46d89d1 104-109,190-193
+  s_7250e100b92d27::t_8bd83ca776d6e6 3,5,12-15,83-85,93-95,189,216,218-222
+src/features/sidebar/worktree-sidebar.tsx
+  s_7250e100b92d27::t_a6ea22c2656f5c 2
+  s_7250e100b92d27::t_62b76e3dedb939 65,98
+src/features/logs/log-row.tsx
+  s_7250e100b92d27::t_a301262e74b4ca 2,7,78-80,88-90,93,126-193,197
+  s_7250e100b92d27::t_04b23321d51e8f 194-196,198,213,268
+src/main.tsx
+  s_7250e100b92d27::t_71415b3c9ba6b3 3,9-10
+  s_7250e100b92d27::t_04226eb9f76e0a 11
+package.json
+  s_7250e100b92d27::t_a6dc4324242924 28
+pnpm-lock.yaml
+  s_7250e100b92d27::t_91c92d911a5ccd 205-207,1594-1599,2972-2976
+src/barktail-app.tsx
+  s_7250e100b92d27::t_986de685857b16 196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb0e24e81f9a916fbf02dc310054d3d029f7098c14e9ceb988bf66280ff52165",
+  "prompts": {},
+  "humans": {
+    "h_b13471b77746e9": {
+      "author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  },
+  "sessions": {
+    "s_7250e100b92d27": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a279f6-ad8f-75e2-925f-3c637a3c31ef",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
