@@ -10,8 +10,7 @@ Open the **…** menu next to a worktree and choose **Rename…** to give it a d
 
 Each worktree shows how long ago its logs changed. Its icon color shows the Git state, and hovering over it shows the details:
 
-- Orange: uncommitted changes
-- Green: staged changes
+- Amber: uncommitted changes
 - Blue: unpushed commits
 - Grey: clean
 

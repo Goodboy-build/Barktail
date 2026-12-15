@@ -40,7 +40,7 @@ test('titles a worktree by its custom name, its branch without the first segment
 test('picks the most urgent Git tone', () => {
   expect(gitTone({ ...clean, staged: 1, untracked: 1 })).toBe('changes')
   expect(gitTone({ ...clean, conflicted: 1 })).toBe('changes')
-  expect(gitTone({ ...clean, staged: 2, unpushed: 1 })).toBe('staged')
+  expect(gitTone({ ...clean, staged: 2, unpushed: 1 })).toBe('changes')
   expect(gitTone({ ...clean, unpushed: 3 })).toBe('unpushed')
   expect(gitTone(clean)).toBe('clean')
 })
@@ -95,10 +95,10 @@ test('builds the row details from the Git state, log age and creation date', () 
   expect(details).toEqual({
     heading: 'feat/request-tracing',
     status: undefined,
-    lines: [{ tone: 'staged', text: '2 files staged' }],
+    lines: [{ tone: 'changes', text: '2 files staged' }],
     logLine: 'Logs changed 4 minutes ago',
     createdLine: 'Created 4 days ago',
-    tone: 'staged',
+    tone: 'changes',
     elapsed: 4 * MINUTE_MS,
   })
   expect(worktreeDetails({ ...entry, branch: null, detached: true }, undefined, false, now).heading).toBe('Detached at a1b2c3d')

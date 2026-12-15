@@ -5,7 +5,7 @@ export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
 export const DAY_MS = 24 * HOUR_MS
 
-export type GitTone = 'changes' | 'staged' | 'unpushed' | 'clean' | 'unknown'
+export type GitTone = 'changes' | 'unpushed' | 'clean' | 'unknown'
 export type AgeTone = 'fresh' | 'recent' | 'old'
 
 export type DetailLine = {
@@ -25,9 +25,8 @@ export type WorktreeDetails = {
 
 export const gitToneClasses: Record<GitTone, { icon: string, dot: string }> = {
   changes: { icon: 'text-(--git-changes)', dot: 'bg-(--git-changes)' },
-  staged: { icon: 'text-(--git-staged)', dot: 'bg-(--git-staged)' },
   unpushed: { icon: 'text-(--git-unpushed)', dot: 'bg-(--git-unpushed)' },
-  clean: { icon: 'text-muted-foreground', dot: 'bg-muted-foreground' },
+  clean: { icon: 'text-(--git-clean)', dot: 'bg-(--git-clean)' },
   unknown: { icon: 'text-muted-foreground/40', dot: 'bg-muted-foreground/40' },
 }
 
@@ -66,11 +65,8 @@ export function isRecentlyActive(now: number, activity?: WorktreeActivity) {
 }
 
 export function gitTone(git: GitState): GitTone {
-  if (git.unstaged + git.untracked + git.conflicted > 0) {
+  if (git.staged + git.unstaged + git.untracked + git.conflicted > 0) {
     return 'changes'
-  }
-  if (git.staged > 0) {
-    return 'staged'
   }
   if (git.unpushed > 0) {
     return 'unpushed'
@@ -128,7 +124,7 @@ function describeGit(entry: WorktreeEntry, git: GitState): DetailLine[] {
     lines.push({ tone: 'changes', text: plural(git.conflicted, 'file with conflicts', 'files with conflicts') })
   }
   if (git.staged) {
-    lines.push({ tone: 'staged', text: plural(git.staged, 'file staged', 'files staged') })
+    lines.push({ tone: 'changes', text: plural(git.staged, 'file staged', 'files staged') })
   }
   if (git.unstaged) {
     lines.push({ tone: 'changes', text: plural(git.unstaged, 'file changed, not staged', 'files changed, not staged') })

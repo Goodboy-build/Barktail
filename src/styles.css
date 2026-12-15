@@ -32,9 +32,9 @@
   --popover: #262626;
   --popover-accent: #363636;
   --popover-border: #3d3d3d;
-  --git-changes: #ff9d3d;
-  --git-staged: #34d67a;
-  --git-unpushed: #4f9dff;
+  --git-changes: #f0b45f;
+  --git-unpushed: #7db4ff;
+  --git-clean: #6b6b6b;
   --age-recent: #c8c8c8;
   --error: #f3a89a;
   --debug: #b0bfe0;
