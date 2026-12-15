@@ -1,10 +1,10 @@
 import { useRef, useState, type Ref } from 'react'
 import { Popover } from '@base-ui/react/popover'
-import { Tooltip } from '@base-ui/react/tooltip'
 import { ChevronDown, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger, createTooltipHandle } from '@/components/ui/tooltip'
 
 interface LogSourcePickerProps {
   fileCount: number
@@ -30,7 +30,7 @@ export function LogSourcePicker({
   onChange,
 }: LogSourcePickerProps) {
   const searchInput = useRef<HTMLInputElement>(null)
-  const [fileTooltip] = useState(() => Tooltip.createHandle<string>())
+  const [fileTooltip] = useState(() => createTooltipHandle<string>())
   const hasQuery = query.trim().length > 0
   const canSelect = visibleFileCount < matchingFiles.length
   const canDeselect = visibleFileCount > 0
@@ -45,17 +45,17 @@ export function LogSourcePicker({
         ref={triggerRef}
         render={<Button
           variant='ghost'
-          className='h-8 gap-2 px-2 text-xs'
+          className='h-auto min-h-8 min-w-0 shrink gap-2 px-2 py-1 text-left text-xs whitespace-normal @max-[14rem]/log-viewer:gap-1 @max-[14rem]/log-viewer:px-1'
         />}
       >
         <span
           aria-hidden='true'
           className={visibleFileCount > 0 ? 'status-dot live' : 'status-dot'}
         />
-        {label}
+        <span className='wrap-anywhere'>{label}</span>
         <ChevronDown
           aria-hidden='true'
-          className='size-3.5 text-muted-foreground'
+          className='size-3.5 text-muted-foreground @max-[14rem]/log-viewer:hidden'
         />
       </Popover.Trigger>
       <Popover.Portal>
@@ -126,7 +126,7 @@ export function LogSourcePicker({
                 >No matching files</p>
               )}
               {matchingFiles.map((file) => (
-                <Tooltip.Trigger
+                <TooltipTrigger
                   key={file}
                   handle={fileTooltip}
                   payload={file}
@@ -143,10 +143,10 @@ export function LogSourcePicker({
                     data-log-file-name=''
                     className='min-w-0 truncate font-mono text-xs'
                   >{file}</span>
-                </Tooltip.Trigger>
+                </TooltipTrigger>
               ))}
             </div>
-            <Tooltip.Root
+            <Tooltip
               handle={fileTooltip}
               onOpenChange={(open, { trigger, cancel }) => {
                 if (open) {
@@ -161,22 +161,15 @@ export function LogSourcePicker({
               }}
             >
               {({ payload }) => (
-                <Tooltip.Portal>
-                  <Tooltip.Positioner
-                    side='right'
-                    sideOffset={8}
-                    className='z-30 max-w-[min(24rem,var(--available-width,100vw))] data-anchor-hidden:invisible'
-                  >
-                    <Tooltip.Popup
-                      role='tooltip'
-                      className='rounded-md border border-border bg-card px-2 py-1 font-mono text-xs wrap-anywhere shadow-md'
-                    >
-                      {payload}
-                    </Tooltip.Popup>
-                  </Tooltip.Positioner>
-                </Tooltip.Portal>
+                <TooltipContent
+                  side='right'
+                  sideOffset={8}
+                  className='block max-w-[min(24rem,var(--available-width,100vw))] font-mono wrap-anywhere'
+                >
+                  {payload}
+                </TooltipContent>
               )}
-            </Tooltip.Root>
+            </Tooltip>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

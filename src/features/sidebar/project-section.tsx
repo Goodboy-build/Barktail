@@ -1,5 +1,5 @@
-import type { Tooltip } from '@base-ui/react/tooltip'
 import { FolderGit2 } from 'lucide-react'
+import type { TooltipHandle } from '@/components/ui/tooltip'
 import type { SplitLayout } from '@/features/logs/log-types'
 import type { Repository, WorktreeEntry, WorktreePreferences } from '@/features/projects/project-types'
 import { OtherWorktrees } from './other-worktrees'
@@ -16,7 +16,7 @@ interface ProjectSectionProps {
   placement: Placement
   unreadable: boolean
   now: number
-  tooltip: Tooltip.Handle<WorktreeDetails>
+  tooltip: TooltipHandle<WorktreeDetails>
   selectedRoot?: string
   busy: boolean
   onSelect: (root: string) => void

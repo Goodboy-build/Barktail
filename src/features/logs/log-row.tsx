@@ -1,10 +1,11 @@
-import { memo, useCallback, useId } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useRef } from 'react'
 import Anser from 'anser'
-import { Check, ChevronRight, Clipboard, ClipboardX } from 'lucide-react'
+import { Check, ChevronRight, Clipboard, ClipboardX, FileText } from 'lucide-react'
+import { TooltipTrigger, type TooltipHandle } from '@/components/ui/tooltip'
 import { CloudLogDetails } from './cloud-log-details'
-import { severityClass, type CloudLogInspection } from './cloud-logging'
+import { severityClass, type CloudLogDetailsState, type CloudLogFieldChange } from './cloud-logging'
 import { LogText } from './log-text'
-import type { LogLine } from './log-types'
+import type { LogLine, LogSourceDisplay } from './log-types'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 const ENTRANCE_WINDOW_MS = 150
@@ -78,13 +79,17 @@ interface LogRowProps {
   index: number
   offset: number
   measure: (element: HTMLElement | null) => void
-  expanded: boolean
-  inspection?: CloudLogInspection
-  onToggleDetails: (line: LogLine) => void
+  sourceDisplay: LogSourceDisplay
+  sourceTooltip: TooltipHandle<string>
+  details?: CloudLogDetailsState
+  onChangeFields: (change: CloudLogFieldChange) => void
+  onToggleDetails: (line: LogLine, offset: number) => void
 }
 
-export const LogRow = memo(function LogRow({ line, index, offset, measure, expanded, inspection, onToggleDetails }: LogRowProps) {
+export const LogRow = memo(function LogRow({ line, index, offset, measure, sourceDisplay, sourceTooltip, details, onChangeFields, onToggleDetails }: LogRowProps) {
   const entry = line.cloudEntry
+  const expanded = details !== undefined
+  const row = useRef<HTMLDivElement>(null)
   const receivedAt = line.receivedAt
   const measureRow = useCallback((element: HTMLElement | null) => {
     measure(element)
@@ -94,22 +99,66 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
   }, [measure, receivedAt])
   const detailsId = useId()
 
+  useLayoutEffect(() => {
+    const header = row.current
+    const item = header?.parentElement
+    if (!expanded || !header || !item) {
+      return
+    }
+
+    const updateHeaderHeight = () => {
+      item.style.setProperty('--log-row-height', `${header.getBoundingClientRect().height}px`)
+    }
+
+    updateHeaderHeight()
+    const observer = new ResizeObserver(updateHeaderHeight)
+    observer.observe(header, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      item.style.removeProperty('--log-row-height')
+    }
+  }, [expanded])
+
+  // Sticky descendants need the expanded item's scroll offset in layout.
+  const positionStyle = expanded ? { marginTop: offset, zIndex: 1 } : { transform: `translateY(${offset}px)` }
+
   return (
     <div
       className='log-item'
       data-index={index}
       ref={measureRow}
-      style={{ transform: 'translateY(' + offset + 'px)' }}
+      style={positionStyle}
     >
       <div
         className={entry ? 'log-row cursor-pointer' : 'log-row'}
         data-expanded={expanded ? '' : undefined}
-        onClick={entry ? () => onToggleDetails(line) : undefined}
+        ref={expanded ? row : undefined}
+        onClick={entry ? () => onToggleDetails(line, offset) : undefined}
       >
-        <span
-          className='log-source'
-          title={line.source}
-        >{line.source}</span>
+        {sourceDisplay === 'text' && (
+          <span
+            className='log-source'
+            title={line.source}
+          >{line.source}</span>
+        )}
+        {sourceDisplay === 'icon' && (
+          <TooltipTrigger
+            render={<span
+              role='img'
+              tabIndex={0}
+            />}
+            handle={sourceTooltip}
+            payload={line.source}
+            delay={300}
+            aria-label={line.source}
+            className='flex size-5 items-center justify-start rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring'
+          >
+            <FileText
+              aria-hidden='true'
+              className='size-3.5'
+            />
+          </TooltipTrigger>
+        )}
         <span className='log-message'>
           {entry ? (
             <>
@@ -136,10 +185,11 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, expan
         </span>
         <CopyLogLine text={line.text} />
       </div>
-      {expanded && <CloudLogDetails
+      {details && <CloudLogDetails
         id={detailsId}
         line={line}
-        inspection={inspection}
+        details={details}
+        onChangeFields={onChangeFields}
       />}
     </div>
   )

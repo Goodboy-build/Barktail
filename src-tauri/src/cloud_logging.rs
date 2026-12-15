@@ -31,7 +31,36 @@ pub struct CloudLogDetails {
     log_name: Option<String>,
     resource: Option<String>,
     trace: Option<String>,
-    json: String,
+    json: CloudLogValue,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+enum CloudLogValue {
+    Null,
+    Boolean(bool),
+    Number(String),
+    String(String),
+    Array(Vec<CloudLogValue>),
+    Object(Vec<(String, CloudLogValue)>),
+}
+
+impl From<Value> for CloudLogValue {
+    fn from(value: Value) -> Self {
+        match value {
+            Value::Null => Self::Null,
+            Value::Bool(value) => Self::Boolean(value),
+            Value::Number(value) => Self::Number(value.to_string()),
+            Value::String(value) => Self::String(value),
+            Value::Array(values) => Self::Array(values.into_iter().map(Self::from).collect()),
+            Value::Object(fields) => Self::Object(
+                fields
+                    .into_iter()
+                    .map(|(key, value)| (key, Self::from(value)))
+                    .collect(),
+            ),
+        }
+    }
 }
 
 struct CloudLog {
@@ -117,8 +146,7 @@ pub fn inspect(line: &str) -> Result<CloudLogDetails, String> {
         trace: text(&record["trace"])
             .or_else(|| text(&record["logging.googleapis.com/trace"]))
             .map(str::to_owned),
-        json: serde_json::to_string_pretty(record)
-            .map_err(|error| format!("Could not format the Cloud Logging entry: {error}"))?,
+        json: entry.record.into(),
     })
 }
 
@@ -178,7 +206,19 @@ mod tests {
         assert_eq!(details.message, "Request failed\nRetrying");
         assert_eq!(details.timestamp, summary.timestamp);
         assert_eq!(details.resource.as_deref(), Some("cloud_run_revision"));
-        assert!(details.json.contains("\"requestId\": 18446744073709551616"));
+        let CloudLogValue::Object(fields) = details.json else {
+            panic!("expected a structured log object");
+        };
+        let Some((_, CloudLogValue::Object(payload))) =
+            fields.iter().find(|(key, _)| key == "jsonPayload")
+        else {
+            panic!("expected an object payload");
+        };
+        let (_, request_id) = payload.iter().find(|(key, _)| key == "requestId").unwrap();
+        assert_eq!(
+            serde_json::to_value(request_id).unwrap(),
+            serde_json::json!({"kind": "number", "value": "18446744073709551616"})
+        );
     }
 
     #[test]

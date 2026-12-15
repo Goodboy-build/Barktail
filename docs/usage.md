@@ -45,14 +45,15 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
 - Click **Watching … files** and type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs as you type. While the filter is active, the bulk actions select or deselect only matching files. The filter stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
 - Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
+- Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default.
 - **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.
 - Hover over a log line and click its clipboard icon to copy the line. Structured entries copy their original JSON.
 - Click an HTTP or HTTPS link in a log message to open it in your default browser.
 
 ### Structured entries
 
-Click a recognized Google Cloud JSON log row to expand its message, metadata, and formatted entry below the row. The row shows the local time with milliseconds when a timestamp is available. The details retain the original timestamp. Use **Copy JSON** to copy the full original log entry. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
+Click a recognized Google Cloud JSON log row to open its JSON tree. The summary row and JSON controls stay visible as you scroll through the entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 
 ## Local settings
 
-Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, and wrapping preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
+Barktail stores projects, worktree display names and pins, log directory settings, and each stream’s visibility, follow, wrapping, and filename display preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.

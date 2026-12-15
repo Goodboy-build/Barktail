@@ -1,6 +1,6 @@
-import { Tooltip } from '@base-ui/react/tooltip'
 import { CircleDot, GitBranch, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { TooltipTrigger, type TooltipHandle } from '@/components/ui/tooltip'
 import type { SplitLayout } from '@/features/logs/log-types'
 import { cn } from '@/lib/utils'
 import { canOpen, type WorktreeEntry, type WorktreePreferences } from '@/features/projects/project-types'
@@ -22,7 +22,7 @@ interface WorktreeRowProps {
   activity?: WorktreeActivity
   unreadable: boolean
   now: number
-  tooltip: Tooltip.Handle<WorktreeDetails>
+  tooltip: TooltipHandle<WorktreeDetails>
   selected: boolean
   disabled: boolean
   onSelect: () => void
@@ -61,7 +61,7 @@ export function WorktreeRow({
       className='group/worktree relative rounded-md hover:bg-accent data-selected:bg-accent'
       data-selected={selected ? '' : undefined}
     >
-      <Tooltip.Trigger
+      <TooltipTrigger
         handle={tooltip}
         payload={details}
         render={<Button
@@ -95,7 +95,7 @@ export function WorktreeRow({
             {shortAge(elapsed)}
           </span>
         )}
-      </Tooltip.Trigger>
+      </TooltipTrigger>
       <WorktreeActions
         label={title}
         pinned={pinned}
