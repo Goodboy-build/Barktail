@@ -1,0 +1,34 @@
+src/features/projects/__tests__/remote-path.test.ts
+  s_fe4c2a21f70351::t_8183745456d3e4 3,25-53
+src/features/settings/use-log-settings.ts
+  s_fe4c2a21f70351::t_763c25001c68ee 11
+src/features/logs/log-pane.tsx
+  s_fe4c2a21f70351::t_763c25001c68ee 5,67-68,70
+src/features/settings/log-directory-settings.tsx
+  s_fe4c2a21f70351::t_763c25001c68ee 8,14,24,26-27,36,122
+src/features/sidebar/project-section.tsx
+  s_fe4c2a21f70351::t_763c25001c68ee 9,60,96
+src/features/sidebar/remote-status.ts
+  s_fe4c2a21f70351::t_763c25001c68ee 3,6
+  s_fe4c2a21f70351::t_19d770416500b3 7,11
+src/features/projects/remote-path.ts
+  s_fe4c2a21f70351::t_763c25001c68ee 1,7-29
+src/barktail-app.tsx
+  s_fe4c2a21f70351::t_763c25001c68ee 91,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "59f4470b98a8186c75f8d3d4f93b644e8ad56e99548691ed28395cc1adf64aec",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
