@@ -60,6 +60,25 @@
   code {
     @apply font-mono text-primary;
   }
+
+  /* With scroll bars always shown, the macOS default is wide and light against the dark panes. */
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    min-width: 36px;
+    min-height: 36px;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: var(--input) padding-box;
+  }
 }
 
 @layer components {
@@ -72,6 +91,11 @@
 
   .viewer {
     @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
+
+    /* Log rows paint over an outline on the scroller itself, leaving only a sliver beside the scroll bar. */
+    &:has(.log-viewport:focus-visible) {
+      @apply outline-2 -outline-offset-1 outline-ring;
+    }
   }
 
   [data-layout] [data-log-pane] {
@@ -83,6 +107,11 @@
 
     &[data-active='false'] {
       @apply opacity-60;
+
+      /* Keep the scroll thumb visible when the entire pane is dimmed. */
+      .log-viewport::-webkit-scrollbar-thumb {
+        background-color: var(--muted-foreground);
+      }
     }
   }
 
@@ -99,7 +128,7 @@
   }
 
   .log-viewport {
-    @apply flex-1 overflow-auto outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-ring;
+    @apply flex-1 overflow-auto outline-none;
     container-name: logs;
     container-type: size;
     overflow-anchor: none;
