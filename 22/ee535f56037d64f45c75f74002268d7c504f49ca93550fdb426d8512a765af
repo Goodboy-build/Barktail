@@ -1,0 +1,49 @@
+src/features/projects/workspace-panes.ts
+  s_fe4c2a21f70351::t_607316f9d8de89 3,16,30-34,38,66-67,81,90,92,99-110,123-124,126-131,142-143,145-158,193,246,310-311
+  s_fe4c2a21f70351::t_592d606e246212 68,93-98,125,132-134,139-141,144
+  s_fe4c2a21f70351::t_ccc09dce98169d 135-138
+src/features/projects/project-types.ts
+  s_fe4c2a21f70351::t_0a33948aad1228 1,3,5
+src-tauri/src/repository/tests.rs
+  s_fe4c2a21f70351::t_0a33948aad1228 6-15
+  s_fe4c2a21f70351::t_48b31a06922303 5
+src/features/sidebar/__tests__/remote-status.test.ts
+  s_fe4c2a21f70351::t_d17bbdd5713fd4 18-28
+src-tauri/src/repository.rs
+  s_fe4c2a21f70351::t_0a33948aad1228 15-22
+src/features/projects/use-workspace.ts
+  s_fe4c2a21f70351::t_d7f4d983dba334 56-61,63,67-70,122,209
+  s_fe4c2a21f70351::t_0a33948aad1228 22,28,55,62,64,123,146,184-187,205-208,210,222,229-230
+docs/usage.md
+  s_fe4c2a21f70351::t_b7f42e83cf7d8a 35,37-39
+src/features/sidebar/remote-status.ts
+  s_fe4c2a21f70351::t_d17bbdd5713fd4 5,12-20
+src/features/sidebar/use-worktree-activity.ts
+  s_fe4c2a21f70351::t_0a33948aad1228 34
+src/features/logs/log-pane.tsx
+  s_fe4c2a21f70351::t_b7f42e83cf7d8a 85-92
+  s_fe4c2a21f70351::t_9f0865a9210952 93
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_fe4c2a21f70351::t_592d606e246212 454-457,464-468
+  s_fe4c2a21f70351::t_738a0a86a5a760 410,414,416
+  s_fe4c2a21f70351::t_d17bbdd5713fd4 371-375,377-383,392-403,408,411-413,423-440,449-453,469-481,486-494
+  s_fe4c2a21f70351::t_56941c814e25b6 415
+  s_fe4c2a21f70351::t_ccc09dce98169d 458-463
+  s_fe4c2a21f70351::t_d7f4d983dba334 376,384-391,404-407,409,417-422,441-448,482-485
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "22ee535f56037d64f45c75f74002268d7c504f49ca93550fdb426d8512a765af",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
