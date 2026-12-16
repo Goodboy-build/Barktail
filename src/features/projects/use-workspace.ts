@@ -9,7 +9,7 @@ import type { SavedWorkspace, WorktreeList, WorktreePreferenceChange } from '@/l
 
 import { useLogStreams } from '@/features/logs/use-log-streams'
 
-import { canOpen } from './project-types'
+import { canOpen, canRefreshAutomatically, needsReconnect } from './project-types'
 import { remoteHost } from './remote-path'
 import { createWorkspacePanes } from './workspace-panes'
 
@@ -21,7 +21,8 @@ async function refreshRepository(repository: Repository): Promise<Repository> {
       ...listing,
       sshUser: listing.sshUser ?? repository.sshUser,
       restoring: false,
-      unavailable: null
+      unavailable: null,
+      activityError: undefined
     }
   } catch (error) {
     return {
@@ -180,9 +181,24 @@ export function useWorkspace(suspendRefresh: boolean) {
     }))
   }
 
-  function refreshWorktrees(repositoryId?: string) {
-    const targets = repositoryId ? repositories.filter((entry) => entry.commonDir === repositoryId) : repositories
-    refreshRepositories(targets)
+  function remoteActivityFailed(repository: Repository, message: string) {
+    // A check started before removal or reconnection cannot take the new
+    // connection offline. Also discard any older focus refresh still running.
+    if (!repositories.includes(repository)) {
+      return
+    }
+
+    refreshes.current.delete(repository.commonDir)
+    setRepositories((current) => current.map((entry) => entry === repository
+      ? {
+        ...entry,
+        activityError: message
+      }
+      : entry))
+  }
+
+  function refreshWorktrees(repositoryId: string) {
+    refreshRepositories(repositories.filter((entry) => entry.commonDir === repositoryId))
   }
 
   function refreshRepositories(targets: Repository[]) {
@@ -194,6 +210,16 @@ export function useWorkspace(suspendRefresh: boolean) {
 
       const request = Symbol()
       refreshes.current.set(id, request)
+      const reconnect = needsReconnect(target)
+      if (reconnect) {
+        setRepositories((current) => current.map((entry) => entry === target
+          ? {
+            ...entry,
+            restoring: true
+          }
+          : entry))
+      }
+
       void runAction(async () => {
         try {
           const project = await refreshRepository(target)
@@ -208,7 +234,7 @@ export function useWorkspace(suspendRefresh: boolean) {
               await panes.stopMatching((worktree) => worktree.commonDir === id && !available.has(worktree.root))
             }
 
-            await panes.restoreRemote(project)
+            await panes.restoreRemote(project, reconnect)
           }
         } finally {
           if (refreshes.current.get(id) === request) {
@@ -219,8 +245,8 @@ export function useWorkspace(suspendRefresh: boolean) {
     }
   }
 
-  const refreshOnFocus = useEffectEvent(() => refreshWorktrees())
-  const restoreRemotes = useEffectEvent(() => refreshRepositories(repositories.filter((project) => project.restoring)))
+  const refreshOnFocus = useEffectEvent(() => refreshRepositories(repositories.filter(canRefreshAutomatically)))
+  const restoreRemotes = useEffectEvent(() => refreshRepositories(repositories.filter((project) => project.restoring && !needsReconnect(project))))
 
   useEffect(() => {
     if (suspendRefresh) {
@@ -251,6 +277,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     openSplit: (root: string, direction: SplitLayout) => void runAction(() => panes.split(root, direction)),
     pinWorktree,
     refreshWorktrees,
+    remoteActivityFailed,
     removeRepository,
     repositories,
     resizeSplit: (id: string, percent: number) => void runAction(() => panes.resize(id, percent)),

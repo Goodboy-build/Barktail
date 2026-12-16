@@ -781,6 +781,49 @@ function savedSplit() {
   }
 }
 
+test('only a manual reconnect restarts disconnected panes for that SSH project', async () => {
+  const { project, remote } = savedSplit()
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  for (const pane of ['remote', 'healthy']) {
+    invoke.mockImplementationOnce(async (_, args) => {
+      channels.set(pane, args.onUpdate.onmessage)
+      return structuredClone(remote)
+    })
+
+    await readers.start(pane, remote.root)
+  }
+
+  await readers.start('local', '/one')
+  const offline: TailUpdate = {
+    status: {
+      kind: 'unavailable',
+      message: 'SSH connection closed'
+    },
+    lines: []
+  }
+
+  channels.get('remote')!(offline)
+  channels.get('healthy')!(batch('still running'))
+  channels.get('local')!(offline)
+  const before = readers.getSnapshot()
+  invoke.mockClear()
+  await panes.restoreRemote(project)
+  expect(invoke).not.toHaveBeenCalled()
+
+  invoke.mockResolvedValueOnce(structuredClone(remote))
+  await panes.restoreRemote(project, true)
+  expect(invoke).toHaveBeenCalledTimes(1)
+  expect(invoke).toHaveBeenCalledWith('start_tail', expect.objectContaining({
+    pane: 'remote',
+    folder: remote.root
+  }))
+
+  expect(readers.getSnapshot().remote?.feed).not.toBe(before.remote?.feed)
+  expect(readers.getSnapshot().healthy).toBe(before.healthy)
+  expect(readers.getSnapshot().local).toBe(before.local)
+})
+
 test('opens local panes first and preserves pending SSH selections across layout saves', async () => {
   const { input, project, remote } = savedSplit()
   const readers = createLogReaders()

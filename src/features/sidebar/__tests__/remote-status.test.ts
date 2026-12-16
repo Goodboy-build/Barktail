@@ -1,10 +1,15 @@
 import { expect, test } from 'vitest'
 
+import { canRefreshAutomatically, needsReconnect } from '@/features/projects/project-types'
+
 import { remoteStatus } from '../remote-status'
 
 const project = {
+  name: 'Demo',
   commonDir: 'ssh://build-box/srv/app/.git',
   sshUser: 'dev',
+  initialRoot: null,
+  worktrees: [],
   unavailable: null
 }
 
@@ -63,4 +68,36 @@ test('distinguishes stale activity from an unavailable repository', () => {
     label: 'Repository unavailable',
     host: 'build-box'
   })
+})
+
+test('the status tooltip includes the full SSH diagnostic and failed checks pause automatic refreshes', () => {
+  const message = 'SSH exited with status 255.\nCheck your connection.'
+  for (const error of [{ unavailable: message }, { activityError: message }]) {
+    const offline = {
+      ...project,
+      ...error
+    }
+
+    expect(remoteStatus(offline, true)?.description).toBe(message)
+    expect(needsReconnect(offline)).toBe(true)
+    expect(canRefreshAutomatically(offline)).toBe(false)
+  }
+})
+
+test('healthy SSH projects and unavailable local repositories still refresh on focus', () => {
+  const local = {
+    ...project,
+    commonDir: '/srv/app/.git',
+    unavailable: 'Drive disconnected'
+  }
+
+  for (const repository of [local, project]) {
+    expect(needsReconnect(repository)).toBe(false)
+    expect(canRefreshAutomatically(repository)).toBe(true)
+  }
+
+  expect(canRefreshAutomatically({
+    ...project,
+    restoring: true
+  })).toBe(false)
 })

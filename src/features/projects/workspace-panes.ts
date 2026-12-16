@@ -128,7 +128,15 @@ export function createWorkspacePanes(readers: LogReaders) {
     }
   }
 
-  async function restoreRemote(project: Repository) {
+  async function restoreRemote(project: Repository, reconnect = false) {
+    if (reconnect) {
+      await readers.reconcile(async (worktree, status) => {
+        if (worktree.commonDir === project.commonDir && status?.kind === 'unavailable' && hasRoot(project, worktree.root)) {
+          return 'restart'
+        }
+      })
+    }
+
     if (deferred.get('first') === null) {
       const first = project.worktrees.find(canOpen)
       if (first) {

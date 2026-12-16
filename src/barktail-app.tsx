@@ -213,6 +213,7 @@ export function App() {
                 onSettings={openLogSettings}
                 onWorktreeSettings={openLogSettings}
                 onRefresh={workspace.refreshWorktrees}
+                onRemoteActivityFailed={workspace.remoteActivityFailed}
                 onRemove={workspace.removeRepository}
               />
               <WorkspaceLayout

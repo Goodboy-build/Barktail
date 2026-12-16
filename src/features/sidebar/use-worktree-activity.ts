@@ -4,7 +4,9 @@ import { invoke } from '@tauri-apps/api/core'
 import type { ActivityByRoot, WorktreeActivity } from './sidebar-types'
 import type { Repository } from '@/features/projects/project-types'
 
-const REFRESH_INTERVAL_MS = 10_000
+import { canRefreshAutomatically } from '@/features/projects/project-types'
+import { remoteHost } from '@/features/projects/remote-path'
+
 // A Git call that never answers must not hold back every later refresh.
 const READ_TIMEOUT_MS = 30_000
 // Bound the first read so a slow repository can't hold up the workspace.
@@ -18,12 +20,37 @@ type ActivityState = {
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number) {
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('Git took too long to answer')), timeoutMs)
-    promise.then(resolve, reject).finally(() => window.clearTimeout(timer))
+    const timer = setTimeout(() => reject(new Error('Git took too long to answer')), timeoutMs)
+    promise.then(resolve, reject).finally(() => clearTimeout(timer))
   })
 }
 
-export function useWorktreeActivity(repositories: Repository[]) {
+export function createActivityLookup() {
+  // Each successful listing supplies a new repository object. Reuse its check
+  // when another project finishes refreshing, even if this read is still pending.
+  const checks = new WeakMap<Repository, Promise<WorktreeActivity[]>>()
+  return (repository: Repository, firstRead: boolean) => {
+    if (repository.unavailable || !canRefreshAutomatically(repository)) {
+      return null
+    }
+
+    const existing = checks.get(repository)
+    if (existing) {
+      return existing
+    }
+
+    const check = withTimeout(
+      invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }),
+      firstRead ? FIRST_READ_TIMEOUT_MS : READ_TIMEOUT_MS
+    )
+
+    checks.set(repository, check)
+    return check
+  }
+}
+
+export function useWorktreeActivity(repositories: Repository[], onRemoteFailure: (repository: Repository, message: string) => void) {
+  const [lookup] = useState(createActivityLookup)
   const [state, setState] = useState<ActivityState>({
     loaded: false,
     activity: {},
@@ -31,63 +58,53 @@ export function useWorktreeActivity(repositories: Repository[]) {
   })
 
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
-  const available = repositories.filter((repository) => !repository.restoring && !repository.unavailable)
-  const worktreeKey = available
-    .map(({ commonDir, worktrees }) => [commonDir, ...worktrees.map((entry) => entry.root)].join('\n'))
-    .join('\0')
-
-  const read = useEffectEvent(() => Promise.all(available.map(async (repository) => ({
-    repository,
-    entries: await withTimeout(
-      invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }),
-      state.loaded ? READ_TIMEOUT_MS : FIRST_READ_TIMEOUT_MS
-    ).catch(() => null)
-  }))))
+  const read = useEffectEvent((repository: Repository) => lookup(repository, !state.loaded))
+  const reportFailure = useEffectEvent(onRemoteFailure)
 
   useEffect(() => {
     let cancelled = false
-    let reading = false
 
-    async function refresh() {
-      if (reading || document.hidden) {
+    async function check(repository: Repository) {
+      try {
+        return {
+          repository,
+          entries: await read(repository)
+        }
+      } catch (error) {
+        if (!cancelled && remoteHost(repository.commonDir)) {
+          reportFailure(repository, String(error))
+        }
+
+        return {
+          repository,
+          entries: null
+        }
+      }
+    }
+
+    void Promise.all(repositories.map(check)).then((next) => {
+      if (cancelled) {
         return
       }
 
-      reading = true
-      try {
-        const next = await read()
-        if (cancelled) {
-          return
-        }
+      setState((previous) => ({
+        loaded: true,
+        activity: Object.fromEntries(next.flatMap(({ repository, entries }) => entries
+          ? entries.map((entry) => [entry.root, entry])
+          : repository.worktrees.flatMap((entry) => {
+            const known = previous.activity[entry.root]
+            return known ? [[entry.root, known]] : []
+          }))),
+        failed: next.flatMap(({ repository, entries }) => entries || remoteHost(repository.commonDir) ? [] : [repository.commonDir])
+      }))
 
-        setState((previous) => ({
-          loaded: true,
-          activity: Object.fromEntries(next.flatMap(({ repository, entries }) => entries
-            ? entries.map((entry) => [entry.root, entry])
-            : repository.worktrees.flatMap((entry) => {
-              const known = previous.activity[entry.root]
-              return known ? [[entry.root, known]] : []
-            }))),
-          failed: next.flatMap(({ repository, entries }) => entries ? [] : [repository.commonDir])
-        }))
+      setCheckedAt(Date.now())
+    })
 
-        setCheckedAt(Date.now())
-      } finally {
-        reading = false
-      }
-    }
-
-    void refresh()
-    const timer = window.setInterval(refresh, REFRESH_INTERVAL_MS)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', refresh)
     }
-  }, [worktreeKey])
+  }, [repositories])
 
   return {
     ...state,

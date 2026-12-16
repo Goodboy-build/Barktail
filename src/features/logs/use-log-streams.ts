@@ -427,7 +427,7 @@ export function createLogReaders() {
 
   // Include pending starts and check the actual selection when each pane
   // reaches this operation, rather than a stale render-time selection.
-  async function reconcile(decide: (worktree: Worktree) => Promise<'restart' | 'stop' | undefined>) {
+  async function reconcile(decide: (worktree: Worktree, status: TailStatus | null) => Promise<'restart' | 'stop' | undefined>) {
     const ids = new Set([...Object.keys(streams.getSnapshot()), ...pending.keys()])
     const results = await Promise.allSettled([...ids].map((pane) => enqueue(pane, async () => {
       const current = streams.getSnapshot()[pane]
@@ -435,7 +435,7 @@ export function createLogReaders() {
         return
       }
 
-      const action = await decide(current.worktree)
+      const action = await decide(current.worktree, current.feed.getSnapshot().status)
       if (action === 'restart') {
         await startReader(pane, current.worktree.root, { restart: current })
       } else if (action === 'stop') {

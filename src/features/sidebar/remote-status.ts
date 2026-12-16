@@ -2,7 +2,7 @@ import type { Repository } from '@/features/projects/project-types'
 
 import { remotePathDetails } from '@/features/projects/remote-path'
 
-export function remoteStatus(repository: Pick<Repository, 'commonDir' | 'sshUser' | 'unavailable' | 'restoring'>, unreadable: boolean) {
+export function remoteStatus(repository: Pick<Repository, 'commonDir' | 'sshUser' | 'unavailable' | 'restoring' | 'activityError'>, unreadable: boolean) {
   const location = remotePathDetails(repository.commonDir, repository.sshUser)
   if (!location) {
     return null
@@ -23,16 +23,16 @@ export function remoteStatus(repository: Pick<Repository, 'commonDir' | 'sshUser
       host,
       color: 'bg-(--error)',
       label: 'Repository unavailable',
-      description: 'Barktail couldn’t list the worktrees over SSH. Refresh worktrees to retry.'
+      description: repository.unavailable
     }
   }
 
-  if (unreadable) {
+  if (repository.activityError || unreadable) {
     return {
       host,
       color: 'bg-(--warning)',
       label: 'Activity unavailable',
-      description: 'The last activity check failed. Git status and log times may be out of date.'
+      description: repository.activityError ?? 'The last activity check failed. Git status and log times may be out of date.'
     }
   }
 

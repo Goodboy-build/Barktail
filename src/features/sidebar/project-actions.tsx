@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button'
 interface ProjectActionsProps {
   name: string
   busy: boolean
+  reconnect: boolean
   onSettings: () => void
   onRefresh: () => void
   onRemove: () => void
 }
 
-export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: ProjectActionsProps) {
+export function ProjectActions({ name, busy, reconnect, onSettings, onRefresh, onRemove }: ProjectActionsProps) {
   const itemClass = 'cursor-default rounded-md px-2 py-1.5 text-xs outline-none data-highlighted:bg-accent'
 
   return (
@@ -43,7 +44,7 @@ export function ProjectActions({ name, busy, onSettings, onRefresh, onRemove }: 
             <Menu.Item
               className={itemClass}
               onClick={onRefresh}
-            >Refresh worktrees</Menu.Item>
+            >{reconnect ? 'Reconnect' : 'Refresh worktrees'}</Menu.Item>
             <Menu.Item
               className={itemClass}
               onClick={onRemove}

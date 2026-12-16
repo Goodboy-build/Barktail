@@ -6,6 +6,8 @@ Barktail follows log files for Git worktrees on your Mac and on remote devices o
 
 Click **Add repository…** and choose any Git checkout. The sidebar button defaults to **Local folder**. Use the arrow beside it to switch between **Local folder** and **Remote via SSH**, then click the main button to open the selected picker. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
+When you switch back to Barktail, the sidebar refreshes worktrees and activity. To pick up a new worktree while Barktail stays in front, choose **Refresh worktrees** from the project menu. Live log streams keep updating between sidebar refreshes.
+
 When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window.
 
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
@@ -32,13 +34,13 @@ The agent runs as your SSH user for the duration of a request or live log stream
 2. Click **Add via SSH…** on the empty screen. In the sidebar, first choose **Remote via SSH** from the arrow menu, then click **Add via SSH…**. Enter the same SSH destination. Leave **Remote folder** blank and choose **Browse** to start in your remote home directory, or enter a path such as `~/src/my-app` or `/srv/my-app`.
 3. Choose **Add repository**. Barktail opens that checkout and lists the repository’s other worktrees under the SSH destination in the sidebar. Select another worktree or open it in a split alongside local logs.
 
-Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host and status. Grey means Barktail is connecting. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
+Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host, status and any error details. Grey means Barktail is connecting. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
 
 Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. For an alias, Barktail remembers the last known account for display while the device is offline. It still uses your SSH configuration to connect.
 
 At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
 
-If a device is offline, choose **Refresh worktrees** when it’s available again. Select the worktree again to restart a disconnected log stream.
+If an SSH worktree or activity check fails, Barktail skips that project when you switch back to the app. Click the **Reconnect** icon just left of the **…** menu to retry and restart disconnected panes for that project. You can also choose **Reconnect** in the menu. Reopening Barktail checks saved SSH projects again. If only a log stream disconnects, select its worktree again to restart it.
 
 If you see **No route to host** for a nearby device, check the network or VPN connection. macOS can [allow Terminal to connect independently of Barktail](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Check **System Settings → Privacy & Security → Local Network** for Barktail, then retry **Browse**.
 

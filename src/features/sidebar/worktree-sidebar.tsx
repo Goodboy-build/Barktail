@@ -31,6 +31,7 @@ interface WorktreeSidebarProps {
   onSettings: (repository: Repository) => void
   onWorktreeSettings: (repository: Repository, root: string) => void
   onRefresh: (repositoryId: string) => void
+  onRemoteActivityFailed: (repository: Repository, message: string) => void
   onRemove: (repositoryId: string) => void
 }
 
@@ -51,9 +52,10 @@ export function WorktreeSidebar({
   onSettings,
   onWorktreeSettings,
   onRefresh,
+  onRemoteActivityFailed,
   onRemove
 }: WorktreeSidebarProps) {
-  const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories)
+  const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories, onRemoteActivityFailed)
   const { placement, holdHandlers } = useHeldPlacement(activity, checkedAt)
   const [rowTooltip] = useState(() => createTooltipHandle<WorktreeDetails>())
 
@@ -85,7 +87,7 @@ export function WorktreeSidebar({
                     preferences={worktreePreferences[commonDir]}
                     activity={activity}
                     placement={placement}
-                    unreadable={!!repository.unavailable || failed.includes(commonDir)}
+                    unreadable={!!repository.unavailable || !!repository.activityError || failed.includes(commonDir)}
                     now={checkedAt}
                     tooltip={rowTooltip}
                     selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}

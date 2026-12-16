@@ -1,4 +1,4 @@
-import { FolderGit2, Server } from 'lucide-react'
+import { FolderGit2, RefreshCw, Server } from 'lucide-react'
 
 import type { ActivityByRoot, Placement } from './sidebar-types'
 import type { SplitLayout } from '@/features/logs/log-types'
@@ -6,6 +6,7 @@ import type { Repository, WorktreeEntry, WorktreePreferences } from '@/features/
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
+import { needsReconnect } from '@/features/projects/project-types'
 import { projectLocationLabel } from '@/features/projects/remote-path'
 import { cn } from '@/lib/utils'
 
@@ -57,6 +58,8 @@ export function ProjectSection({
 }: ProjectSectionProps) {
   const { commonDir, name, worktrees, unavailable } = repository
   const remote = remoteStatus(repository, unreadable)
+  const reconnect = needsReconnect(repository)
+  const reconnectLabel = repository.restoring ? 'Connecting…' : 'Reconnect'
   const projectLabel = projectLocationLabel(name, remote?.host ?? null)
   const ProjectIcon = remote ? Server : FolderGit2
   const { pinned, recent, other } = groupWorktrees(worktrees, preferences, placement)
@@ -109,47 +112,57 @@ export function ProjectSection({
               <TooltipContent
                 side='right'
                 sideOffset={6}
-                className='grid max-w-60 gap-1 py-2'
+                className='grid max-w-[min(22rem,var(--available-width,100vw))] gap-1 py-2 wrap-anywhere'
               >
                 <span className='font-semibold'>{remote.label}</span>
                 <span className='font-mono wrap-anywhere'>{remote.host}</span>
-                <span className='text-background/75'>{remote.description}</span>
+                <span className='max-h-[min(18rem,60vh)] overflow-y-auto whitespace-pre-line text-background/75'>{remote.description}</span>
               </TooltipContent>
             </Tooltip>
           )}
         </div>
-        <ProjectActions
-          name={projectLabel}
-          busy={busy}
-          onSettings={onSettings}
-          onRefresh={onRefresh}
-          onRemove={onRemove}
-        />
+        <div className='flex shrink-0 items-center gap-1'>
+          {reconnect && (
+            <Tooltip>
+              <TooltipTrigger
+                render={(
+                  <Button
+                    variant='ghost'
+                    size='icon'
+                    disabled={busy || repository.restoring}
+                    focusableWhenDisabled
+                  />
+                )}
+                aria-label={reconnectLabel}
+                className='text-muted-foreground aria-disabled:opacity-50'
+                onClick={onRefresh}
+              >
+                <RefreshCw
+                  aria-hidden='true'
+                  className={cn(repository.restoring && 'motion-safe:animate-spin')}
+                />
+              </TooltipTrigger>
+              <TooltipContent side='bottom'>{reconnectLabel}</TooltipContent>
+            </Tooltip>
+          )}
+          <ProjectActions
+            name={projectLabel}
+            busy={busy || (reconnect && !!repository.restoring)}
+            reconnect={reconnect}
+            onSettings={onSettings}
+            onRefresh={onRefresh}
+            onRemove={onRemove}
+          />
+        </div>
       </div>
-      {unavailable && (remote
-        ? (
-          <div className='notice mx-1 mb-1 grid gap-1 px-2 py-1.5 text-xs'>
-            <p
-              className='max-h-24 overflow-auto whitespace-pre-line'
-              role='status'
-              tabIndex={0}
-            >{unavailable}</p>
-            <Button
-              className='h-7 justify-self-start px-2 text-xs text-foreground'
-              variant='ghost'
-              disabled={busy}
-              onClick={onRefresh}
-            >Refresh worktrees</Button>
-          </div>
-        )
-        : (
-          <p
-            className='px-1 text-xs text-muted-foreground'
-            title={unavailable}
-          >
-            Repository unavailable
-          </p>
-        ))}
+      {unavailable && !remote && (
+        <p
+          className='px-1 text-xs text-muted-foreground'
+          title={unavailable}
+        >
+          Repository unavailable
+        </p>
+      )}
       {pinned.length > 0 && (
         <WorktreeGroup
           label='Pinned'
