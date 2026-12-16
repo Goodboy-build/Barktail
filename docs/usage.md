@@ -10,6 +10,8 @@ When you switch back to Barktail, the sidebar refreshes worktrees and activity. 
 
 When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window.
 
+Scrollbars fade in when you hover over a scrollable area and fade out when you leave. The sidebar scrollbar sits over the right edge so project names keep the full width of the list. With macOS **Reduce Motion** enabled, scrollbars appear and disappear immediately.
+
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
 
 Each worktree shows how long ago its logs changed. Its icon color shows the Git state, and hovering over it shows the details:

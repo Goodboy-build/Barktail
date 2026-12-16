@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @source not "../website";
 
+/* WebKit can animate a color inherited from the scroller, but ignores transitions on the thumb. */
+@property --scrollbar-thumb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 @theme inline {
   /* The 8px workspace inset plus half a header centers the macOS controls at 26px. */
   --spacing-titlebar: 36px;
@@ -61,7 +68,7 @@
     @apply font-mono text-primary;
   }
 
-  /* With scroll bars always shown, the macOS default is wide and light against the dark panes. */
+  /* Keep the same gutter on hover so wrapped lines and virtual rows stay put. */
   ::-webkit-scrollbar {
     width: 11px;
     height: 11px;
@@ -77,7 +84,17 @@
     min-height: 36px;
     border: 2px solid transparent;
     border-radius: 9999px;
-    background: var(--input) padding-box;
+    background: var(--scrollbar-thumb) padding-box;
+  }
+
+  :where(.log-viewport, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+    @apply motion-safe:transition-[--scrollbar-thumb];
+    /* Nested scroll areas reveal their own thumbs independently. */
+    --scrollbar-thumb: transparent;
+
+    &:hover {
+      --scrollbar-thumb: var(--input);
+    }
   }
 }
 
@@ -108,9 +125,9 @@
     &[data-active='false'] {
       @apply opacity-60;
 
-      /* Keep the scroll thumb visible when the entire pane is dimmed. */
-      .log-viewport::-webkit-scrollbar-thumb {
-        background-color: var(--muted-foreground);
+      /* Give the hovered thumb extra contrast in a dimmed pane. */
+      .log-viewport:hover {
+        --scrollbar-thumb: var(--muted-foreground);
       }
     }
   }

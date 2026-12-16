@@ -104,6 +104,7 @@ The Rust structs and enums define the payloads shared by Tauri and React. Follow
 ## Smoke checks
 
 - Add a repository through its main checkout and a linked worktree. Confirm that both point to the same project in the sidebar.
+- Hover over a long sidebar list and then a log pane. Check that the scrollbars fade in and out without moving the content. Drag the sidebar thumb and confirm the project names keep the same width. With **Reduce Motion** enabled, check that the scrollbars appear and disappear immediately.
 - Set one default log directory and confirm that each checkout reads its own files. Override and reset the path for one worktree.
 - Append lines to multiple files and verify their source names and ANSI colors. Rotate or truncate a file and confirm that new lines still arrive.
 - Search and filter files while logs arrive. Toggle wrapping and follow mode, then expand a structured entry and copy its JSON. Leave the entry expanded, click **Follow latest** after scrolling up, and check that new lines stay visible as the entry scrolls out of view. Shrink the pane and confirm the newest line stays visible.

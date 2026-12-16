@@ -57,7 +57,7 @@ function DropdownMenuContent({
           data-slot='dropdown-menu-content'
           className={cn(
             'popover-surface z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-card p-1 text-foreground shadow-md ring-1 ring-foreground/10 outline-none data-closed:overflow-hidden',
-            'motion-safe:transition-[opacity,scale] motion-safe:duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0',
+            'motion-safe:transition-[opacity,scale,--scrollbar-thumb] motion-safe:duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0',
             className
           )}
           {...props}

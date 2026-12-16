@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ScrollArea } from '@base-ui/react/scroll-area'
 
 import type { WorktreeDetails } from './worktree-status'
 import type { SplitLayout } from '@/features/logs/log-types'
@@ -73,37 +74,51 @@ export function WorktreeSidebar({
       {loaded
         ? (
           <>
-            <nav
-              className='min-h-0 flex-1 divide-y divide-border overflow-y-auto px-2'
-              aria-label='Projects and worktrees'
+            <ScrollArea.Root
+              className='min-h-0 flex-1'
               {...holdHandlers}
             >
-              {repositories.map((repository) => {
-                const { commonDir } = repository
-                return (
-                  <ProjectSection
-                    key={commonDir}
-                    repository={repository}
-                    preferences={worktreePreferences[commonDir]}
-                    activity={activity}
-                    placement={placement}
-                    unreadable={!!repository.unavailable || !!repository.activityError || failed.includes(commonDir)}
-                    now={checkedAt}
-                    tooltip={rowTooltip}
-                    selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
-                    busy={busy}
-                    onSelect={(root) => onSelect(commonDir, root)}
-                    onRename={(entry) => onRename(commonDir, entry)}
-                    onPin={(root, pinned) => onPin(commonDir, root, pinned)}
-                    onSplit={onSplit}
-                    onSettings={() => onSettings(repository)}
-                    onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
-                    onRefresh={() => onRefresh(commonDir)}
-                    onRemove={() => onRemove(commonDir)}
-                  />
-                )
-              })}
-            </nav>
+              <ScrollArea.Viewport
+                render={<nav />}
+                aria-label='Projects and worktrees'
+                className='h-full'
+                style={{ overflowX: 'hidden' }}
+              >
+                <ScrollArea.Content
+                  className='divide-y divide-border px-2'
+                  style={{ minWidth: 0 }}
+                >
+                  {repositories.map((repository) => {
+                    const { commonDir } = repository
+                    return (
+                      <ProjectSection
+                        key={commonDir}
+                        repository={repository}
+                        preferences={worktreePreferences[commonDir]}
+                        activity={activity}
+                        placement={placement}
+                        unreadable={!!repository.unavailable || !!repository.activityError || failed.includes(commonDir)}
+                        now={checkedAt}
+                        tooltip={rowTooltip}
+                        selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
+                        busy={busy}
+                        onSelect={(root) => onSelect(commonDir, root)}
+                        onRename={(entry) => onRename(commonDir, entry)}
+                        onPin={(root, pinned) => onPin(commonDir, root, pinned)}
+                        onSplit={onSplit}
+                        onSettings={() => onSettings(repository)}
+                        onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
+                        onRefresh={() => onRefresh(commonDir)}
+                        onRemove={() => onRemove(commonDir)}
+                      />
+                    )
+                  })}
+                </ScrollArea.Content>
+              </ScrollArea.Viewport>
+              <ScrollArea.Scrollbar className='w-2 px-px py-0.5 opacity-0 motion-safe:transition-opacity data-hovering:opacity-100'>
+                <ScrollArea.Thumb className='rounded-full bg-input' />
+              </ScrollArea.Scrollbar>
+            </ScrollArea.Root>
             <WorktreeTooltip handle={rowTooltip} />
           </>
         )
