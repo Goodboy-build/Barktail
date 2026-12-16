@@ -9,7 +9,7 @@ import { remoteHost } from '@/features/projects/remote-path'
 
 // A Git call that never answers must not hold back every later refresh.
 const READ_TIMEOUT_MS = 30_000
-// Bound the first read so a slow repository can't hold up the workspace.
+// Only local repositories block startup. SSH checks may need to install an agent.
 const FIRST_READ_TIMEOUT_MS = 5_000
 
 type ActivityState = {
@@ -41,7 +41,7 @@ export function createActivityLookup() {
 
     const check = withTimeout(
       invoke<WorktreeActivity[]>('worktree_activity', { commonDir: repository.commonDir }),
-      firstRead ? FIRST_READ_TIMEOUT_MS : READ_TIMEOUT_MS
+      firstRead && !remoteHost(repository.commonDir) ? FIRST_READ_TIMEOUT_MS : READ_TIMEOUT_MS
     )
 
     checks.set(repository, check)

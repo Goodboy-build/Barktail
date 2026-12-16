@@ -129,12 +129,14 @@ export function createWorkspacePanes(readers: LogReaders) {
   }
 
   async function restoreRemote(project: Repository, reconnect = false) {
+    const starts: Promise<void>[] = []
     if (reconnect) {
-      await readers.reconcile(async (worktree, status) => {
+      // An existing reader that cannot restart must not block other saved panes.
+      starts.push(readers.reconcile(async (worktree, status) => {
         if (worktree.commonDir === project.commonDir && status?.kind === 'unavailable' && hasRoot(project, worktree.root)) {
           return 'restart'
         }
-      })
+      }))
     }
 
     if (deferred.get('first') === null) {
@@ -147,7 +149,6 @@ export function createWorkspacePanes(readers: LogReaders) {
       }
     }
 
-    const starts: Promise<void>[] = []
     for (const [pane, selection] of deferred) {
       if (selection?.commonDir !== project.commonDir || readers.isPending(pane)) {
         continue
@@ -161,7 +162,11 @@ export function createWorkspacePanes(readers: LogReaders) {
       starts.push(readers.start(pane, selection.root, selection).finally(() => deferred.delete(pane)))
     }
 
-    await Promise.all(starts)
+    const results = await Promise.allSettled(starts)
+    const failure = results.find((result) => result.status === 'rejected')
+    if (failure) {
+      throw failure.reason
+    }
   }
 
   async function refreshDirectories(commonDir: string, root: string | null, saved: LogSettings) {

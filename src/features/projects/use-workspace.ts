@@ -43,7 +43,7 @@ export function useWorkspace(suspendRefresh: boolean) {
   const [starting, setStarting] = useState(true)
   const [dialogBusy, setDialogBusy] = useState(false)
   const [error, setError] = useState('')
-  const refreshes = useRef(new Map<string, symbol>())
+  const refreshes = useRef(new Map<string, { target: Repository, manual: boolean }>())
 
   useEffect(() => {
     let cancelled = false
@@ -184,11 +184,15 @@ export function useWorkspace(suspendRefresh: boolean) {
   function remoteActivityFailed(repository: Repository, message: string) {
     // A check started before removal or reconnection cannot take the new
     // connection offline. Also discard any older focus refresh still running.
-    if (!repositories.includes(repository)) {
+    const request = refreshes.current.get(repository.commonDir)
+    if (!repositories.includes(repository) || (request?.target === repository && request.manual)) {
       return
     }
 
-    refreshes.current.delete(repository.commonDir)
+    if (request?.target === repository) {
+      refreshes.current.delete(repository.commonDir)
+    }
+
     setRepositories((current) => current.map((entry) => entry === repository
       ? {
         ...entry,
@@ -198,17 +202,24 @@ export function useWorkspace(suspendRefresh: boolean) {
   }
 
   function refreshWorktrees(repositoryId: string) {
-    refreshRepositories(repositories.filter((entry) => entry.commonDir === repositoryId))
+    refreshRepositories(repositories.filter((entry) => entry.commonDir === repositoryId), true)
   }
 
-  function refreshRepositories(targets: Repository[]) {
+  function refreshRepositories(targets: Repository[], manual = false) {
     for (const target of targets) {
       const id = target.commonDir
-      if (refreshes.current.has(id)) {
+      const current = refreshes.current.get(id)
+      if (current) {
+        // A user can request a refresh while a focus refresh is already pending.
+        current.manual ||= manual
         continue
       }
 
-      const request = Symbol()
+      const request = {
+        target,
+        manual
+      }
+
       refreshes.current.set(id, request)
       const reconnect = needsReconnect(target)
       if (reconnect) {

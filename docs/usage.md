@@ -42,7 +42,7 @@ Use the same SSH destination each time. Barktail saves projects, log paths and p
 
 At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
 
-If an SSH worktree or activity check fails, Barktail skips that project when you switch back to the app. Click the **Reconnect** icon just left of the **…** menu to retry and restart disconnected panes for that project. You can also choose **Reconnect** in the menu. Reopening Barktail checks saved SSH projects again. If only a log stream disconnects, select its worktree again to restart it.
+If an SSH worktree or activity check fails, Barktail skips that project when you switch back to the app. Focus the project’s status dot and use the up and down arrow keys to scroll through a long error. Click the **Reconnect** icon just left of the **…** menu to retry and restart disconnected panes for that project. You can also choose **Reconnect** in the menu. Reopening Barktail checks saved SSH projects again. If only a log stream disconnects, select its worktree again to restart it.
 
 If you see **No route to host** for a nearby device, check the network or VPN connection. macOS can [allow Terminal to connect independently of Barktail](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Check **System Settings → Privacy & Security → Local Network** for Barktail, then retry **Browse**.
 

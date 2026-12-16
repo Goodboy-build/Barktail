@@ -62,3 +62,21 @@ test('a failed activity check stays paused until a fresh listing succeeds', asyn
   await expect(read({ ...remote }, false)).resolves.toEqual([])
   expect(invoke).toHaveBeenCalledTimes(2)
 })
+
+test('a first SSH activity check can outlast the local startup timeout', async () => {
+  vi.useFakeTimers()
+  try {
+    const read = createActivityLookup()
+    invoke.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve([]), 6_000)))
+    const result = expect(read(remote, true)).resolves.toEqual([])
+    const local = expect(read({
+      ...remote,
+      commonDir: '/demo/.git'
+    }, true)).rejects.toThrow('Git took too long')
+
+    await vi.advanceTimersByTimeAsync(6_000)
+    await Promise.all([result, local])
+  } finally {
+    vi.useRealTimers()
+  }
+})

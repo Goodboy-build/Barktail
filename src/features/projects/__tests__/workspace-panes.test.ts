@@ -824,6 +824,19 @@ test('only a manual reconnect restarts disconnected panes for that SSH project',
   expect(readers.getSnapshot().local).toBe(before.local)
 })
 
+test('a failed reconnect still opens deferred panes and reports the restart error', async () => {
+  const { input, project, remote } = savedSplit()
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  await panes.restore(input)
+  vi.spyOn(readers, 'reconcile').mockRejectedValueOnce(new Error('Restart failed'))
+  invoke.mockResolvedValueOnce(structuredClone(remote))
+
+  await expect(panes.restoreRemote(project, true)).rejects.toThrow('Restart failed')
+  expect(readers.getSnapshot().remote?.worktree.root).toBe(remote.root)
+  expect(readers.getSnapshot().local?.worktree.root).toBe('/one')
+})
+
 test('opens local panes first and preserves pending SSH selections across layout saves', async () => {
   const { input, project, remote } = savedSplit()
   const readers = createLogReaders()

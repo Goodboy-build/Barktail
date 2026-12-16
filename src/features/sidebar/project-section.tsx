@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { FolderGit2, RefreshCw, Server } from 'lucide-react'
 
 import type { ActivityByRoot, Placement } from './sidebar-types'
@@ -58,6 +59,7 @@ export function ProjectSection({
 }: ProjectSectionProps) {
   const { commonDir, name, worktrees, unavailable } = repository
   const remote = remoteStatus(repository, unreadable)
+  const remoteDescription = useRef<HTMLSpanElement>(null)
   const reconnect = needsReconnect(repository)
   const reconnectLabel = repository.restoring ? 'Connecting…' : 'Reconnect'
   const projectLabel = projectLocationLabel(name, remote?.host ?? null)
@@ -105,6 +107,14 @@ export function ProjectSection({
                 role='img'
                 tabIndex={0}
                 aria-label={remote.host + ', ' + remote.label}
+                onKeyDown={(event) => {
+                  // Tab can dismiss the tooltip, so allow scrolling from its trigger.
+                  const description = remoteDescription.current
+                  if (description && description.scrollHeight > description.clientHeight && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+                    event.preventDefault()
+                    description.scrollBy(0, event.key === 'ArrowDown' ? 36 : -36)
+                  }
+                }}
                 className='grid size-6 shrink-0 cursor-help place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring'
               >
                 <span className={cn('size-2 rounded-full', remote.color)} />
@@ -116,7 +126,11 @@ export function ProjectSection({
               >
                 <span className='font-semibold'>{remote.label}</span>
                 <span className='font-mono wrap-anywhere'>{remote.host}</span>
-                <span className='max-h-[min(18rem,60vh)] overflow-y-auto whitespace-pre-line text-background/75'>{remote.description}</span>
+                <span
+                  ref={remoteDescription}
+                  tabIndex={0}
+                  className='max-h-[min(18rem,60vh)] overflow-y-auto whitespace-pre-line text-background/75'
+                >{remote.description}</span>
               </TooltipContent>
             </Tooltip>
           )}
