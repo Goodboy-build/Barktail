@@ -2,8 +2,8 @@
 @source not "../website";
 
 @theme inline {
-  /* Match the traffic light inset in tauri.conf.json. */
-  --spacing-titlebar: 50px;
+  /* The 8px workspace inset plus half a header centers the macOS controls at 26px. */
+  --spacing-titlebar: 36px;
   --color-frame: var(--frame);
   --color-gold: #ffb452;
   --color-background: var(--background);
