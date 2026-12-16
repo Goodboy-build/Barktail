@@ -5,12 +5,13 @@ import { FolderOpen } from 'lucide-react'
 import type { LogSettings, SettingsChanges } from './use-log-settings'
 
 import { Button } from '@/components/ui/button'
-import { remoteHost } from '@/features/projects/remote-path'
+import { projectLocationLabel, remotePathDetails } from '@/features/projects/remote-path'
 
 interface LogDirectorySettingsProps {
   settings: LogSettings
   repositoryId: string
   repositoryName: string
+  sshUser: string | null
   worktreeRoot?: string
   busy: boolean
   error: string
@@ -20,10 +21,10 @@ interface LogDirectorySettingsProps {
 
 const inputClass = 'h-9 min-w-0 w-full rounded-md border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-export function LogDirectorySettings({ settings, repositoryId, repositoryName, worktreeRoot, busy, error, onClose, onSave }: LogDirectorySettingsProps) {
+export function LogDirectorySettings({ settings, repositoryId, repositoryName, sshUser, worktreeRoot, busy, error, onClose, onSave }: LogDirectorySettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const host = remoteHost(repositoryId)
-  const projectLabel = host ? repositoryName + ' on ' + host : repositoryName
+  const remote = remotePathDetails(repositoryId, sshUser)
+  const projectLabel = projectLocationLabel(repositoryName, remote?.host ?? null)
   const savedDirectory = worktreeRoot ? settings.overrideDirectory ?? '' : settings.defaultDirectory
   const [directory, setDirectory] = useState(savedDirectory)
   const [picking, setPicking] = useState(false)
@@ -32,7 +33,7 @@ export function LogDirectorySettings({ settings, repositoryId, repositoryName, w
 
   let directoryHelp = 'Enter a path relative to the root of each worktree.'
   if (worktreeRoot) {
-    directoryHelp = host
+    directoryHelp = remote
       ? 'Enter a worktree-relative path such as tmp/logs or an absolute path on the remote host such as /var/log/my-app.'
       : 'Enter a worktree-relative path or choose an absolute folder.'
   }
@@ -118,7 +119,7 @@ export function LogDirectorySettings({ settings, repositoryId, repositoryName, w
               required={!worktreeRoot}
               spellCheck={false}
             />
-            {worktreeRoot && !host && (
+            {worktreeRoot && !remote && (
               <Button
                 variant='ghost'
                 size='icon'

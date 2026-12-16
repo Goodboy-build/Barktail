@@ -6,6 +6,7 @@ import type { Repository, WorktreeEntry, WorktreePreferences } from '@/features/
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
+import { projectLocationLabel } from '@/features/projects/remote-path'
 import { cn } from '@/lib/utils'
 
 import { OtherWorktrees } from './other-worktrees'
@@ -56,7 +57,7 @@ export function ProjectSection({
 }: ProjectSectionProps) {
   const { commonDir, name, worktrees, unavailable } = repository
   const remote = remoteStatus(repository, unreadable)
-  const projectLabel = remote ? name + ' on ' + remote.host : name
+  const projectLabel = projectLocationLabel(name, remote?.host ?? null)
   const ProjectIcon = remote ? Server : FolderGit2
   const { pinned, recent, other } = groupWorktrees(worktrees, preferences, placement)
   const groupCount = [pinned, recent, other].filter((entries) => entries.length > 0).length
@@ -92,6 +93,7 @@ export function ProjectSection({
           <h2
             className='truncate text-sm font-semibold'
             title={commonDir}
+            aria-label={remote ? projectLabel : undefined}
           >{name}</h2>
           {remote && (
             <Tooltip>

@@ -88,6 +88,7 @@ export function App() {
     void runDialogAction(() => settings.open({
       commonDir: project.commonDir,
       name: project.name,
+      sshUser: project.sshUser,
       worktreeRoot,
     }))
   }
@@ -165,6 +166,7 @@ export function App() {
             settings={settings.dialog.values}
             repositoryId={settings.dialog.target.commonDir}
             repositoryName={settings.dialog.target.name}
+            sshUser={settings.dialog.target.sshUser}
             worktreeRoot={settings.dialog.target.worktreeRoot ?? undefined}
             busy={dialogBusy}
             error={workspace.error}

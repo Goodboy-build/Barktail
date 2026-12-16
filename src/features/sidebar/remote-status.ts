@@ -1,14 +1,14 @@
 import type { Repository } from '@/features/projects/project-types'
 
-import { remoteHost } from '@/features/projects/remote-path'
+import { remotePathDetails } from '@/features/projects/remote-path'
 
 export function remoteStatus(repository: Pick<Repository, 'commonDir' | 'sshUser' | 'unavailable'>, unreadable: boolean) {
-  const destination = remoteHost(repository.commonDir)
-  if (!destination) {
+  const location = remotePathDetails(repository.commonDir, repository.sshUser)
+  if (!location) {
     return null
   }
 
-  const host = repository.sshUser && !destination.includes('@') ? repository.sshUser + '@' + destination : destination
+  const { host } = location
   if (repository.unavailable) {
     return {
       host,

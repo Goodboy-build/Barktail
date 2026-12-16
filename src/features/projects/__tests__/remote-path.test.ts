@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { remoteHost } from '../remote-path'
+import { projectLocationLabel, remoteHost, remotePathDetails, worktreePaneLabel } from '../remote-path'
 
 describe('remoteHost', () => {
   it.each([
@@ -20,5 +20,34 @@ describe('remoteHost', () => {
     'ssh://build-01:22/srv/checkout',
   ])('ignores paths without a valid SSH destination in %s', (path) => {
     expect(remoteHost(path)).toBeNull()
+  })
+})
+
+describe('projectLocationLabel', () => {
+  it.each([
+    ['/srv/app/.git', null, 'App'],
+    ['ssh://BuildHost/srv/app/.git', 'deploy', 'App on deploy@BuildHost'],
+    ['ssh://BuildHost/srv/app/.git', null, 'App on BuildHost'],
+    ['ssh://Admin@BuildHost/srv/app/.git', 'deploy', 'App on Admin@BuildHost'],
+  ])('labels the project at %s with SSH login %s', (path, user, label) => {
+    const remote = remotePathDetails(path, user)
+    expect(projectLocationLabel('App', remote?.host ?? null)).toBe(label)
+  })
+})
+
+describe('worktreePaneLabel', () => {
+  it('shows the SSH destination and literal path when the worktree entry is missing', () => {
+    const root = 'ssh://BuildHost/srv/App #2?50%'
+    expect(worktreePaneLabel(root, undefined, 'deploy')).toBe('SSH deploy@BuildHost · /srv/App #2?50%')
+    expect(worktreePaneLabel(root, undefined)).toBe('SSH BuildHost · /srv/App #2?50%')
+  })
+
+  it('shows the project and worktree names with the SSH destination when available', () => {
+    expect(worktreePaneLabel('ssh://Admin@BuildHost/srv/app', 'App · main', 'deploy')).toBe('SSH Admin@BuildHost · App · main')
+  })
+
+  it('shows the original label and path for local worktrees', () => {
+    expect(worktreePaneLabel('/srv/app', 'App · main')).toBe('App · main')
+    expect(worktreePaneLabel('/srv/app', undefined)).toBe('/srv/app')
   })
 })

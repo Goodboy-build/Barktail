@@ -2,7 +2,7 @@ import type { usePaneDrag } from './use-pane-drag'
 import type { Workspace } from '@/features/projects/use-workspace'
 
 import { gitWorktreeLabel } from '@/features/projects/project-types'
-import { remoteHost } from '@/features/projects/remote-path'
+import { worktreePaneLabel } from '@/features/projects/remote-path'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
 import { cn } from '@/lib/utils'
 
@@ -63,13 +63,11 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
   const repository = repositories.find((entry) => entry.commonDir === worktree?.commonDir)
   const entry = repository?.worktrees.find((entry) => entry.root === worktree?.root)
   const customName = worktree && workspace.worktreePreferences[worktree.commonDir]?.[worktree.root]?.name
-  const host = worktree ? remoteHost(worktree.commonDir) : null
-  const location = host ? 'SSH ' + host + ' · ' : ''
   const label = entry && repository
-    ? location + repository.name + ' · ' + (customName ?? gitWorktreeLabel(entry))
-    : worktree?.root
+    ? repository.name + ' · ' + (customName ?? gitWorktreeLabel(entry))
+    : undefined
 
-  const paneName = label ?? 'Empty log pane'
+  const paneName = worktree ? worktreePaneLabel(worktree.root, label, repository?.sshUser) : 'Empty log pane'
   const dropZone = paneDrag.target?.pane === pane ? paneDrag.target.zone : null
 
   let content
