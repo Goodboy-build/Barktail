@@ -1,11 +1,18 @@
 use rayon::{prelude::*, ThreadPool, ThreadPoolBuilder};
+use rustix::{
+    event::{poll, PollFd, PollFlags, Timespec},
+    fs::{fcntl_getfl, fcntl_setfl, OFlags},
+    io::Errno,
+    process::{kill_process_group, Pid, Signal},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsStr,
     fs,
-    io::{self, Read},
+    io::{self, PipeReader, PipeWriter, Read},
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
-    process::{Command, Output, Stdio},
+    process::{Child, Command, Output, Stdio},
     sync::LazyLock,
     thread,
     time::{Duration, Instant},
@@ -83,55 +90,121 @@ fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
         .map_err(|error| format!("Could not run Git in {}: {error}", folder.display()))?;
 
     if !output.status.success() {
-        return Err(format!(
-            "Git could not open this repository. {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        let mut message = format!("Git failed in {} ({}).", folder.display(), output.status);
+        let diagnostic = String::from_utf8_lossy(&output.stderr);
+        let diagnostic = diagnostic.trim();
+        if !diagnostic.is_empty() {
+            message.push('\n');
+            message.push_str(diagnostic);
+        }
+        return Err(message);
     }
     Ok(output.stdout)
 }
 
 fn run_with_timeout(mut command: Command, timeout: Duration) -> io::Result<Output> {
+    let (stdout, child_stdout) = nonblocking_pipe()?;
+    let (stderr, child_stderr) = nonblocking_pipe()?;
     let mut child = command
+        .process_group(0)
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stdout(child_stdout)
+        .stderr(child_stderr)
         .spawn()?;
-    // Drain both pipes while waiting, so a large output can't fill a pipe and stall the child.
-    let stdout = read_in_background(child.stdout.take());
-    let stderr = read_in_background(child.stderr.take());
+    // The command retains its copies of the pipe writers for future spawns.
+    drop(command);
 
-    let deadline = Instant::now() + timeout;
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("it took longer than {} seconds", timeout.as_secs()),
-            ));
-        }
-        thread::sleep(Duration::from_millis(20));
-    };
-
-    Ok(Output {
-        status,
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
+    let result = read_output(&mut child, stdout, stderr, timeout);
+    if let Err(error) = &result {
+        stop_command(child).map_err(|cleanup| {
+            io::Error::new(
+                error.kind(),
+                format!("{error}. Could not stop Git: {cleanup}"),
+            )
+        })?;
+    }
+    result
 }
 
-fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
+fn nonblocking_pipe() -> io::Result<(PipeReader, PipeWriter)> {
+    let (reader, writer) = io::pipe()?;
+    fcntl_setfl(&reader, fcntl_getfl(&reader)? | OFlags::NONBLOCK)?;
+    Ok((reader, writer))
+}
+
+fn read_output(
+    child: &mut Child,
+    stdout: PipeReader,
+    stderr: PipeReader,
+    timeout: Duration,
+) -> io::Result<Output> {
+    let started = Instant::now();
+    let mut readers = [Some(stdout), Some(stderr)];
+    let mut output = [Vec::new(), Vec::new()];
+    let mut chunk = [0; 16 * 1024];
+    loop {
+        let remaining = timeout.saturating_sub(started.elapsed());
+        if remaining.is_zero() {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("it took longer than {timeout:?}"),
+            ));
         }
-        bytes
-    })
+
+        let mut fds = readers
+            .iter()
+            .flatten()
+            .map(|pipe| PollFd::new(pipe, PollFlags::IN))
+            .collect::<Vec<_>>();
+        if fds.is_empty() {
+            // Until both pipes close, leave the child unreaped so its PID
+            // still identifies the process group if it times out.
+            if let Some(status) = child.try_wait()? {
+                let [stdout, stderr] = output;
+                return Ok(Output {
+                    status,
+                    stdout,
+                    stderr,
+                });
+            }
+            thread::sleep(remaining.min(Duration::from_millis(20)));
+            continue;
+        }
+
+        let wait = Timespec::try_from(remaining).expect("Git timeout fits in a timespec");
+        match poll(&mut fds, Some(&wait)) {
+            Ok(0) | Err(Errno::INTR) => continue,
+            Ok(_) => {}
+            Err(error) => return Err(error.into()),
+        }
+
+        // Read at most one chunk per pipe before checking the deadline again.
+        for (reader, bytes) in readers.iter_mut().zip(&mut output) {
+            let Some(pipe) = reader else { continue };
+            match pipe.read(&mut chunk) {
+                Ok(0) => *reader = None,
+                Ok(len) => bytes.extend_from_slice(&chunk[..len]),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                    ) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+}
+
+fn stop_command(mut child: Child) -> io::Result<()> {
+    let group = kill_process_group(Pid::from_child(&child), Signal::KILL);
+    if group.is_err() {
+        child.kill()?;
+    }
+    child.wait()?;
+    match group {
+        Ok(()) | Err(Errno::SRCH) => Ok(()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 pub fn open(folder: &Path) -> Result<Repository, String> {

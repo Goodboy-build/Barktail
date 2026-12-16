@@ -19,12 +19,53 @@ fn kills_a_command_that_outlives_its_timeout() {
 
 #[cfg(unix)]
 #[test]
+fn kills_descendants_that_keep_output_open_after_the_command_exits() {
+    let fixture = tempdir().unwrap();
+    let exited = fixture.path().join("command-exited");
+    let survived = fixture.path().join("descendant-survived");
+    let mut command = Command::new("/bin/sh");
+    command
+        .args([
+            "-c",
+            r#"(sleep 2; touch "$2") & touch "$1"; exit 0"#,
+            "barktail-test",
+        ])
+        .arg(&exited)
+        .arg(&survived);
+
+    let started = Instant::now();
+    let error = run_with_timeout(command, Duration::from_millis(400)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(exited.exists());
+
+    // Closing the read ends alone would let the descendant finish and leave a marker.
+    thread::sleep(Duration::from_secs(2));
+    assert!(!survived.exists());
+}
+
+#[cfg(unix)]
+#[test]
 fn reads_output_larger_than_a_pipe_buffer() {
-    let mut command = Command::new("head");
-    command.args(["-c", "300000", "/dev/zero"]);
+    let mut command = Command::new("/bin/sh");
+    command.args([
+        "-c",
+        "head -c 300000 /dev/zero && head -c 300000 /dev/zero >&2",
+    ]);
     let output = run_with_timeout(command, Duration::from_secs(10)).unwrap();
     assert!(output.status.success());
     assert_eq!(output.stdout.len(), 300_000);
+    assert_eq!(output.stderr.len(), 300_000);
+}
+
+#[test]
+fn git_failures_include_the_folder_status_and_diagnostic() {
+    let fixture = tempdir().unwrap();
+    let option = "--barktail-invalid-fixture-option";
+    let error = git(fixture.path(), &[option.as_ref()]).unwrap_err();
+    assert!(error.contains(fixture.path().to_str().unwrap()));
+    assert!(error.contains("exit status: 129"));
+    assert!(error.contains(option));
 }
 
 #[test]

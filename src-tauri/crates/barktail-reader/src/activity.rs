@@ -61,7 +61,7 @@ pub fn collect(
 }
 
 fn has_remotes(common_dir: &Path) -> bool {
-    repository::git(
+    repository::git_lossy(
         common_dir,
         &[
             "--git-dir".as_ref(),
