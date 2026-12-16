@@ -3,7 +3,6 @@ import { GripHorizontal, X } from 'lucide-react'
 import type { usePaneDrag } from './use-pane-drag'
 
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 interface PaneHeaderProps {
   pane: string
@@ -21,10 +20,7 @@ interface PaneHeaderProps {
 export function PaneHeader({ pane, paneName, atTop, hasMacTitleBar, split, active, busy, paneDrag, onSelect, onClose }: PaneHeaderProps) {
   return (
     <div
-      className={cn(
-        'flex shrink-0 items-center justify-between gap-2 select-none',
-        atTop ? 'h-titlebar pt-2' : 'h-9 pb-1'
-      )}
+      className='flex h-titlebar shrink-0 items-center justify-between gap-2 select-none'
       data-pane-header=''
       data-tauri-drag-region={atTop && hasMacTitleBar ? 'deep' : undefined}
     >

@@ -122,7 +122,7 @@ export function App() {
     <div className='fixed inset-0 flex flex-col bg-frame'>
       {hasMacTitleBar && (!workspaceVisible || repositories.length === 0) && (
         <div
-          className='absolute inset-x-0 top-0 h-titlebar select-none'
+          className='absolute inset-x-0 top-0 box-content h-titlebar pt-2 select-none'
           data-tauri-drag-region=''
           aria-hidden='true'
         />
@@ -172,7 +172,10 @@ export function App() {
         )}
         {repositories.length > 0
           ? (
-            <div className='flex min-h-0 flex-1'>
+            <div
+              className='flex min-h-0 flex-1 pt-2'
+              data-tauri-drag-region={hasMacTitleBar ? '' : undefined}
+            >
               <WorktreeSidebar
                 hasMacTitleBar={hasMacTitleBar}
                 repositories={repositories}

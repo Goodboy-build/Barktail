@@ -1,9 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 32" fill="none">
-  <path d="M4.5 27.5H45.5" stroke="#77c9b9" stroke-width="3.5"/>
-  <path d="M4.5 27.5H19C31 27.5 32 4.5 45.5 4.5" stroke="#ffb452" stroke-width="3.5"/>
-  <g fill="#ffe4ac">
-    <circle cx="4.5" cy="27.5" r="4.5"/>
-    <circle cx="45.5" cy="4.5" r="4.5"/>
-    <circle cx="45.5" cy="27.5" r="4.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Barktail</title>
+  <defs>
+    <clipPath id="disc">
+      <circle cx="256" cy="256" r="250"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#disc)">
+    <path fill="#ffb452" d="M0 0H512V512L359 342H202L142 512H0Z"/>
+    <g transform="translate(-1 32) scale(.948)" fill="#081c2c">
+      <path id="silhouette" d="M145 508C156 475 184 421 175 375C155 361 104 353 87 335C61 309 42 275 43 235Q44 218 63 214L132 199Q162 186 172 154C154 118 140 70 145 38Q145 21 161 29L254 93L292 87C298 56 316 19 338 4C350 -4 356 1 369 14C414 65 437 128 428 192Q465 243 475 310L450 290Q469 319 476 344Q485 350 487 365L541 507Z"/>
+      <path fill="#f29738" d="M177 130Q161 99 161 62L218 104Z"/>
+      <path fill="#ffb452" d="M319 108Q321 67 345 37Q392 93 399 159L373 125L381 150Z"/>
+      <path id="muzzle" fill="#fff1d3" d="M66 215Q121 210 184 233C234 252 252 211 316 213L286 229Q333 227 357 253L330 254Q360 266 368 290C311 278 242 335 209 398Q187 371 136 357C75 339 51 287 43 246Q43 222 66 215Z"/>
+      <path id="nose" d="M43 245Q33 219 58 215L78 214Q104 213 89 236L71 257Q52 274 43 245Z"/>
+      <path id="smile" d="M47 262C71 299 132 277 161 258C171 254 174 266 163 272C115 300 65 301 47 262Z"/>
+      <path id="brow" fill="#ffb452" d="M185 156Q207 129 233 137C251 142 246 157 226 161L191 169Q175 173 185 156Z"/>
+      <path id="eye" fill="#fff1d3" d="M183 209C192 189 216 182 249 179Q223 222 183 209Z"/>
+      <circle cx="208" cy="191" r="15"/>
+      <circle cx="204" cy="191" r="4" fill="#fff1d3"/>
+      <path id="fork" d="M225 440C322 440 300 354 362 354" fill="none" stroke="#ffb452" stroke-width="16"/>
+      <circle cx="362" cy="354" r="20" fill="#ffb452"/>
+      <path id="collar" d="M225 428C313 428 407 400 476 344Q485 350 487 365C415 423 318 452 225 452Z" fill="#52d8c0"/>
+      <circle cx="225" cy="440" r="32" fill="#52d8c0"/>
+      <circle cx="225" cy="440" r="15" fill="#fff1d3"/>
+    </g>
   </g>
 </svg>
