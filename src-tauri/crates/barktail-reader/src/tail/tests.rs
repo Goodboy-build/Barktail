@@ -167,6 +167,36 @@ fn discovers_and_tails_nested_logs_with_matching_filenames() {
     assert!(lines.is_empty());
 }
 
+// APFS rejects invalid UTF-8 when creating the fixture.
+#[cfg(target_os = "linux")]
+#[test]
+fn skips_invalid_utf8_components_without_aliasing_valid_log_sources() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let directory = temp_log_directory();
+    let root = directory.path();
+    let valid = "\u{fffd}.log";
+    fs::write(root.join(valid), "valid\n").unwrap();
+    fs::write(root.join(OsStr::from_bytes(b"\xff.log")), "invalid\n").unwrap();
+    let nested = root.join(OsStr::from_bytes(b"\xfe"));
+    fs::create_dir(&nested).unwrap();
+    fs::write(nested.join("app.log"), "nested\n").unwrap();
+
+    let mut tail = Tail::default();
+    tail.set_files(Some(BTreeSet::from([valid.into()])));
+    let (status, lines) = tail.poll(root);
+    assert_eq!(
+        status,
+        Status::Watching {
+            files: vec![valid.into()],
+            warning: None,
+        }
+    );
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].source, valid);
+    assert_eq!(lines[0].text, "valid");
+}
+
 #[cfg(unix)]
 #[test]
 fn skips_symlinks_during_log_discovery() {

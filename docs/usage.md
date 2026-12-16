@@ -78,7 +78,7 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 
 ## Read the live stream
 
-- Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
+- Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks and files or folders whose names aren't valid UTF-8. The viewer shows relative paths such as `services/api/app.log`.
 - The first scan shows up to 100 complete lines from the last 64 KiB of each visible file. Barktail reads new visible files from the beginning and keeps up to 3,000 live lines per pane. It marks lines longer than 16 KiB as truncated.
 - When a log rotates, Barktail finishes reading the open file before showing its replacement. In large directories it keeps a limited number of logs open and reopens the rest when they change. If a closed file rotates or disappears between scans, its final writes can be missed. Barktail can also miss data overwritten in place or files created and removed entirely between scans.
 - Click **Watching … files** to choose which files to show. By default, new files appear automatically. Once you uncheck a file, new files appear unchecked in the picker until you select them. Choose **Select all** to resume showing new files automatically.
