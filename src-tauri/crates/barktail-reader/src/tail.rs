@@ -26,6 +26,7 @@ const RECENT_LINES: usize = 100;
 const BATCH_LINES: usize = 3_000;
 const BATCH_BYTES: u64 = 4 * READ_BYTES;
 const MAX_LINE_BYTES: usize = 16 * 1024;
+const MAX_PENDING_ROTATIONS: usize = 32;
 const CHECKPOINT_BYTES: usize = 32;
 const MAX_SUBDIRECTORY_DEPTH: usize = 2;
 const POLL_INTERVAL: Duration = Duration::from_millis(300);
@@ -206,10 +207,34 @@ fn open_log(
     Ok(Some((File::from(file), metadata)))
 }
 
+// When the descriptor budget was full at the last scan, the writer may have
+// appended more bytes before renaming the file. Find that same inode even if
+// its new name no longer ends in .log. Never follow a link to an archive.
+fn reopen_rotated(path: &Path, identity: FileIdentity) -> io::Result<Option<File>> {
+    let parent = path.parent().expect("scanned log has a parent");
+    let directory = match open_log_directory(parent) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
+    };
+    let mut entries = Dir::new(directory)?;
+    while let Some(entry) = entries.read() {
+        let entry = entry?;
+        if entry.ino() != identity.1
+            || !matches!(entry.file_type(), FileType::RegularFile | FileType::Unknown)
+        {
+            continue;
+        }
+        if let Some((file, _)) = open_log(entries.fd()?, entry.file_name(), identity)? {
+            return Ok(Some(file));
+        }
+    }
+    Ok(None)
+}
+
 #[derive(Default)]
 struct TrackedLog {
     current: Option<CurrentLog>,
-    rotated: VecDeque<(HeldFile, FileTail)>,
+    rotated: VecDeque<CurrentLog>,
     paused: bool,
 }
 
@@ -273,16 +298,13 @@ impl TrackedLog {
     }
 
     fn retire(&mut self) {
-        if let Some(CurrentLog {
-            handle: Some(file),
-            mut cursor,
-            ..
-        }) = self.current.take()
-        {
+        if let Some(mut log) = self.current.take() {
             // A writer may keep the old handle open indefinitely. Drain what
             // was present at rotation, then give the replacement its turn.
-            cursor.retired_end = file.0.metadata().ok().map(|metadata| metadata.len());
-            self.rotated.push_back((file, cursor));
+            if let Some(file) = &log.handle {
+                log.cursor.retired_end = file.0.metadata().ok().map(|metadata| metadata.len());
+            }
+            self.rotated.push_back(log);
         }
     }
 
@@ -292,10 +314,27 @@ impl TrackedLog {
         line_limit: usize,
         remaining: &mut u64,
     ) -> io::Result<(Vec<(LogPosition, String)>, bool)> {
-        while let Some((file, old)) = self.rotated.front_mut() {
-            let (lines, more) = old.read(&mut file.0, line_limit, remaining)?;
-            if !more {
-                self.rotated.pop_front();
+        while let Some(mut old) = self.rotated.pop_front() {
+            let mut reopened;
+            let file = if let Some(file) = &mut old.handle {
+                &mut file.0
+            } else {
+                let Some(mut file) = reopen_rotated(path, old.identity)? else {
+                    continue;
+                };
+                let metadata = file.metadata()?;
+                // Inode numbers can be reused after deletion. An unrelated
+                // archive must never be treated as a rewritten live file.
+                if !old.cursor.can_continue(&mut file, &metadata)? {
+                    continue;
+                }
+                old.cursor.retired_end.get_or_insert(metadata.len());
+                reopened = file;
+                &mut reopened
+            };
+            let (lines, more) = old.cursor.read(file, line_limit, remaining)?;
+            if more {
+                self.rotated.push_front(old);
             }
             if more || !lines.is_empty() {
                 return Ok((lines, !self.rotated.is_empty() || self.current.is_some()));
@@ -400,6 +439,16 @@ impl Tail {
                 } else if !unreadable(path) {
                     log.retire();
                 }
+            }
+            // Uncached cursors do not count against the descriptor limit.
+            if log.rotated.len() > MAX_PENDING_ROTATIONS {
+                log.rotated.pop_front();
+                warning.get_or_insert_with(|| {
+                    format!(
+                        "{} rotated too quickly to drain every file.",
+                        relative(path)
+                    )
+                });
             }
         }
 

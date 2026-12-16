@@ -73,6 +73,19 @@ fn large_panes_leave_descriptors_for_settings_and_ssh() {
     for pane in &mut panes {
         assert!(pane.poll(&logs).1.is_empty());
     }
+
+    // Both panes are at the shared file limit. Neither may lose the last
+    // append to a log when it moves out of the scan between polls.
+    let path = logs.join("511.log");
+    fs::write(&path, "initial\nnext\nlast\n").unwrap();
+    fs::rename(&path, logs.join("511.log.1")).unwrap();
+    fs::write(&path, "replacement\n").unwrap();
+    for pane in &mut panes {
+        let (_, lines) = pane.poll(&logs);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "last");
+        assert_eq!(pane.poll(&logs).1[0].text, "replacement");
+    }
 }
 
 #[test]

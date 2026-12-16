@@ -292,6 +292,65 @@ fn reopening_a_log_preserves_partial_lines_and_detects_rewrites_and_rotation() {
 }
 
 #[test]
+fn drains_an_uncached_rotation_before_its_replacement_in_bounded_batches() {
+    let dir = temp_log_directory();
+    let path = dir.path().join("app.log");
+    let archive = dir.path().join("app.log.1");
+    fs::write(&path, "first\npar").unwrap();
+    let mut tail = Tail::default();
+    assert_eq!(tail.poll(dir.path()).1[0].text, "first");
+    tail.files
+        .get_mut(&path)
+        .unwrap()
+        .current
+        .as_mut()
+        .unwrap()
+        .handle = None;
+    let mut writer = OpenOptions::new().append(true).open(&path).unwrap();
+    write!(writer, "tial\n{}", format!("{:01023}\n", 1).repeat(96)).unwrap();
+    fs::rename(&path, &archive).unwrap();
+    fs::write(&path, "replacement\n").unwrap();
+
+    let mut lines = tail.poll(dir.path()).1;
+    assert_eq!(lines[0].text, "partial");
+    assert!(lines.len() < 97);
+    assert!(tail.has_backlog());
+    // The archive can move again while its cursor is pending. Writes after
+    // rotation should not keep the new log waiting.
+    fs::rename(&archive, dir.path().join("app.log.2")).unwrap();
+    writeln!(writer, "late").unwrap();
+    for _ in 0..4 {
+        lines.extend(tail.poll(dir.path()).1);
+    }
+    assert_eq!(lines.len(), 98);
+    assert!(lines[1..97].iter().all(|line| line.text.len() == 1023));
+    assert_eq!(lines[97].text, "replacement");
+    assert!(lines.iter().all(|line| line.source == "app.log"));
+}
+
+#[test]
+fn an_uncached_rotation_keeps_its_final_append_when_the_log_disappears() {
+    let dir = temp_log_directory();
+    let path = dir.path().join("app.log");
+    fs::write(&path, "initial\n").unwrap();
+    let mut tail = Tail::default();
+    tail.poll(dir.path());
+    tail.files
+        .get_mut(&path)
+        .unwrap()
+        .current
+        .as_mut()
+        .unwrap()
+        .handle = None;
+    fs::write(&path, "initial\nfinal\n").unwrap();
+    fs::rename(&path, dir.path().join("app.log.1")).unwrap();
+    let lines = tail.poll(dir.path()).1;
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].text, "final");
+    assert!(tail.poll(dir.path()).1.is_empty());
+}
+
+#[test]
 fn reopening_a_log_rejects_an_ancestor_swapped_for_a_symlink() {
     let dir = temp_log_directory();
     let root = dir.path().join("logs");
