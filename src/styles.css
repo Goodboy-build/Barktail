@@ -60,6 +60,25 @@
   code {
     @apply font-mono text-primary;
   }
+
+  /* With scroll bars always shown, the macOS default is wide and light against the dark panes. */
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    min-width: 36px;
+    min-height: 36px;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: var(--popover-border) padding-box;
+  }
 }
 
 @layer components {
