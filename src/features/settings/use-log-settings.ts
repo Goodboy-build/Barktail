@@ -8,6 +8,7 @@ export type { LogSettings, SettingsChanges } from '@/lib/bindings'
 type SettingsTarget = {
   commonDir: string
   name: string
+  sshUser: string | null
   worktreeRoot: string | null
 }
 

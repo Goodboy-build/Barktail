@@ -7,6 +7,112 @@ use std::collections::BTreeSet;
 use tempfile::tempdir;
 
 #[test]
+fn remembers_the_last_resolved_account_per_alias_across_restarts() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let dev = Path::new("ssh://dev/src/demo/.git");
+    let build = Path::new("ssh://build/src/demo/.git");
+    // A project saved before SSH login metadata was persisted.
+    let config = serde_json::json!({ "projects": [{"common_dir": dev, "name": "demo"}] });
+    fs::write(temp.path().join(CONFIG_NAME), config.to_string()).unwrap();
+    assert!(store.workspace().unwrap().projects[0].ssh_user.is_none());
+
+    store.remember_ssh_user(dev, "alice").unwrap();
+    store.add_project(build, "demo", Some("builder")).unwrap();
+    let reopened = SettingsStore::new(temp.path().to_owned());
+    let projects = reopened.workspace().unwrap().projects;
+    assert_eq!(projects[0].common_dir, dev);
+    assert_eq!(projects[0].ssh_user.as_deref(), Some("alice"));
+    assert_eq!(projects[1].common_dir, build);
+    assert_eq!(projects[1].ssh_user.as_deref(), Some("builder"));
+
+    reopened.remember_ssh_user(dev, "bob").unwrap();
+    reopened.add_project(dev, "demo", None).unwrap();
+    reopened.remove_project(build).unwrap();
+    reopened.remember_ssh_user(build, "late").unwrap();
+    let mut projects = store.workspace().unwrap().projects;
+    assert_eq!(projects.len(), 1);
+    let offline = crate::repository::restore(projects.remove(0));
+    assert_eq!(offline.common_dir, dev);
+    assert_eq!(offline.ssh_user.as_deref(), Some("bob"));
+}
+
+#[test]
+fn isolates_identical_checkouts_and_absolute_log_overrides_by_device() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let local = Path::new("/src/app");
+    let primary = remote::qualify("dev@build", local).unwrap();
+    let other = remote::qualify("other", local).unwrap();
+    for root in [local, &primary, &other] {
+        store.add_project(&root.join(".git"), "app", None).unwrap();
+    }
+
+    let repo = primary.join(".git");
+    let saved = store
+        .save(
+            &repo,
+            Some(&primary),
+            SettingsChanges {
+                default_directory: Some("output".into()),
+                worktree_override: Some(OverrideChange {
+                    directory: Some("/var/log/app".into()),
+                }),
+            },
+        )
+        .unwrap();
+    let logs = PathBuf::from("ssh://dev@build/var/log/app");
+    assert_eq!(saved.effective_directory.as_ref(), Some(&logs));
+    store
+        .update_viewer(
+            primary.clone(),
+            logs.clone(),
+            ViewerChange::Follow { enabled: false },
+        )
+        .unwrap();
+
+    let reopened = SettingsStore::new(temp.path().to_owned());
+    assert_eq!(reopened.workspace().unwrap().projects.len(), 3);
+    let (directory, viewer) = reopened.worktree_settings(&repo, &primary).unwrap();
+    assert_eq!(directory, logs);
+    assert!(!viewer.follow);
+    let linked = Path::new("ssh://dev@build/src/linked");
+    assert_eq!(
+        reopened
+            .get(&repo, Some(linked))
+            .unwrap()
+            .effective_directory,
+        Some(linked.join("output"))
+    );
+    // A foreign root under the same settings key must never be sent to this host.
+    reopened
+        .save(
+            &repo,
+            Some(&other.join("linked")),
+            SettingsChanges {
+                default_directory: None,
+                worktree_override: Some(OverrideChange {
+                    directory: Some("/var/log/other".into()),
+                }),
+            },
+        )
+        .unwrap();
+    let (default, overrides) = reopened.remote_directories(&repo).unwrap();
+    assert_eq!(default, Path::new("output"));
+    assert_eq!(overrides.len(), 1);
+    assert_eq!(overrides[local], Path::new("/var/log/app"));
+    reopened.remove_project(&repo).unwrap();
+    assert!(reopened.remote_directories(&repo).is_err());
+    for root in [local, &other] {
+        let (directory, viewer) = reopened
+            .worktree_settings(&root.join(".git"), root)
+            .unwrap();
+        assert_eq!(directory, root.join(DEFAULT_DIRECTORY));
+        assert!(viewer.follow);
+    }
+}
+
+#[test]
 fn persists_defaults_and_overrides_and_resumes_inheriting_after_reset() {
     let temp = tempdir().unwrap();
     let config = temp.path().join("config");
@@ -149,8 +255,8 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
     let workspace = store.workspace().unwrap();
     assert_eq!(workspace.projects[0].common_dir, repo);
     assert!(workspace.worktree_preferences.is_empty());
-    store.add_project(&other_repo, "Other").unwrap();
-    store.add_project(&repo, "Main").unwrap();
+    store.add_project(&other_repo, "Other", None).unwrap();
+    store.add_project(&repo, "Main", None).unwrap();
     let (directory, viewer) = store.worktree_settings(&repo, &main).unwrap();
     assert_eq!(directory, logs);
     assert!(viewer.follow);
@@ -184,12 +290,9 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             main.clone(),
             logs.clone(),
             ViewerChange::Files {
-                names: vec![
-                    "api.log".into(),
-                    "worker.log".into(),
-                    "worker-errors.log".into(),
-                ],
-                enabled: false,
+                changed: None,
+                available: BTreeSet::new(),
+                selected: Some(BTreeSet::new()),
             },
         )
         .unwrap();
@@ -198,8 +301,12 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             main.clone(),
             logs.clone(),
             ViewerChange::Files {
-                names: vec!["worker.log".into(), "worker-errors.log".into()],
-                enabled: true,
+                changed: None,
+                available: BTreeSet::new(),
+                selected: Some(BTreeSet::from([
+                    "worker.log".into(),
+                    "worker-errors.log".into(),
+                ])),
             },
         )
         .unwrap();
@@ -220,7 +327,13 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
     assert!(!viewer.follow);
     assert!(!viewer.wrap_lines);
     assert_eq!(viewer.source_display, LogSourceDisplay::Icon);
-    assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
+    assert_eq!(
+        viewer.selected_files,
+        Some(BTreeSet::from([
+            "worker.log".into(),
+            "worker-errors.log".into()
+        ]))
+    );
 }
 
 #[test]
@@ -231,6 +344,91 @@ fn existing_viewer_settings_default_to_wrapping_and_text_sources() {
     assert_eq!(viewer.source_display, LogSourceDisplay::Text);
     assert!(!viewer.follow);
     assert!(viewer.disabled_files.contains("api.log"));
+    assert!(viewer.selected_files.is_none());
+}
+
+#[test]
+fn file_edits_merge_with_other_panes_without_overwriting_their_defaults() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let root = temp.path().join("project");
+    let logs = root.join(DEFAULT_DIRECTORY);
+    let edit = |name: &str, selected: Option<&str>| {
+        store
+            .update_viewer(
+                root.clone(),
+                logs.clone(),
+                ViewerChange::Files {
+                    selected: selected.map(|file| BTreeSet::from([file.to_owned()])),
+                    changed: Some(BTreeSet::from([name.to_owned()])),
+                    available: BTreeSet::from(["api.log".to_owned(), "worker.log".to_owned()]),
+                },
+            )
+            .unwrap()
+            .selected_files
+    };
+
+    // Both panes had all files checked when they made independent edits.
+    edit("api.log", Some("worker.log"));
+    assert_eq!(edit("worker.log", Some("api.log")), Some(BTreeSet::new()));
+    assert_eq!(
+        edit("api.log", None),
+        Some(BTreeSet::from(["api.log".to_owned()]))
+    );
+    assert_eq!(edit("worker.log", None), None);
+}
+
+#[test]
+fn oversized_merged_ssh_selection_is_not_persisted() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let repo = Path::new("ssh://devbox/project/.git");
+    let root = Path::new("ssh://devbox/project");
+    store.add_project(repo, "project", Some("dev")).unwrap();
+    let (logs, _) = store.worktree_settings(repo, root).unwrap();
+    let save = |name: &str| {
+        let files = BTreeSet::from([name.repeat(barktail_reader::protocol::MAX_REQUEST_BYTES / 2)]);
+        store.update_viewer(
+            root.to_owned(),
+            logs.clone(),
+            ViewerChange::Files {
+                selected: Some(files.clone()),
+                changed: Some(files),
+                available: BTreeSet::new(),
+            },
+        )
+    };
+    let first = save("a").unwrap();
+    assert!(save("b").is_err());
+    let (_, saved) = store.worktree_settings(repo, root).unwrap();
+    assert_eq!(saved.selected_files, first.selected_files);
+}
+
+#[test]
+fn selecting_none_and_selecting_all_replace_legacy_file_filters() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let root = temp.path().join("project");
+    let repo = root.join(".git");
+    let logs = root.join(DEFAULT_DIRECTORY);
+    let saved = serde_json::json!({
+        "projects": [{"common_dir": repo, "name": "Project"}],
+        "viewers": {root.to_str().unwrap(): {logs.to_str().unwrap(): {"disabledFiles": ["api.log"]}}}
+    });
+    fs::write(temp.path().join(CONFIG_NAME), saved.to_string()).unwrap();
+
+    for selected in [Some(BTreeSet::new()), None] {
+        let change = serde_json::from_value(serde_json::json!({
+            "kind": "files", "selected": selected
+        }))
+        .unwrap();
+        store
+            .update_viewer(root.clone(), logs.clone(), change)
+            .unwrap();
+        let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
+        assert_eq!(viewer.selected_files, selected);
+        assert!(viewer.disabled_files.is_empty());
+    }
 }
 
 #[test]
@@ -253,7 +451,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
 
     let root = temp.path().join("project");
     let repo = root.join(".git");
-    reopened.add_project(&repo, "Project").unwrap();
+    reopened.add_project(&repo, "Project", None).unwrap();
     let (logs, viewer) = reopened.worktree_settings(&repo, &root).unwrap();
     assert!(!viewer.follow);
     assert!(!viewer.wrap_lines);
@@ -265,8 +463,9 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
             root.clone(),
             logs.clone(),
             ViewerChange::Files {
-                names: vec!["api.log".into()],
-                enabled: false,
+                changed: None,
+                available: BTreeSet::new(),
+                selected: Some(BTreeSet::from(["worker.log".into()])),
             },
         )
         .unwrap();
@@ -281,11 +480,15 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     assert!(!viewer.follow);
     assert!(viewer.wrap_lines);
     assert_eq!(viewer.source_display, LogSourceDisplay::Text);
-    assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
+    assert_eq!(
+        viewer.selected_files,
+        Some(BTreeSet::from(["worker.log".into()]))
+    );
     let (_, other) = store
         .worktree_settings(&repo, &temp.path().join("linked"))
         .unwrap();
     assert!(other.follow);
+    assert!(other.selected_files.is_none());
     assert!(other.disabled_files.is_empty());
 }
 
@@ -348,8 +551,8 @@ fn removes_saved_projects_and_only_clears_their_own_selection() {
     let log = root.join("api.log");
     fs::write(&log, "keep this log\n").unwrap();
 
-    store.add_project(&common_dir, "Project").unwrap();
-    store.add_project(&other, "Other").unwrap();
+    store.add_project(&common_dir, "Project", None).unwrap();
+    store.add_project(&other, "Other", None).unwrap();
     store
         .save(
             &common_dir,
@@ -428,7 +631,7 @@ fn removes_saved_projects_and_only_clears_their_own_selection() {
     assert!(common_dir.is_dir());
     assert_eq!(fs::read_to_string(&log).unwrap(), "keep this log\n");
 
-    reopened.add_project(&common_dir, "Project").unwrap();
+    reopened.add_project(&common_dir, "Project", None).unwrap();
     let (directory, _) = reopened.worktree_settings(&common_dir, &root).unwrap();
     assert_eq!(directory, root.join("logs"));
 }
@@ -440,7 +643,7 @@ fn saves_names_and_pins_independently_for_each_worktree() {
     let root = temp.path().join("project");
     let linked = temp.path().join("linked");
     let common_dir = root.join(".git");
-    store.add_project(&common_dir, "Project").unwrap();
+    store.add_project(&common_dir, "Project", None).unwrap();
 
     store
         .save_worktree_preferences(

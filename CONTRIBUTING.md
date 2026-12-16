@@ -27,7 +27,7 @@ pnpm test
 
 **To run the desktop app**, follow the [macOS setup](DEVELOPMENT.md#run-on-macos). Use `pnpm tauri dev` for the native app. `pnpm dev` starts only the Vite server.
 
-Start in [`src/features/`](src/features) for the UI or [`src-tauri/src/`](src-tauri/src) for Git discovery, settings, and log readers. The [architecture overview](DEVELOPMENT.md#architecture) explains how they fit together.
+Start in [`src/features/`](src/features) for the UI, [`src-tauri/src/`](src-tauri/src) for desktop commands and settings, or [`src-tauri/crates/`](src-tauri/crates) for Git discovery, log readers and the SSH agent. The [architecture overview](DEVELOPMENT.md#architecture) explains how they fit together.
 
 ## Check your work
 
@@ -41,9 +41,9 @@ Run the checks for the parts you changed. The [CI workflow](.github/workflows/pu
 | Rust | Install rustup and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), then run the three commands below. On Ubuntu, see the [packages installed by CI](.github/workflows/pull-requests.yml). |
 
 ```sh
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
+cargo test --locked --manifest-path src-tauri/Cargo.toml --workspace
 ```
 
 Keep Vitest cases in a nearby `__tests__/*.test.ts` file and Rust tests in the relevant module’s `tests.rs`. Use temporary directories for Git, log, and settings fixtures. For changes that cross the Tauri boundary, [refresh the shared types](DEVELOPMENT.md#update-shared-types) with `pnpm bindings`, check both sides and try the relevant [macOS smoke checks](DEVELOPMENT.md#smoke-checks).

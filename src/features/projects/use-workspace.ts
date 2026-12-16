@@ -2,27 +2,32 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
-import type { Repository, WorktreeEntry, WorktreePreferences, WorktreePreferencesByProject } from './project-types'
+import type { Repository, WorktreePreferences, WorktreePreferencesByProject } from './project-types'
 import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone } from '@/features/logs/pane-layout'
-import type { SavedWorkspace, WorktreePreferenceChange } from '@/lib/bindings'
+import type { SavedWorkspace, WorktreeList, WorktreePreferenceChange } from '@/lib/bindings'
 
 import { useLogStreams } from '@/features/logs/use-log-streams'
 
-import { canOpen } from './project-types'
+import { canOpen, canRefreshAutomatically, needsReconnect } from './project-types'
+import { remoteHost } from './remote-path'
 import { createWorkspacePanes } from './workspace-panes'
 
 async function refreshRepository(repository: Repository): Promise<Repository> {
   try {
-    const worktrees = await invoke<WorktreeEntry[]>('list_worktrees', { commonDir: repository.commonDir })
+    const listing = await invoke<WorktreeList>('list_worktrees', { commonDir: repository.commonDir })
     return {
       ...repository,
-      worktrees,
-      unavailable: null
+      ...listing,
+      sshUser: listing.sshUser ?? repository.sshUser,
+      restoring: false,
+      unavailable: null,
+      activityError: undefined
     }
   } catch (error) {
     return {
       ...repository,
+      restoring: false,
       unavailable: String(error)
     }
   }
@@ -38,7 +43,7 @@ export function useWorkspace(suspendRefresh: boolean) {
   const [starting, setStarting] = useState(true)
   const [dialogBusy, setDialogBusy] = useState(false)
   const [error, setError] = useState('')
-  const refreshes = useRef(new Map<string, symbol>())
+  const refreshes = useRef(new Map<string, { target: Repository, manual: boolean }>())
 
   useEffect(() => {
     let cancelled = false
@@ -49,10 +54,22 @@ export function useWorkspace(suspendRefresh: boolean) {
           return
         }
 
-        setRepositories(saved.repositories)
+        const repositories = saved.repositories.map((project) =>
+          remoteHost(project.commonDir) && !project.unavailable
+            ? {
+              ...project,
+              restoring: true
+            }
+            : project
+        )
+
+        setRepositories(repositories)
         setWorktreePreferences(saved.worktreePreferences)
 
-        await panes.restore(saved)
+        await panes.restore({
+          ...saved,
+          repositories
+        })
       } catch (error) {
         if (!cancelled) {
           setError(error instanceof Error ? error.message : String(error))
@@ -88,6 +105,26 @@ export function useWorkspace(suspendRefresh: boolean) {
     }
   }
 
+  function canRetryStream() {
+    return activeStream && remoteHost(activeStream.worktree.commonDir) !== null
+      && activeStream.feed.getSnapshot().status?.kind === 'unavailable'
+  }
+
+  async function addOpenedRepository(next: Repository) {
+    refreshes.current.delete(next.commonDir)
+    setRepositories((current) =>
+      current.some((entry) => entry.commonDir === next.commonDir)
+        ? current.map((entry) => entry.commonDir === next.commonDir ? next : entry)
+        : [...current, next],
+    )
+
+    if (next.commonDir !== activeStream?.worktree.commonDir || next.initialRoot !== activeStream.worktree.root || canRetryStream()) {
+      await panes.select(activePane, next.initialRoot)
+    }
+
+    await panes.restoreRemote(next)
+  }
+
   function addRepository() {
     void runDialogAction(async () => {
       const folder = await open({
@@ -100,17 +137,7 @@ export function useWorkspace(suspendRefresh: boolean) {
         return
       }
 
-      const next = await invoke<Repository>('open_repository', { folder })
-      refreshes.current.delete(next.commonDir)
-      setRepositories((current) =>
-        current.some((entry) => entry.commonDir === next.commonDir)
-          ? current.map((entry) => entry.commonDir === next.commonDir ? next : entry)
-          : [...current, next],
-      )
-
-      if (next.commonDir !== activeStream?.worktree.commonDir || next.initialRoot !== activeStream.worktree.root) {
-        await panes.select(activePane, next.initialRoot)
-      }
+      await addOpenedRepository(await invoke<Repository>('open_repository', { folder }))
     })
   }
 
@@ -118,13 +145,15 @@ export function useWorkspace(suspendRefresh: boolean) {
     void runAction(async () => {
       await invoke('remove_repository', { commonDir: repositoryId })
       refreshes.current.delete(repositoryId)
+      panes.forgetRemote(repositoryId)
       setRepositories((current) => current.filter((entry) => entry.commonDir !== repositoryId))
       await panes.stopMatching((worktree) => worktree.commonDir === repositoryId)
     })
   }
 
   function selectWorktree(repositoryId: string, root: string) {
-    if (repositoryId !== activeStream?.worktree.commonDir || root !== activeStream.worktree.root || readers.isPending(activePane)) {
+    if (repositoryId !== activeStream?.worktree.commonDir || root !== activeStream.worktree.root || readers.isPending(activePane)
+      || canRetryStream()) {
       void runAction(() => panes.select(activePane, root))
     }
   }
@@ -152,16 +181,56 @@ export function useWorkspace(suspendRefresh: boolean) {
     }))
   }
 
-  function refreshWorktrees(repositoryId?: string) {
-    const targets = repositoryId ? repositories.filter((entry) => entry.commonDir === repositoryId) : repositories
+  function remoteActivityFailed(repository: Repository, message: string) {
+    // A check started before removal or reconnection cannot take the new
+    // connection offline. Also discard any older focus refresh still running.
+    const request = refreshes.current.get(repository.commonDir)
+    if (!repositories.includes(repository) || (request?.target === repository && request.manual)) {
+      return
+    }
+
+    if (request?.target === repository) {
+      refreshes.current.delete(repository.commonDir)
+    }
+
+    setRepositories((current) => current.map((entry) => entry === repository
+      ? {
+        ...entry,
+        activityError: message
+      }
+      : entry))
+  }
+
+  function refreshWorktrees(repositoryId: string) {
+    refreshRepositories(repositories.filter((entry) => entry.commonDir === repositoryId), true)
+  }
+
+  function refreshRepositories(targets: Repository[], manual = false) {
     for (const target of targets) {
       const id = target.commonDir
-      if (refreshes.current.has(id)) {
+      const current = refreshes.current.get(id)
+      if (current) {
+        // A user can request a refresh while a focus refresh is already pending.
+        current.manual ||= manual
         continue
       }
 
-      const request = Symbol()
+      const request = {
+        target,
+        manual
+      }
+
       refreshes.current.set(id, request)
+      const reconnect = needsReconnect(target)
+      if (reconnect) {
+        setRepositories((current) => current.map((entry) => entry === target
+          ? {
+            ...entry,
+            restoring: true
+          }
+          : entry))
+      }
+
       void runAction(async () => {
         try {
           const project = await refreshRepository(target)
@@ -171,8 +240,12 @@ export function useWorkspace(suspendRefresh: boolean) {
 
           setRepositories((current) => current.map((entry) => entry.commonDir === id ? project : entry))
           if (!project.unavailable) {
-            const available = new Set(project.worktrees.filter(canOpen).map((entry) => entry.root))
-            await panes.stopMatching((worktree) => worktree.commonDir === id && !available.has(worktree.root))
+            if (!target.restoring) {
+              const available = new Set(project.worktrees.filter(canOpen).map((entry) => entry.root))
+              await panes.stopMatching((worktree) => worktree.commonDir === id && !available.has(worktree.root))
+            }
+
+            await panes.restoreRemote(project, reconnect)
           }
         } finally {
           if (refreshes.current.get(id) === request) {
@@ -183,13 +256,16 @@ export function useWorkspace(suspendRefresh: boolean) {
     }
   }
 
-  const refreshOnFocus = useEffectEvent(() => refreshWorktrees())
+  const refreshOnFocus = useEffectEvent(() => refreshRepositories(repositories.filter(canRefreshAutomatically)))
+  const restoreRemotes = useEffectEvent(() => refreshRepositories(repositories.filter((project) => project.restoring && !needsReconnect(project))))
 
   useEffect(() => {
     if (suspendRefresh) {
       return
     }
 
+    // The first resume is after the local workspace has been revealed.
+    restoreRemotes()
     const refresh = () => refreshOnFocus()
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
@@ -199,6 +275,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     activatePane: (id: LogPaneId) => void runAction(() => panes.activate(id)),
     activePane,
     activeStream,
+    addRemoteRepository: (repository: Repository) => void runDialogAction(() => addOpenedRepository(repository)),
     addRepository,
     dialogBusy,
     changePaneViewer: (id: LogPaneId, action: ViewerAction) => void runAction(() => panes.changeViewer(id, action)),
@@ -211,6 +288,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     openSplit: (root: string, direction: SplitLayout) => void runAction(() => panes.split(root, direction)),
     pinWorktree,
     refreshWorktrees,
+    remoteActivityFailed,
     removeRepository,
     repositories,
     resizeSplit: (id: string, percent: number) => void runAction(() => panes.resize(id, percent)),

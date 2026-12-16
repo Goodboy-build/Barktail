@@ -2,6 +2,7 @@ pub(super) mod layout;
 mod migration;
 pub(super) mod viewer;
 
+use crate::remote;
 use layout::deserialize_workspace_view;
 pub(crate) use layout::{Selection, WorkspaceView};
 use viewer::ViewerOverrides;
@@ -55,11 +56,12 @@ impl SettingsFile {
             return Err("Add this repository to Barktail before opening a worktree.".into());
         }
 
-        let log_directory = self
+        let directory = self
             .repositories
             .get(common_dir)
-            .map(|saved| root.join(saved.directory_for(Some(root))))
-            .unwrap_or_else(|| root.join(DEFAULT_DIRECTORY));
+            .map(|saved| saved.directory_for(Some(root)))
+            .unwrap_or_else(|| Path::new(DEFAULT_DIRECTORY));
+        let log_directory = remote::log_directory(root, directory)?;
         let viewer = self
             .viewers
             .get(root)
@@ -81,6 +83,9 @@ pub struct SavedWorkspace {
 pub struct SavedProject {
     pub common_dir: PathBuf,
     pub name: String,
+    // Display metadata only. The destination in common_dir remains the SSH identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_user: Option<String>,
 }
 
 pub type WorktreePreferencesByProject = BTreeMap<PathBuf, BTreeMap<PathBuf, WorktreePreferences>>;
@@ -219,7 +224,12 @@ impl SettingsStore {
         })
     }
 
-    pub fn add_project(&self, common_dir: &Path, name: &str) -> Result<(), String> {
+    pub fn add_project(
+        &self,
+        common_dir: &Path,
+        name: &str,
+        ssh_user: Option<&str>,
+    ) -> Result<(), String> {
         self.update(|settings| {
             if let Some(project) = settings
                 .projects
@@ -227,11 +237,36 @@ impl SettingsStore {
                 .find(|project| project.common_dir == common_dir)
             {
                 project.name = name.to_owned();
+                if let Some(user) = ssh_user {
+                    project.ssh_user = Some(user.to_owned());
+                }
             } else {
                 settings.projects.push(SavedProject {
                     common_dir: common_dir.to_owned(),
                     name: name.to_owned(),
+                    ssh_user: ssh_user.map(str::to_owned),
                 });
+            }
+            Ok(())
+        })
+    }
+
+    pub fn remember_ssh_user(&self, common_dir: &Path, user: &str) -> Result<(), String> {
+        // Avoid rewriting the configuration on every focus refresh.
+        if !self.load()?.projects.iter().any(|project| {
+            project.common_dir == common_dir && project.ssh_user.as_deref() != Some(user)
+        }) {
+            return Ok(());
+        }
+
+        self.update(|settings| {
+            // A listing may arrive after the project was removed.
+            if let Some(project) = settings
+                .projects
+                .iter_mut()
+                .find(|project| project.common_dir == common_dir)
+            {
+                project.ssh_user = Some(user.to_owned());
             }
             Ok(())
         })
@@ -287,6 +322,29 @@ impl SettingsStore {
             .collect()
     }
 
+    // Send only this project's directory choices so the remote can check
+    // activity for all of its current worktrees in a single SSH session.
+    pub fn remote_directories(
+        &self,
+        common_dir: &Path,
+    ) -> Result<(PathBuf, BTreeMap<PathBuf, PathBuf>), String> {
+        let (host, _) = remote::split(common_dir)?.ok_or("Expected a remote project.")?;
+        let mut settings = self.load()?;
+        if !settings.has_project(common_dir) {
+            return Err("Add this repository to Barktail before checking activity.".into());
+        }
+        let saved = settings.repositories.remove(common_dir).unwrap_or_default();
+        let mut overrides = BTreeMap::new();
+        for (root, directory) in saved.overrides {
+            if let Some((device, path)) = remote::split(&root)? {
+                if device == host {
+                    overrides.insert(path.to_owned(), directory);
+                }
+            }
+        }
+        Ok((saved.default_directory, overrides))
+    }
+
     pub fn save_worktree_preferences(
         &self,
         common_dir: &Path,
@@ -330,7 +388,7 @@ impl SettingsStore {
             .repositories
             .remove(repository)
             .unwrap_or_default();
-        Ok(saved.for_worktree(worktree))
+        saved.for_worktree(worktree)
     }
 
     pub fn save(
@@ -357,7 +415,7 @@ impl SettingsStore {
                     saved.overrides.remove(root);
                 }
             }
-            Ok(saved.for_worktree(worktree))
+            saved.for_worktree(worktree)
         })
     }
 }
@@ -368,15 +426,17 @@ impl RepositorySettings {
             .unwrap_or(&self.default_directory)
     }
 
-    fn for_worktree(&self, worktree: Option<&Path>) -> LogSettings {
+    fn for_worktree(&self, worktree: Option<&Path>) -> Result<LogSettings, String> {
         let override_directory = worktree.and_then(|root| self.overrides.get(root)).cloned();
         let directory = self.directory_for(worktree);
 
-        LogSettings {
+        Ok(LogSettings {
             default_directory: self.default_directory.clone(),
-            effective_directory: worktree.map(|root| root.join(directory)),
+            effective_directory: worktree
+                .map(|root| remote::log_directory(root, directory))
+                .transpose()?,
             override_directory,
-        }
+        })
     }
 }
 

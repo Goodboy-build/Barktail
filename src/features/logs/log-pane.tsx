@@ -2,6 +2,7 @@ import type { usePaneDrag } from './use-pane-drag'
 import type { Workspace } from '@/features/projects/use-workspace'
 
 import { gitWorktreeLabel } from '@/features/projects/project-types'
+import { worktreePaneLabel } from '@/features/projects/remote-path'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
 import { cn } from '@/lib/utils'
 
@@ -62,8 +63,11 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
   const repository = repositories.find((entry) => entry.commonDir === worktree?.commonDir)
   const entry = repository?.worktrees.find((entry) => entry.root === worktree?.root)
   const customName = worktree && workspace.worktreePreferences[worktree.commonDir]?.[worktree.root]?.name
-  const label = entry && repository ? repository.name + ' · ' + (customName ?? gitWorktreeLabel(entry)) : worktree?.root
-  const paneName = label ?? 'Empty log pane'
+  const label = entry && repository
+    ? repository.name + ' · ' + (customName ?? gitWorktreeLabel(entry))
+    : undefined
+
+  const paneName = worktree ? worktreePaneLabel(worktree.root, label, repository?.sshUser) : 'Empty log pane'
   const dropZone = paneDrag.target?.pane === pane ? paneDrag.target.zone : null
 
   let content
@@ -77,6 +81,15 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
         onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
         onClear={() => workspace.clearPane(pane)}
       />
+    )
+  } else if (!hasWorktrees && repositories.some((project) => project.restoring)) {
+    content = (
+      <div className='viewer'>
+        <p
+          className='log-empty'
+          role='status'
+        >Connecting to saved SSH projects…</p>
+      </div>
     )
   } else if (split) {
     content = (

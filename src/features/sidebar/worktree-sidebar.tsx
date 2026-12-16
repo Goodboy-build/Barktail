@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ScrollArea } from '@base-ui/react/scroll-area'
 
 import type { WorktreeDetails } from './worktree-status'
 import type { SplitLayout } from '@/features/logs/log-types'
@@ -6,7 +7,7 @@ import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/
 
 import { BarktailMark } from '@/components/barktail-mark'
 import { createTooltipHandle } from '@/components/ui/tooltip'
-import { AddRepositoryButton } from '@/features/projects/add-repository-button'
+import { AddRepositorySplitButton } from '@/features/projects/add-repository-button'
 
 import { ProjectSection } from './project-section'
 import { SidebarSkeleton } from './sidebar-skeleton'
@@ -23,6 +24,7 @@ interface WorktreeSidebarProps {
   busy: boolean
   onActivityLoadedChange: (loaded: boolean) => void
   onAdd: () => void
+  onAddRemote: () => void
   onSelect: (repositoryId: string, root: string) => void
   onRename: (repositoryId: string, entry: WorktreeEntry) => void
   onPin: (repositoryId: string, root: string, pinned: boolean) => void
@@ -30,6 +32,7 @@ interface WorktreeSidebarProps {
   onSettings: (repository: Repository) => void
   onWorktreeSettings: (repository: Repository, root: string) => void
   onRefresh: (repositoryId: string) => void
+  onRemoteActivityFailed: (repository: Repository, message: string) => void
   onRemove: (repositoryId: string) => void
 }
 
@@ -42,6 +45,7 @@ export function WorktreeSidebar({
   busy,
   onActivityLoadedChange,
   onAdd,
+  onAddRemote,
   onSelect,
   onRename,
   onPin,
@@ -49,9 +53,10 @@ export function WorktreeSidebar({
   onSettings,
   onWorktreeSettings,
   onRefresh,
+  onRemoteActivityFailed,
   onRemove
 }: WorktreeSidebarProps) {
-  const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories)
+  const { loaded, activity, failed, checkedAt } = useWorktreeActivity(repositories, onRemoteActivityFailed)
   const { placement, holdHandlers } = useHeldPlacement(activity, checkedAt)
   const [rowTooltip] = useState(() => createTooltipHandle<WorktreeDetails>())
 
@@ -69,46 +74,60 @@ export function WorktreeSidebar({
       {loaded
         ? (
           <>
-            <nav
-              className='min-h-0 flex-1 divide-y divide-border overflow-y-auto px-2'
-              aria-label='Projects and worktrees'
+            <ScrollArea.Root
+              className='min-h-0 flex-1'
               {...holdHandlers}
             >
-              {repositories.map((repository) => {
-                const { commonDir } = repository
-                return (
-                  <ProjectSection
-                    key={commonDir}
-                    repository={repository}
-                    preferences={worktreePreferences[commonDir]}
-                    activity={activity}
-                    placement={placement}
-                    unreadable={!!repository.unavailable || failed.includes(commonDir)}
-                    now={checkedAt}
-                    tooltip={rowTooltip}
-                    selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
-                    busy={busy}
-                    onSelect={(root) => onSelect(commonDir, root)}
-                    onRename={(entry) => onRename(commonDir, entry)}
-                    onPin={(root, pinned) => onPin(commonDir, root, pinned)}
-                    onSplit={onSplit}
-                    onSettings={() => onSettings(repository)}
-                    onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
-                    onRefresh={() => onRefresh(commonDir)}
-                    onRemove={() => onRemove(commonDir)}
-                  />
-                )
-              })}
-            </nav>
+              <ScrollArea.Viewport
+                render={<nav />}
+                aria-label='Projects and worktrees'
+                className='h-full'
+                style={{ overflowX: 'hidden' }}
+              >
+                <ScrollArea.Content
+                  className='divide-y divide-border px-2'
+                  style={{ minWidth: 0 }}
+                >
+                  {repositories.map((repository) => {
+                    const { commonDir } = repository
+                    return (
+                      <ProjectSection
+                        key={commonDir}
+                        repository={repository}
+                        preferences={worktreePreferences[commonDir]}
+                        activity={activity}
+                        placement={placement}
+                        unreadable={!!repository.unavailable || !!repository.activityError || failed.includes(commonDir)}
+                        now={checkedAt}
+                        tooltip={rowTooltip}
+                        selectedRoot={commonDir === activeRepositoryId ? selectedRoot : undefined}
+                        busy={busy}
+                        onSelect={(root) => onSelect(commonDir, root)}
+                        onRename={(entry) => onRename(commonDir, entry)}
+                        onPin={(root, pinned) => onPin(commonDir, root, pinned)}
+                        onSplit={onSplit}
+                        onSettings={() => onSettings(repository)}
+                        onWorktreeSettings={(root) => onWorktreeSettings(repository, root)}
+                        onRefresh={() => onRefresh(commonDir)}
+                        onRemove={() => onRemove(commonDir)}
+                      />
+                    )
+                  })}
+                </ScrollArea.Content>
+              </ScrollArea.Viewport>
+              <ScrollArea.Scrollbar className='w-2 px-px py-0.5 opacity-0 motion-safe:transition-opacity data-hovering:opacity-100'>
+                <ScrollArea.Thumb className='rounded-full bg-input' />
+              </ScrollArea.Scrollbar>
+            </ScrollArea.Root>
             <WorktreeTooltip handle={rowTooltip} />
           </>
         )
         : <SidebarSkeleton />}
       <div className='mx-2 shrink-0 border-t border-border py-2'>
-        <AddRepositoryButton
-          className='w-full'
+        <AddRepositorySplitButton
           busy={busy}
           onAdd={onAdd}
+          onAddRemote={onAddRemote}
         />
       </div>
     </aside>

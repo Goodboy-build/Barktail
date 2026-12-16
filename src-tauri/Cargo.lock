@@ -119,16 +119,40 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "barktail"
 version = "1.0.0"
 dependencies = [
- "rayon",
+ "barktail-reader",
+ "rustix",
  "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-dialog",
  "tempfile",
  "time",
+ "ts-rs",
+]
+
+[[package]]
+name = "barktail-agent"
+version = "1.0.0"
+dependencies = [
+ "barktail-reader",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "barktail-reader"
+version = "1.0.0"
+dependencies = [
+ "libc",
+ "rayon",
+ "rustix",
+ "serde",
+ "tempfile",
  "ts-rs",
 ]
 

@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
+import type { Repository } from './project-types'
 import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone, PaneLayout } from '@/features/logs/pane-layout'
 import type { LogReaders } from '@/features/logs/use-log-streams'
@@ -12,6 +13,7 @@ import { createStore } from '@/lib/store'
 import { canOpen } from './project-types'
 
 type View = Pick<WorkspaceView, 'layout' | 'activePane'>
+type InitialWorkspace = Omit<SavedWorkspace, 'repositories'> & { repositories: Repository[] }
 
 const initialView: View = {
   layout: {
@@ -25,11 +27,15 @@ function paneIds(layout: PaneLayout): string[] {
   return layout.kind === 'pane' ? [layout.id] : [...paneIds(layout.first), ...paneIds(layout.second)]
 }
 
-export function restorableView({ view, repositories, selection }: SavedWorkspace): WorkspaceView {
+function hasRoot(project: Repository, root: string) {
+  return project.worktrees.some((entry) => entry.root === root && canOpen(entry))
+}
+
+export function restorableView({ view, repositories, selection }: InitialWorkspace): WorkspaceView {
   function available(pane?: Selection | null) {
     return pane && repositories.some((project) => project.commonDir === pane.commonDir
       && !project.unavailable
-      && project.worktrees.some((entry) => entry.root === pane.root && canOpen(entry)))
+      && (project.restoring || hasRoot(project, pane.root)))
       ? pane
       : null
   }
@@ -57,6 +63,9 @@ export function restorableView({ view, repositories, selection }: SavedWorkspace
 
 export function createWorkspacePanes(readers: LogReaders) {
   const view = createStore(initialView)
+  // Keep the saved pane and its viewer settings until the host answers, even
+  // if a layout change or an edit in another pane saves the workspace first.
+  const deferred = new Map<LogPaneId, Selection | null>()
   let lastWrite = Promise.resolve()
 
   // Snapshot live selections at save time. This includes every successfully
@@ -69,7 +78,7 @@ export function createWorkspacePanes(readers: LogReaders) {
     const streams = readers.getSnapshot()
     const snapshot: WorkspaceView = {
       ...next,
-      panes: Object.fromEntries(paneIds(next.layout).map((id) => [id, streams[id]?.worktree ?? null]))
+      panes: Object.fromEntries(paneIds(next.layout).map((id) => [id, streams[id]?.worktree ?? deferred.get(id) ?? null]))
     }
 
     // Only the writes need ordering. No UI action has to wait for the disk.
@@ -78,17 +87,82 @@ export function createWorkspacePanes(readers: LogReaders) {
     return lastWrite
   }
 
-  async function restore(saved: SavedWorkspace) {
+  async function restore(saved: InitialWorkspace) {
     const { layout, activePane, panes } = restorableView(saved)
-    const results = await Promise.allSettled(Object.entries(panes).map(([pane, selection]) =>
-      selection ? readers.start(pane, selection.root, selection) : undefined
-    ))
+    const pending = new Set(saved.repositories.filter((project) => project.restoring).map((project) => project.commonDir))
+    // Older workspaces without a saved layout open the first available checkout.
+    // Reserve that fallback only when no local project could supply one.
+    if (!saved.view && !panes.first && pending.size) {
+      deferred.set('first', null)
+    }
+
+    const results = await Promise.allSettled(Object.entries(panes).map(([pane, selection]) => {
+      if (!selection) {
+        return
+      }
+
+      if (pending.has(selection.commonDir)) {
+        deferred.set(pane, selection)
+        return
+      }
+
+      return readers.start(pane, selection.root, selection)
+    }))
 
     view.set({
       layout,
       activePane
     })
 
+    const failure = results.find((result) => result.status === 'rejected')
+    if (failure) {
+      throw failure.reason
+    }
+  }
+
+  function forgetRemote(commonDir: string) {
+    for (const [pane, selection] of deferred) {
+      if (selection?.commonDir === commonDir) {
+        deferred.delete(pane)
+      }
+    }
+  }
+
+  async function restoreRemote(project: Repository, reconnect = false) {
+    const starts: Promise<void>[] = []
+    if (reconnect) {
+      // An existing reader that cannot restart must not block other saved panes.
+      starts.push(readers.reconcile(async (worktree, status) => {
+        if (worktree.commonDir === project.commonDir && status?.kind === 'unavailable' && hasRoot(project, worktree.root)) {
+          return 'restart'
+        }
+      }))
+    }
+
+    if (deferred.get('first') === null) {
+      const first = project.worktrees.find(canOpen)
+      if (first) {
+        deferred.set('first', {
+          commonDir: project.commonDir,
+          root: first.root
+        })
+      }
+    }
+
+    for (const [pane, selection] of deferred) {
+      if (selection?.commonDir !== project.commonDir || readers.isPending(pane)) {
+        continue
+      }
+
+      if (!hasRoot(project, selection.root)) {
+        deferred.delete(pane)
+        continue
+      }
+
+      starts.push(readers.start(pane, selection.root, selection).finally(() => deferred.delete(pane)))
+    }
+
+    const results = await Promise.allSettled(starts)
     const failure = results.find((result) => result.status === 'rejected')
     if (failure) {
       throw failure.reason
@@ -129,6 +203,7 @@ export function createWorkspacePanes(readers: LogReaders) {
   }
 
   async function select(pane: LogPaneId, root: string | null) {
+    deferred.delete(pane)
     if (root) {
       await readers.start(pane, root)
     } else {
@@ -181,6 +256,7 @@ export function createWorkspacePanes(readers: LogReaders) {
       return
     }
 
+    deferred.delete(pane)
     await Promise.all([
       readers.stop(pane),
       save({
@@ -244,6 +320,8 @@ export function createWorkspacePanes(readers: LogReaders) {
     getSnapshot: view.getSnapshot,
     subscribe: view.subscribe,
     restore,
+    restoreRemote,
+    forgetRemote,
     stopMatching,
     refreshDirectories,
     select,

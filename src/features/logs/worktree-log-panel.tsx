@@ -1,14 +1,16 @@
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
 
-import type { TailStatus, ViewerAction } from './log-types'
+import type { LogHistory } from './log-history'
+import type { FileAction, TailStatus, ViewerAction } from './log-types'
 import type { Stream } from './use-log-streams'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { remoteHost } from '@/features/projects/remote-path'
 
-import { createLogFileMatcher } from './log-file-search'
+import { createLogFileMatcher, includeSearchMatches, updateLogFileSearch } from './log-file-search'
 import { LogSourceDisplayMenu } from './log-source-display-menu'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
@@ -23,12 +25,12 @@ const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
     keys: 'Control+K'
   }
 
-function statusLabel(status: TailStatus | null) {
+function statusLabel(status: TailStatus | null, root: string) {
   switch (status?.kind) {
     case 'waitingForDirectory':
       return 'Waiting for log directory'
     case 'unavailable':
-      return 'Log directory unavailable'
+      return remoteHost(root) ? 'Remote logs unavailable' : 'Log directory unavailable'
     case 'watching':
       return 'Waiting for log files'
     default:
@@ -52,6 +54,14 @@ function emptyLogMessage(fileCount: number, matchCount: number, visibleFileCount
   return 'New lines from visible files will appear here.'
 }
 
+function historyLabel(history: LogHistory) {
+  if (history.loading) {
+    return history.loading === 'older' ? 'Loading older lines…' : 'Loading newer lines…'
+  }
+
+  return history.older.size ? 'Viewing history' : 'Start of history'
+}
+
 interface WorktreeLogPanelProps {
   stream: Stream
   busy: boolean
@@ -61,34 +71,67 @@ interface WorktreeLogPanelProps {
 }
 
 export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
-  const { worktree, feed } = stream
-  const { status, lines } = useSyncExternalStore(feed.subscribe, feed.getSnapshot)
+  const { worktree, feed, setFilter } = stream
+  const { status, lines, filter, filterError, selection, history, scrolledUp, followRequest } = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot)
+  const browsing = history && !history.live ? history : null
+  const paused = scrolledUp || !!browsing
+  const following = worktree.viewer.follow && !paused
   const pathsId = useId()
-  const [query, setQuery] = useState('')
   const filePickerTrigger = useRef<HTMLButtonElement>(null)
   const fileStatus = useRef<HTMLParagraphElement>(null)
-  const search = query.trim().toLowerCase()
+  const search = filter.query.trim().toLowerCase()
   const matchesFile = useMemo(() => createLogFileMatcher(search), [search])
   const files = status?.kind === 'watching' ? status.files : []
   const matchingFiles = search ? files.filter(matchesFile) : files
-  const disabledFiles = useMemo(() => new Set(worktree.viewer.disabledFiles), [worktree.viewer.disabledFiles])
-  const visibleFileCount = matchingFiles.filter((file) => !disabledFiles.has(file)).length
+  const { selectedFiles } = worktree.viewer
+
+  const visibleFileCount = selection
+    ? matchingFiles.reduce((count, file) => selection.has(file) ? count + 1 : count, 0)
+    : matchingFiles.length
+
   const visibleLines = useMemo(() => {
-    if (!search && disabledFiles.size === 0) {
+    if (history) {
+      return history.lines
+    }
+
+    if (!selection) {
       return lines
     }
 
-    return lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
-  }, [lines, search, disabledFiles, matchesFile])
+    return lines.filter(({ source }) => selection.has(source))
+  }, [lines, selection, history])
 
-  let warning: string | null = null
-  if (status?.kind === 'watching') {
-    warning = status.warning
-  } else if (status?.kind === 'unavailable') {
-    warning = status.message
+  function setQuery(query: string) {
+    setFilter(updateLogFileSearch(filter, query, files, lines, selectedFiles))
   }
 
-  const canClear = lines.length > 0
+  function changeFiles(action: FileAction) {
+    const next = includeSearchMatches(filter, action)
+    if (next !== filter) {
+      setFilter(next)
+      // Selecting a new match in a search alone only changes that search.
+      if (selectedFiles === null) {
+        return
+      }
+    }
+
+    onChangeViewer({
+      ...action,
+      searchFiles: filter.files
+    })
+  }
+
+  let warning = browsing?.error ?? filterError ?? null
+  if (!warning) {
+    if (status?.kind === 'watching') {
+      warning = status.warning
+    } else if (status?.kind === 'unavailable') {
+      warning = status.message
+    }
+  }
+
+  const canClear = lines.length > 0 || history !== null
+  const canLoadOlder = visibleFileCount > 0 && (!history || !!history.error)
 
   useHotkeys('mod+k', onClear, {
     enabled: clearShortcutEnabled && canClear,
@@ -101,13 +144,23 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
   const controls = [
     {
       label: 'Follow latest',
+      tooltip: paused ? 'Scroll to latest and follow' : undefined,
       Icon: ArrowDownToLine,
-      pressed: worktree.viewer.follow,
+      pressed: following,
       disabled: busy,
-      activate: () => onChangeViewer({
-        kind: 'toggle',
-        control: 'follow'
-      })
+      activate: () => {
+        if (paused || !worktree.viewer.follow) {
+          stream.returnToLive()
+          if (worktree.viewer.follow) {
+            return
+          }
+        }
+
+        onChangeViewer({
+          kind: 'toggle',
+          control: 'follow'
+        })
+      }
     },
     {
       label: 'Wrap lines',
@@ -171,16 +224,16 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
                 fileCount={files.length}
                 matchingFiles={matchingFiles}
                 visibleFileCount={visibleFileCount}
-                disabledFiles={disabledFiles}
-                query={query}
+                selectedFiles={selection}
+                query={filter.query}
                 busy={busy}
                 triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
-                onToggle={(name) => onChangeViewer({
+                onToggle={(name) => changeFiles({
                   kind: 'toggleFile',
                   name
                 })}
-                onChange={(names, enabled) => onChangeViewer({
+                onChange={(names, enabled) => changeFiles({
                   kind: 'files',
                   names,
                   enabled
@@ -198,7 +251,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
                   aria-hidden='true'
                   className='status-dot'
                 />
-                <span className='wrap-anywhere'>{statusLabel(status)}</span>
+                <span className='wrap-anywhere'>{statusLabel(status, worktree.root)}</span>
               </p>
             )}
           {search && (
@@ -231,7 +284,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
               display
             })}
           />
-          {controls.map(({ label, Icon, pressed, disabled, shortcut, activate }) => (
+          {controls.map(({ label, tooltip, Icon, pressed, disabled, shortcut, activate }) => (
             <Tooltip key={label}>
               <TooltipTrigger
                 render={(
@@ -251,7 +304,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
                 <Icon aria-hidden='true' />
               </TooltipTrigger>
               <TooltipContent sideOffset={6}>
-                {label}
+                {tooltip ?? label}
                 {shortcut && <kbd className='rounded-sm bg-background/15 px-1 font-mono'>{shortcut.label}</kbd>}
               </TooltipContent>
             </Tooltip>
@@ -259,21 +312,40 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
         </div>
       </div>
       {warning && <p
-        className='notice m-2'
+        className='notice m-2 max-h-32 overflow-auto whitespace-pre-line'
         role='status'
       >{warning}</p>}
-      {lines.length > 0 && (
+      {(lines.length > 0 || visibleLines.length > 0) && (
         <LogViewer
           lines={visibleLines}
-          firstRetainedLineId={lines[0].id}
-          follow={worktree.viewer.follow}
+          retainedLines={lines}
+          history={history}
+          followRequest={followRequest}
+          scrolledUp={scrolledUp}
+          onScrolledUpChange={stream.setScrolledUp}
+          onLoadHistory={stream.loadHistory}
+          following={following}
           wrapLines={worktree.viewer.wrapLines}
           sourceDisplay={worktree.viewer.sourceDisplay}
         />
       )}
       {visibleLines.length === 0 && status?.kind === 'watching' && (
-        <div className='log-empty'>
-          {emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
+        <div
+          className='log-empty'
+          onWheel={(event) => {
+            if (event.deltaY < 0 && canLoadOlder) {
+              void stream.loadHistory('older')
+            }
+          }}
+        >
+          {history && !history.error ? historyLabel(history) : emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
+          {canLoadOlder && (
+            <Button
+              variant='ghost'
+              className='mt-2 justify-self-center text-xs'
+              onClick={() => void stream.loadHistory('older')}
+            >{history?.error ? 'Retry loading older logs' : 'Load older logs'}</Button>
+          )}
         </div>
       )}
     </section>

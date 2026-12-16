@@ -1,17 +1,18 @@
 import { type Ref, useRef, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
-import { ChevronDown, Search, X } from 'lucide-react'
+import { ChevronDown, ListFilter, Search, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { createTooltipHandle, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+
+import { LogSourceList } from './log-source-list'
 
 interface LogSourcePickerProps {
   fileCount: number
   matchingFiles: string[]
   visibleFileCount: number
-  disabledFiles: ReadonlySet<string>
+  selectedFiles: ReadonlySet<string> | null
   query: string
   busy: boolean
   triggerRef: Ref<HTMLButtonElement>
@@ -24,7 +25,7 @@ export function LogSourcePicker({
   fileCount,
   matchingFiles,
   visibleFileCount,
-  disabledFiles,
+  selectedFiles,
   query,
   busy,
   triggerRef,
@@ -33,12 +34,13 @@ export function LogSourcePicker({
   onChange,
 }: LogSourcePickerProps) {
   const searchInput = useRef<HTMLInputElement>(null)
-  const [fileTooltip] = useState(() => createTooltipHandle<string>())
+  const [selectedOnly, setSelectedOnly] = useState(false)
   const hasQuery = query.trim().length > 0
-  const canSelect = visibleFileCount < matchingFiles.length
+  const showAllLabel = hasQuery ? 'Show all matching files' : 'Show all files'
+  const canSelect = hasQuery ? visibleFileCount < matchingFiles.length : selectedFiles !== null
   const canDeselect = visibleFileCount > 0
   const total = fileCount + (fileCount === 1 ? ' file' : ' files')
-  const label = !hasQuery && visibleFileCount === fileCount
+  const label = selectedFiles === null
     ? 'Watching ' + total
     : 'Showing ' + visibleFileCount + ' of ' + total
 
@@ -122,58 +124,35 @@ export function LogSourcePicker({
               >
                 {hasQuery ? 'Deselect matches' : 'Deselect all'}
               </Button>
-            </div>
-            <div className='min-h-0 overflow-y-auto pt-1'>
-              {matchingFiles.length === 0 && (
-                <p
-                  role='status'
-                  className='px-2 py-2 text-xs text-muted-foreground'
-                >No matching files</p>
-              )}
-              {matchingFiles.map((file) => (
+              <Tooltip>
                 <TooltipTrigger
-                  key={file}
-                  handle={fileTooltip}
-                  payload={file}
-                  render={<label />}
-                  className='flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-accent'
+                  render={(
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                    />
+                  )}
+                  aria-label='Show selected files only'
+                  aria-pressed={selectedOnly}
+                  className='ms-auto size-7 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary'
+                  onClick={() => setSelectedOnly((current) => !current)}
                 >
-                  <Checkbox
-                    disabled={busy}
-                    checked={!disabledFiles.has(file)}
-                    onCheckedChange={() => onToggle(file)}
-                  />
-                  <span
-                    data-log-file-name=''
-                    className='min-w-0 truncate font-mono text-xs'
-                  >{file}</span>
+                  <ListFilter aria-hidden='true' />
                 </TooltipTrigger>
-              ))}
-            </div>
-            <Tooltip
-              handle={fileTooltip}
-              onOpenChange={(open, { trigger, cancel }) => {
-                if (open) {
-                  const fileName = trigger?.querySelector('[data-log-file-name]')
-                  if (!fileName || fileName.scrollWidth <= fileName.clientWidth) {
-                    cancel()
-                    if (fileTooltip.isOpen) {
-                      fileTooltip.close()
-                    }
-                  }
-                }
-              }}
-            >
-              {({ payload }) => (
-                <TooltipContent
-                  side='right'
-                  sideOffset={8}
-                  className='block max-w-[min(24rem,var(--available-width,100vw))] font-mono wrap-anywhere'
-                >
-                  {payload}
+                <TooltipContent>
+                  {selectedOnly ? showAllLabel : 'Show selected files only'}
                 </TooltipContent>
-              )}
-            </Tooltip>
+              </Tooltip>
+            </div>
+            <LogSourceList
+              key={`${selectedOnly}:${query}`}
+              files={matchingFiles}
+              selectedFiles={selectedFiles}
+              selectedOnly={selectedOnly}
+              busy={busy}
+              onToggle={onToggle}
+              onEmptySelection={() => searchInput.current?.focus()}
+            />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

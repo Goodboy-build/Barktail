@@ -6,8 +6,10 @@ use crate::settings::{
 use crate::{
     activity, cloud_logging,
     readers::{ActiveTails, TailUpdate},
-    repository,
+    remote, repository,
+    tail::{HistoryRequest, Line},
 };
+use barktail_reader::tail::FileSelection;
 use serde::Serialize;
 use std::{
     path::{Path, PathBuf},
@@ -37,11 +39,10 @@ pub(crate) struct Workspace {
 }
 
 fn find_worktree(folder: &Path, settings: &SettingsStore) -> Result<Worktree, String> {
-    let root = repository::git(folder, &["rev-parse".as_ref(), "--show-toplevel".as_ref()])?;
-    let root = root.strip_suffix('\n').unwrap_or(&root);
-    let root = PathBuf::from(root);
-
-    let common_dir = repository::common_dir(&root)?;
+    let (common_dir, root) = match remote::split(folder)? {
+        Some((host, path)) => remote::git::resolve(host, path)?,
+        None => repository::resolve(folder)?,
+    };
     let (log_directory, viewer) = settings.worktree_settings(&common_dir, &root)?;
     Ok(Worktree {
         common_dir,
@@ -61,9 +62,7 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
             view,
             worktree_preferences,
         } = store.workspace()?;
-        let repositories = repository::parallel_map(projects, |project| {
-            repository::restore(project.common_dir, project.name)
-        });
+        let repositories = repository::parallel_map(projects, repository::restore);
         Ok(Workspace {
             repositories,
             selection,
@@ -83,7 +82,37 @@ pub async fn open_repository(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let project = repository::open(&folder)?;
-        store.add_project(&project.common_dir, &project.name)?;
+        store.add_project(&project.common_dir, &project.name, None)?;
+        Ok(project)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn browse_remote_directory(
+    host: String,
+    folder: PathBuf,
+) -> Result<remote::git::RemoteDirectory, String> {
+    tauri::async_runtime::spawn_blocking(move || remote::git::browse(&host, &folder))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn open_remote_repository(
+    host: String,
+    folder: PathBuf,
+    settings: State<'_, SettingsStore>,
+) -> Result<repository::Repository, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let project = remote::git::open(&host, &folder)?;
+        store.add_project(
+            &project.common_dir,
+            &project.name,
+            project.ssh_user.as_deref(),
+        )?;
         Ok(project)
     })
     .await
@@ -136,10 +165,22 @@ pub async fn update_viewer_settings(
 }
 
 #[tauri::command]
-pub async fn list_worktrees(common_dir: PathBuf) -> Result<Vec<repository::WorktreeEntry>, String> {
-    tauri::async_runtime::spawn_blocking(move || repository::list(&common_dir))
-        .await
-        .map_err(|error| error.to_string())?
+pub async fn list_worktrees(
+    common_dir: PathBuf,
+    settings: State<'_, SettingsStore>,
+) -> Result<repository::WorktreeList, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let listing = repository::list(&common_dir)?;
+        if let Some(user) = &listing.ssh_user {
+            if let Err(error) = store.remember_ssh_user(&common_dir, user) {
+                eprintln!("Could not remember the SSH account ({error}).");
+            }
+        }
+        Ok(listing)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -148,9 +189,12 @@ pub async fn worktree_activity(
     settings: State<'_, SettingsStore>,
 ) -> Result<Vec<activity::WorktreeActivity>, String> {
     let store = settings.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || activity::collect(&common_dir, &store))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || match remote::split(&common_dir)? {
+        Some((host, path)) => remote::git::collect(host, path, &store),
+        None => activity::collect(&common_dir, &store),
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -230,6 +274,41 @@ pub async fn open_web_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn read_log_history(
+    pane: String,
+    requests: Vec<HistoryRequest>,
+    newer: bool,
+    active: State<'_, ActiveTails>,
+) -> Result<Vec<Line>, String> {
+    let directory = active.history_directory(&pane, &requests)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let lines = match remote::split(&directory)? {
+            Some((host, path)) => remote::ssh::request(
+                host,
+                &barktail_reader::protocol::Request::History {
+                    directory: path.to_path_buf(),
+                    requests,
+                    newer,
+                },
+            )?,
+            None => barktail_reader::tail::history::read(&directory, &requests, newer)?,
+        };
+        Ok(lines.into_iter().map(Line::from).collect())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn set_tail_files(
+    pane: String,
+    files: FileSelection,
+    active: State<'_, ActiveTails>,
+) -> Result<(), String> {
+    active.set_files(&pane, files)
+}
+
+#[tauri::command]
 pub fn stop_tail(pane: String, active: State<'_, ActiveTails>) -> Result<(), String> {
     active.stop(&pane)
 }
@@ -249,6 +328,7 @@ pub async fn save_workspace_view(
 pub async fn start_tail(
     pane: String,
     folder: PathBuf,
+    mut file_selections: std::collections::HashMap<PathBuf, FileSelection>,
     on_update: Channel<TailUpdate>,
     active: State<'_, ActiveTails>,
     settings: State<'_, SettingsStore>,
@@ -258,7 +338,10 @@ pub async fn start_tail(
         .await
         .map_err(|error| error.to_string())??;
 
-    active.start(pane, worktree.log_directory.clone(), on_update)?;
+    let selected = file_selections
+        .remove(&worktree.log_directory)
+        .unwrap_or_else(|| worktree.viewer.tail_files());
+    active.start(pane, worktree.log_directory.clone(), on_update, selected)?;
     Ok(worktree)
 }
 

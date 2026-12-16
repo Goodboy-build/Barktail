@@ -96,6 +96,37 @@ fn reads_the_state_of_a_checkout() {
     );
 }
 
+#[test]
+fn counts_unpushed_commits_with_a_non_utf8_remote_ref() {
+    let fixture = tempdir().unwrap();
+    let root = fixture.path();
+    run(
+        root,
+        &["-c", "init.defaultRefFormat=files", "init", "-b", "main"],
+    );
+    commit(root, "first");
+    let first_commit = repository::git(root, &["rev-parse".as_ref(), "HEAD".as_ref()]).unwrap();
+    let common_dir = repository::common_dir(root).unwrap();
+    // A packed ref does not require the filesystem to accept a non-UTF-8 filename.
+    let mut packed_ref = first_commit.trim().as_bytes().to_vec();
+    packed_ref.extend_from_slice(b" refs/remotes/origin/latin1-\xe9\n");
+    fs::write(common_dir.join("packed-refs"), packed_ref).unwrap();
+    commit(root, "second");
+
+    let activity = collect(&common_dir, |roots| {
+        Ok(roots.iter().map(|root| root.join("logs")).collect())
+    })
+    .unwrap();
+    assert_eq!(
+        activity[0].git,
+        Some(GitState {
+            has_remote: true,
+            unpushed: 1,
+            ..GitState::default()
+        })
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn counts_files_whose_names_are_not_utf8() {

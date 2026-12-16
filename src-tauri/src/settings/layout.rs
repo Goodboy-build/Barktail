@@ -94,7 +94,7 @@ pub(super) fn deserialize_workspace_view<'de, D: serde::Deserializer<'de>>(
     #[serde(untagged)]
     enum SavedView {
         Current(WorkspaceView),
-        Legacy(LegacyWorkspaceView),
+        Legacy(Box<LegacyWorkspaceView>),
     }
 
     Ok(

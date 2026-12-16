@@ -1,12 +1,16 @@
 # Using Barktail
 
-Barktail follows local log files for the worktree selected in the sidebar.
+Barktail follows log files for Git worktrees on your Mac and on remote devices over SSH.
 
 ## Open a project or worktree
 
-Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available.
+Click **Add repository…** and choose any Git checkout. The sidebar button defaults to **Local folder**. Use the arrow beside it to switch between **Local folder** and **Remote via SSH**, then click the main button to open the selected picker. Barktail restores saved projects and reopens the last selected worktree when it is available.
+
+When you switch back to Barktail, the sidebar refreshes worktrees and activity. To pick up a new worktree while Barktail stays in front, choose **Refresh worktrees** from the project menu. Live log streams keep updating between sidebar refreshes.
 
 When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window.
+
+Scrollbars fade in when you hover over a scrollable area and fade out when you leave. The sidebar scrollbar sits over the right edge so project names keep the full width of the list. With macOS **Reduce Motion** enabled, scrollbars appear and disappear immediately.
 
 Open the **…** menu next to a worktree and choose **Rename…** to give it a display name in Barktail. Clear the name and save to show the Git name again. Choose **Pin worktree** to keep it visible at the top of its project.
 
@@ -19,6 +23,28 @@ Each worktree shows how long ago its logs changed. Its icon color shows the Git 
 Worktrees with log changes in the last 24 hours appear under **Recently active**. Clean worktrees without recent logs are folded under **Other worktrees**.
 
 Choose **Remove from sidebar** from a project’s actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
+
+## Open a repository over SSH
+
+Use a Linux or macOS device with an ARM64 or x86-64 processor. The SSH session needs Git with support for `git worktree list --porcelain -z`. Barktail uses `/bin/sh` and standard utilities in `/usr/bin` or `/bin`, including either `sha256sum` or `shasum`.
+
+The first time you browse, open or restore a remote project, Barktail copies the matching `barktail-agent` executable over SSH into `~/.cache/barktail` on that device. Barktail verifies the executable’s SHA-256 digest before running it and uploads a new copy if it changes or goes missing.
+
+The agent runs as your SSH user for the duration of a request or live log stream. It needs no administrator privileges or background service. Your SSH account must own the home and cache directories, and other users must not be able to write to them. Barktail creates `~/.cache/barktail` with owner-only permissions and needs to run files there. Older versions can coexist in that directory. You can delete it after disconnecting and Barktail will recreate it on the next connection.
+
+1. In Terminal, check that `ssh devbox` works, replacing `devbox` with your SSH alias or `user@hostname`. Verify the host key on first connection. Barktail uses your Mac’s SSH configuration and requires a trusted host and noninteractive authentication, such as a key available through your SSH agent. Configure custom ports and identity files in `~/.ssh/config`.
+2. Click **Add via SSH…** on the empty screen. In the sidebar, first choose **Remote via SSH** from the arrow menu, then click **Add via SSH…**. Enter the same SSH destination. Leave **Remote folder** blank and choose **Browse** to start in your remote home directory, or enter a path such as `~/src/my-app` or `/srv/my-app`.
+3. Choose **Add repository**. Barktail opens that checkout and lists the repository’s other worktrees under the SSH destination in the sidebar. Select another worktree or open it in a split alongside local logs.
+
+Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host, status and any error details. Grey means Barktail is connecting. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
+
+Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. For an alias, Barktail remembers the last known account for display while the device is offline. It still uses your SSH configuration to connect.
+
+At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
+
+If an SSH worktree or activity check fails, Barktail skips that project when you switch back to the app. Focus the project’s status dot and use the up and down arrow keys to scroll through a long error. Click the **Reconnect** icon just left of the **…** menu to retry and restart disconnected panes for that project. You can also choose **Reconnect** in the menu. Reopening Barktail checks saved SSH projects again. If only a log stream disconnects, select its worktree again to restart it.
+
+If you see **No route to host** for a nearby device, check the network or VPN connection. macOS can [allow Terminal to connect independently of Barktail](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Check **System Settings → Privacy & Security → Local Network** for Barktail, then retry **Browse**.
 
 ## Split the log view
 
@@ -44,27 +70,35 @@ If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the r
 | Linked worktree | Inherited | `<worktree-root>/tmp/logs` |
 | Linked worktree | Override set to `var/log/dev` | `<worktree-root>/var/log/dev` |
 
-The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
+The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. For SSH worktrees, type a relative path or an absolute path on that device, such as `/var/log/my-app`. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
 
-Changing directories keeps **Follow latest**, **Wrap lines**, and **Log filenames** in each open pane. Each pane remembers its hidden files separately for each directory while you switch back and forth. New worktrees use their own settings.
+Changing directories keeps **Follow latest**, **Wrap lines**, and **Log filenames** in each open pane. Each pane remembers its file selection separately for each directory while you switch back and forth. New worktrees use their own settings.
 
 Barktail reports a log directory as unavailable if its path contains a symlink.
 
 ## Read the live stream
 
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
-- The first scan shows up to 100 complete lines from the last 64 KiB of each file. Barktail reads new files from the beginning and keeps the latest 3,000 lines per pane. It marks lines longer than 16 KiB as truncated.
-- When a log rotates, Barktail finishes reading the open file before showing its replacement. It can miss data overwritten in place or files created and removed entirely between scans.
-- Click **Watching … files** and type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs as you type. While the filter is active, the bulk actions select or deselect only matching files. The filter stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
-- Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
+- The first scan shows up to 100 complete lines from the last 64 KiB of each visible file. Barktail reads new visible files from the beginning and keeps up to 3,000 live lines per pane. It marks lines longer than 16 KiB as truncated.
+- When a log rotates, Barktail finishes reading the open file before showing its replacement. In large directories it keeps a limited number of logs open and reopens the rest when they change. If a closed file rotates or disappears between scans, its final writes can be missed. Barktail can also miss data overwritten in place or files created and removed entirely between scans.
+- Click **Watching … files** to choose which files to show. By default, new files appear automatically. Once you uncheck a file, new files appear unchecked in the picker until you select them. Choose **Select all** to resume showing new files automatically.
+- Click **Show selected files only** to the right of **Deselect all** to review checked files in the picker. Click it again to see the full list. This only changes the list in the picker.
+- If a file selection is too large for an SSH request, Barktail keeps the previous selection and stream. Narrow your search or use **Select all** to follow every file.
+- Type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs. New matches start unchecked while you search. **Select matches** and **Deselect matches** affect only matching files. The search stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
+- Barktail lists hidden files but pauses reading them, so their updates cannot push visible lines out of the pane’s history. When you show a file again, Barktail keeps any retained lines and catches up with up to 100 recent lines from the last 64 KiB.
+- If an empty pane cannot load older lines, choose **Retry loading older logs** or scroll up to try again.
+- When a log rotates, Barktail drains unread lines before showing its replacement. If there are too many logs to hold open, keep the renamed file in the same folder until Barktail catches up. Removing it immediately can lose the last lines.
+- Scroll up near the top of the pane to load up to 32 older lines at a time across the selected files that match your search. Keep scrolling to reach the beginning of each file, including lines written while a file was hidden. If the pane is empty, choose **Load older logs**. History is limited to complete lines still in the current files. Barktail doesn’t open rotated archives.
+- **Follow latest** pauses as soon as you scroll up. New lines keep arriving in the background. Click **Follow latest** to scroll smoothly to the newest line and follow incoming updates, or scroll down to catch up a page at a time. With macOS **Reduce Motion** enabled, the button takes you straight to the end. At the bottom, following resumes automatically unless you switched it off manually. Changing the file selection or search returns you to the live view.
+- Use **Wrap lines** to switch between wrapped lines and horizontal scrolling.
 - Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default. In narrow panes with **Wrap lines** enabled, filenames appear above their messages.
-- **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.
+- **Clear logs** empties the pane’s in-memory history while new lines keep streaming. You can load the lines again from disk by scrolling up.
 - Hover over a log line and click its clipboard icon to copy the line. Structured entries copy their original JSON.
 - Click an HTTP or HTTPS link in a log message to open it in your default browser.
 
 ### Structured entries
 
-An expanded entry stays open when you filter it out and show it again, even if the filter briefly matches no files. Clearing the pane or letting the entry leave its history removes the expansion.
+An expanded entry stays open when you filter it out and show it again, even if the filter briefly matches no files. **Follow latest** keeps showing new lines while entries are open. Scroll up or switch following off to hold your place while reading. Clearing the pane or letting the entry leave its history removes the expansion.
 
 Click a recognized Google Cloud JSON log row to open its JSON tree and bring its summary into view. You can keep several entries open at once. The summary row and JSON controls stay visible as you scroll through an entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 
