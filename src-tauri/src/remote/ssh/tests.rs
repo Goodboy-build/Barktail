@@ -4,8 +4,8 @@ use bootstrap::Mode;
 use serde_json::{json, Value};
 use std::{
     ffi::OsStr,
-    fs::{self, OpenOptions},
-    os::unix::fs::{symlink, OpenOptionsExt, PermissionsExt},
+    fs,
+    os::unix::fs::{symlink, PermissionsExt},
     path::{Path, PathBuf},
     sync::mpsc,
     thread,
@@ -17,22 +17,18 @@ const AGENT_V1: &[u8] = b"#!/bin/sh\nIFS= read -r input || exit 1\nprintf '{\"ve
 const AGENT_V2: &[u8] = b"#!/bin/sh\nIFS= read -r input || exit 1\nprintf '{\"version\":2}\\n'\n";
 
 fn local_agent() -> Result<(TempDir, Command), String> {
-    let os = if cfg!(target_os = "macos") {
-        "Darwin"
+    // Run the same executable build.rs embedded. Writing a fresh executable
+    // while other tests fork can leave an inherited writer and ETXTBSY on Linux.
+    let platform = if cfg!(target_os = "macos") {
+        "apple-darwin"
     } else {
-        "Linux"
+        "unknown-linux-musl"
     };
-    let binary = crate::remote::agents::binary(os, std::env::consts::ARCH)?;
+    let target = format!("{}-{platform}", std::env::consts::ARCH);
+    let path = Path::new(env!("BARKTAIL_AGENTS"))
+        .join(target)
+        .join("agent/barktail-agent");
     let home = tempdir().map_err(|error| error.to_string())?;
-    let path = home.path().join("barktail-agent");
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o700)
-        .open(&path)
-        .and_then(|mut file| file.write_all(binary))
-        .map_err(|error| error.to_string())?;
-
     let mut command = Command::new(path);
     command.env("HOME", home.path());
     Ok((home, command))
@@ -77,7 +73,7 @@ fn command_request<T: DeserializeOwned>(
     timeout: Duration,
 ) -> Result<T, String> {
     let options = Exchange {
-        deadline: Instant::now() + timeout,
+        timeout,
         ..Exchange::new(HOST, None)
     };
     receive_response(HOST, |on_frame| {
@@ -231,11 +227,11 @@ fn ssh_exit_errors_include_advice_for_the_reported_failure() {
     for (diagnostic, hint) in [
         (
             "ssh: connect to host 192.0.2.1 port 22: No route to host",
-            "Check your network or VPN connection.",
+            "Check your network or VPN connection",
         ),
         (
             "ssh: connect to host 192.0.2.1 port 22: Network is unreachable",
-            "Check your network or VPN connection.",
+            "Check your network or VPN connection",
         ),
         (
             "ssh: connect to host 192.0.2.1 port 22: Connection refused",
@@ -320,7 +316,7 @@ fn stream_cancellation_kills_a_child_that_will_not_read_input() {
     run_command(
         || Ok(shell("printf 'ready\\n'; exec /bin/sleep 30")),
         Exchange {
-            deadline: started + Duration::from_secs(5),
+            timeout: Duration::from_secs(5),
             idle_timeout: Some(Duration::from_secs(5)),
             ..Exchange::new(HOST, Some(&cancelled))
         },
@@ -485,7 +481,7 @@ fn concurrent_installers_publish_complete_agents() {
 }
 
 #[test]
-fn deploys_and_invokes_the_packaged_native_agent() {
+fn launches_the_packaged_native_agent_after_a_slow_upload() {
     let home = tempdir().unwrap();
     let test_home = home.path().join("it's $(literal) & café\nwith a newline");
     fs::create_dir(&test_home).unwrap();
@@ -495,14 +491,21 @@ fn deploys_and_invokes_the_packaged_native_agent() {
     let payload = encode_request(&Request::Browse { folder }).unwrap();
     let response: RemoteDirectory = receive_response(HOST, |on_frame| {
         run_agent(
-            Exchange::new(HOST, None),
+            Exchange {
+                timeout: Duration::from_secs(2),
+                ..Exchange::new(HOST, None)
+            },
             &payload,
             |mode| {
-                Ok(local_bootstrap(
-                    &test_home,
-                    mode,
-                    bootstrap::packaged_digests(),
-                ))
+                let bootstrap = bootstrap::command(mode, bootstrap::packaged_digests());
+                // Delay reading the executable past the launch timeout.
+                let source = match mode {
+                    Mode::Launch => bootstrap,
+                    Mode::Install => format!("sleep 3\n{bootstrap}"),
+                };
+                let mut command = shell(&source);
+                command.env("HOME", &test_home);
+                Ok(command)
             },
             crate::remote::agents::binary,
             on_frame,
@@ -533,7 +536,7 @@ fn stream_cancellation_interrupts_agent_upload() {
     let mut launches = 0;
     let result = run_agent(
         Exchange {
-            deadline: started + Duration::from_secs(8),
+            timeout: Duration::from_secs(8),
             ..Exchange::new(HOST, Some(&cancelled))
         },
         &encode_request(&()).unwrap(),

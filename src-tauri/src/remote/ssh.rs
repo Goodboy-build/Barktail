@@ -12,6 +12,7 @@ use std::{
 mod bootstrap;
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(120);
 const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL_INTERVAL: Duration = Duration::from_millis(25);
 const MAX_DIAGNOSTIC_BYTES: usize = 4 * 1024;
@@ -179,6 +180,7 @@ fn run_agent(
 
     let binary = binary_for(os, arch)?;
     let upload = Exchange {
+        timeout: UPLOAD_TIMEOUT,
         idle_timeout: None,
         ..options
     };
@@ -203,7 +205,7 @@ fn run_agent(
 #[derive(Clone, Copy)]
 struct Exchange<'a> {
     host: &'a str,
-    deadline: Instant,
+    timeout: Duration,
     cancelled: Option<&'a Receiver<()>>,
     idle_timeout: Option<Duration>,
 }
@@ -212,7 +214,7 @@ impl<'a> Exchange<'a> {
     fn new(host: &'a str, cancelled: Option<&'a Receiver<()>>) -> Self {
         Self {
             host,
-            deadline: Instant::now() + STARTUP_TIMEOUT,
+            timeout: STARTUP_TIMEOUT,
             cancelled,
             idle_timeout: cancelled.map(|_| STREAM_IDLE_TIMEOUT),
         }
@@ -267,17 +269,14 @@ fn exchange(
 ) -> Result<Option<Completed>, String> {
     let Exchange {
         host,
-        mut deadline,
+        timeout,
         idle_timeout,
         ..
     } = options;
     if options.is_cancelled() {
         return Ok(None);
     }
-    if Instant::now() >= deadline {
-        return Err(format!("SSH to {host} timed out."));
-    }
-
+    let mut deadline = Instant::now() + timeout;
     let mut connection = Connection::start(command()?)
         .map_err(|error| format!("Could not start SSH to {host}. {error}"))?;
     let mut request = payload;
