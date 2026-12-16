@@ -53,8 +53,22 @@ fn isolates_identical_checkouts_and_absolute_log_overrides_by_device() {
             .effective_directory,
         Some(linked.join("output"))
     );
+    // A foreign root under the same settings key must never be sent to this host.
+    reopened
+        .save(
+            &repo,
+            Some(&other.join("linked")),
+            SettingsChanges {
+                default_directory: None,
+                worktree_override: Some(OverrideChange {
+                    directory: Some("/var/log/other".into()),
+                }),
+            },
+        )
+        .unwrap();
     let (default, overrides) = reopened.remote_directories(&repo).unwrap();
     assert_eq!(default, Path::new("output"));
+    assert_eq!(overrides.len(), 1);
     assert_eq!(overrides[local], Path::new("/var/log/app"));
     reopened.remove_project(&repo).unwrap();
     assert!(reopened.remote_directories(&repo).is_err());
