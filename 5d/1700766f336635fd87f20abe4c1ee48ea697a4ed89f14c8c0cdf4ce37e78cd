@@ -1,0 +1,40 @@
+docs/usage.md
+  s_14d5b1c9ed3c81::t_2490879645363e 14
+  s_14d5b1c9ed3c81::t_e02f0e05866f4f 13
+src/styles.css
+  s_14d5b1c9ed3c81::t_e02f0e05866f4f 5-10,87
+  s_14d5b1c9ed3c81::t_2eedd49aa6c0bf 4,91-92
+  s_14d5b1c9ed3c81::t_7fad4876b0ff16 90,93-97,129-130
+  s_14d5b1c9ed3c81::t_2490879645363e 71,89,128
+  s_7f30923e5eea28::t_1a09a0a2f3ee69 88
+src/features/sidebar/worktree-sidebar.tsx
+  s_14d5b1c9ed3c81::t_e02f0e05866f4f 2,77-78,81-121
+src/components/ui/dropdown-menu.tsx
+  s_14d5b1c9ed3c81::t_2eedd49aa6c0bf 60
+DEVELOPMENT.md
+  s_14d5b1c9ed3c81::t_2eedd49aa6c0bf 107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5d1700766f336635fd87f20abe4c1ee48ea697a4ed89f14c8c0cdf4ce37e78cd",
+  "prompts": {},
+  "sessions": {
+    "s_14d5b1c9ed3c81": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fbd-7daf-7670-8f27-8f5ea5f74430",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_7f30923e5eea28": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2803e-c884-72d2-886c-151b2224627a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
