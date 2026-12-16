@@ -1,0 +1,41 @@
+src/features/projects/use-workspace.ts
+  s_fe4c2a21f70351::t_c0a48b733ae57f 22
+src-tauri/src/commands.rs
+  s_fe4c2a21f70351::t_e7df21e15935f9 109-113
+  s_fe4c2a21f70351::t_c0a48b733ae57f 63,83,166-181
+src-tauri/src/repository.rs
+  s_fe4c2a21f70351::t_e7df21e15935f9 15-19
+  s_fe4c2a21f70351::t_c0a48b733ae57f 1,5,14,23-26
+src-tauri/src/repository/tests.rs
+  s_fe4c2a21f70351::t_c0a48b733ae57f 3,9-13,16,32-37
+src-tauri/src/settings/migration.rs
+  s_fe4c2a21f70351::t_c0a48b733ae57f 68
+src-tauri/src/settings/tests.rs
+  s_fe4c2a21f70351::t_441afa9f608b5d 10-39,48,258-259,362,457-458,537,549
+  s_fe4c2a21f70351::t_c7a0bd8bf1857c 9
+src-tauri/src/settings.rs
+  s_fe4c2a21f70351::t_c0a48b733ae57f 86-88,227-232,240-242,247,254-269
+  s_fe4c2a21f70351::t_c791014a19b486 270-272
+  s_fe4c2a21f70351::t_4cd54de862e056 273-274
+src/features/sidebar/__tests__/remote-status.test.ts
+  s_fe4c2a21f70351::t_e7df21e15935f9 30-38
+  s_fe4c2a21f70351::t_441afa9f608b5d 29,39-43
+docs/usage.md
+  s_fe4c2a21f70351::t_c0a48b733ae57f 37-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "839dd50472cfac6e137310e3244cae103b0aa4b124f138073575bd830f760cc2",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
