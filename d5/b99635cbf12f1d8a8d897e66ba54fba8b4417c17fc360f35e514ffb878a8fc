@@ -1,0 +1,190 @@
+src-tauri/src/settings/tests.rs
+  s_fe4c2a21f70351::t_32ad1c93062b90 50-53,62-64
+  s_fe4c2a21f70351::t_0949857cc0ae14 10-49,54-61,65-69
+  s_fe4c2a21f70351::t_5cf72fcff67327 9
+src-tauri/src/settings.rs
+  s_fe4c2a21f70351::t_6692aad44e8aac 5,59,62-64,292-314,358,385,396,400,402-404,406
+src/features/projects/remote-path.ts
+  s_fe4c2a21f70351::t_1c899a91599b3e 1-6
+src-tauri/Cargo.toml
+  s_fe4c2a21f70351::t_fd280c96527fcf 28
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 1-15,27,30-32,36,40-41
+src-tauri/crates/barktail-reader/src/repository/tests.rs
+  s_fe4c2a21f70351::t_7b87feab538ac4 1-106
+src-tauri/crates/barktail-reader/src/tail/tests.rs
+  s_fe4c2a21f70351::t_da418382147b6c 131-187,189-191
+  s_fe4c2a21f70351::t_5c6a21a7e4a0d6 118-121
+  s_fe4c2a21f70351::t_918ee2f348706e 1-115,123-130,192-394
+  s_fe4c2a21f70351::t_cc2581574ac14b 116-117,122,188
+src-tauri/src/remote.rs
+  s_fe4c2a21f70351::t_310f1f37c0c579 2-25,29-44
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 1
+  s_fe4c2a21f70351::t_32ad1c93062b90 26-28
+src-tauri/crates/barktail-reader/src/lib.rs
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 1-6
+src-tauri/src/commands.rs
+  s_fe4c2a21f70351::t_9da96d8efc28c4 164
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 42
+  s_fe4c2a21f70351::t_310f1f37c0c579 9,40-41,43,92-110,113-116,176-181
+  s_fe4c2a21f70351::t_bba6409fe44fef 111-112
+  s_fe4c2a21f70351::t_ab9962dbdd9f06 117
+DEVELOPMENT.md
+  s_fe4c2a21f70351::t_951336bbb8a1c2 12,77-78,82-91,94
+  s_fe4c2a21f70351::t_d48dc7812859d5 46,51
+  s_fe4c2a21f70351::t_39a4df556ee5d6 110
+src-tauri/crates/barktail-agent/tests/stream.rs
+  s_fe4c2a21f70351::t_464d19876f5d67 1-203
+src-tauri/src/readers.rs
+  s_fe4c2a21f70351::t_918ee2f348706e 3,5,102,109
+  s_fe4c2a21f70351::t_a26c8ecaddfadc 1-2,4,11,57-94
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_fe4c2a21f70351::t_437f9da1441a81 330-358
+  s_fe4c2a21f70351::t_9da96d8efc28c4 214
+src/features/logs/use-log-streams.ts
+  s_fe4c2a21f70351::t_3e4d204cb3d30c 182-185
+src-tauri/src/remote/tail/tests.rs
+  s_fe4c2a21f70351::t_d411e26ca23cab 3-9,12-14,16,18-19,25-42
+  s_fe4c2a21f70351::t_464d19876f5d67 1-2,10-11,15,17,20-24,43-77
+src-tauri/src/remote/agents.rs
+  s_fe4c2a21f70351::t_a9238e67445c01 1-4,11-21,25-29
+  s_fe4c2a21f70351::t_b606ca7457809e 5-10,22-24
+src-tauri/Info.plist
+  s_fe4c2a21f70351::t_dae79bb30e3e26 1-8
+src-tauri/src/tail/tests.rs
+  s_fe4c2a21f70351::t_da418382147b6c 1-12,14-22,29-30,32,36-37,41-45
+src-tauri/crates/barktail-reader/src/tail.rs
+  s_fe4c2a21f70351::t_5629bb6cc71bf5 1-5,9-10,12-14,24-42,44-45,48,59-60,65-75,96-107,111-123,169-171,174,176,179-181,184-204,239-242,256-259
+  s_fe4c2a21f70351::t_cc2581574ac14b 266-267
+  s_fe4c2a21f70351::t_918ee2f348706e 280,360-363
+  s_fe4c2a21f70351::t_c2e925db62e24f 269-279,281-300,302-321,323-324,326-330,332-338,344,348,350-351,353-359,364-376,378-392,397-398,425,435,437,532,534-535
+  s_fe4c2a21f70351::t_d65648615e85b8 6-8,11,15-23,43,46-47,49-58,61-64,76-95,108-110,124-168,172-173,175,177-178,182-183,205-238,243-255,260-265,268,301,322,325,331,339-343,345-347,349,352,377,393,399-417,424,426-434,436,438-531,533,536-539
+  s_fe4c2a21f70351::t_d45722c905e9f8 394-396,418-423
+src/lib/bindings.ts
+  s_fe4c2a21f70351::t_5010f16bea6d32 3-5
+  s_fe4c2a21f70351::t_3f900feacc1665 9-10
+src-tauri/src/remote/ssh/bootstrap.sh
+  s_fe4c2a21f70351::t_4e71297b4692ab 1-115
+src-tauri/src/main.rs
+  s_fe4c2a21f70351::t_310f1f37c0c579 7,76-77
+src-tauri/crates/barktail-agent/src/git.rs
+  s_fe4c2a21f70351::t_a4e8a325688ab9 1-16,20-109
+  s_fe4c2a21f70351::t_b8e83b53b60512 17-19
+src-tauri/src/readers/tests.rs
+  s_fe4c2a21f70351::t_918ee2f348706e 2
+src-tauri/src/remote/tail.rs
+  s_fe4c2a21f70351::t_22ca69e0bda8ca 26-29
+  s_fe4c2a21f70351::t_a26c8ecaddfadc 1,3-11,16-25,30-37,39-45
+  s_fe4c2a21f70351::t_15eed042c9a977 2,12-15
+  s_fe4c2a21f70351::t_382ce411717680 38
+src-tauri/build.rs
+  s_fe4c2a21f70351::t_2ae0f8d594e8ba 34,44-50,52-53
+  s_fe4c2a21f70351::t_a9238e67445c01 1-18,27-33,35,37-40,42-43,54-56,64-65,69
+  s_fe4c2a21f70351::t_b606ca7457809e 19-26,57-63
+  s_fe4c2a21f70351::t_cc2581574ac14b 36,41,51
+src-tauri/tauri.conf.json
+  s_fe4c2a21f70351::t_dae79bb30e3e26 33-35
+src-tauri/src/tail.rs
+  s_fe4c2a21f70351::t_cd802addbc125d 2,16-17
+  s_fe4c2a21f70351::t_33991c95964782 18-21
+src-tauri/src/remote/ssh.rs
+  s_fe4c2a21f70351::t_c536a30734038f 470-472,475-508
+  s_fe4c2a21f70351::t_5a0a39621937f6 144-146,162-170,189-194
+  s_fe4c2a21f70351::t_a2feb63b17f631 3-6,9-11,14-36,41-43,45-48,50-73,77-83,85-86,88,90-91,93,97-101,103,108-116,118-119,121-122,124-125,136-139,157-158,197,219-220,280,284-288,291-292,297-304,306-322,326-330,333-340,345,347-349,353-358,361-375,378,397-400,404-405,409-419,424-449,460-465,509-524,526-527
+  s_fe4c2a21f70351::t_fd280c96527fcf 2,8,127,221,223,274,289,350-352,359-360,376-377,379-396,450-459
+  s_fe4c2a21f70351::t_563c0e203c07a0 37-40,94-96,104-107,282,293-296,323-325,342-344,420-423,466-469
+  s_fe4c2a21f70351::t_9e496a9067f286 1,7,12-13,44,74-76,84,87,89,92,102,117,120,123,126,128-135,140-143,147-156,159-161,171-188,195-196,198-218,222,224-273,275-279,281,283,290,305,331-332,341,346,401-403,406-408,473-474,525,528
+  s_fe4c2a21f70351::t_5b0c5000b03b8c 49
+src-tauri/crates/barktail-reader/src/repository.rs
+  s_fe4c2a21f70351::t_7b87feab538ac4 1,3-28,31,33-40,43,45-48,51,54-73,75-140,142-153,155-160,162-163,167-169,175-179,181-182,184-197,202-203,205-241
+  s_fe4c2a21f70351::t_be2749ddd6927d 154,161
+  s_fe4c2a21f70351::t_7604198655f76e 2,29-30,32,41-42,44,49-50,52-53,74,141,164-166,170-174,180,183,198-201,204
+src-tauri/crates/barktail-reader/Cargo.toml
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 1-16,20-21
+  s_fe4c2a21f70351::t_fe8f09c5f94a0a 17-19
+rust-toolchain.toml
+  s_fe4c2a21f70351::t_a9238e67445c01 5-10
+src/features/projects/__tests__/remote-path.test.ts
+  s_fe4c2a21f70351::t_1c899a91599b3e 1-24
+src-tauri/src/activity.rs
+  s_fe4c2a21f70351::t_c8a2681c9dd6bd 1-3,9-11
+src-tauri/crates/barktail-agent/src/main.rs
+  s_fe4c2a21f70351::t_15eed042c9a977 1-44
+src-tauri/src/remote/ssh/bootstrap.rs
+  s_fe4c2a21f70351::t_4706e76432cdaf 44-49
+  s_fe4c2a21f70351::t_7344412833dd1a 1-43,50-60
+src-tauri/crates/barktail-reader/src/activity.rs
+  s_fe4c2a21f70351::t_7b87feab538ac4 3-8,11,17-18,21,23-36,38-39,41,44-45,47,49-90,100-107,110-168,170-178
+  s_fe4c2a21f70351::t_792bbd269b39ea 1-2,9-10,12-16,19-20,22,37,40,42-43,48,169
+  s_fe4c2a21f70351::t_b2cdb19231761b 46,91-99,108-109
+src-tauri/src/remote/agents/tests.rs
+  s_fe4c2a21f70351::t_a9238e67445c01 1-28
+src-tauri/src/repository/tests.rs
+  s_fe4c2a21f70351::t_b8e83b53b60512 8-12
+  s_fe4c2a21f70351::t_c14dffceea378a 2
+src-tauri/src/remote/ssh/tests.rs
+  s_fe4c2a21f70351::t_58fecb98c24dfe 1,4,14,121-147,149-150,159-169,174-179,188,190-196,199,206-209,212,214-216,221-224,274-275,278-286,288-289,299-304,313-317,319,328,331-334,336-339,341-342,360-367
+  s_fe4c2a21f70351::t_fd280c96527fcf 11
+  s_fe4c2a21f70351::t_5a0a39621937f6 99-103,181-182,186-187,197-198,200-201,291-293,295-296,344-346,351-352,388,390-405,417-420,432-435,447-450,460-469,475-484,500-506,510-511
+  s_fe4c2a21f70351::t_563c0e203c07a0 151-152,158,202-205,217-220,305-312
+  s_fe4c2a21f70351::t_7882aaa9c66c86 170-173
+  s_fe4c2a21f70351::t_41fb6db29f88ac 2-3,5-10,12-13,15-98,104-120,148,153-157,180,183-185,189,210-211,213,226-230,257,266,276-277,287,290,294,297-298,320-327,340,343,347-350,353-359
+  s_fe4c2a21f70351::t_299dbdad2acb6e 225,231-256,258-265,267-273
+  s_fe4c2a21f70351::t_f9d01620f48b45 318,329-330,335
+  s_fe4c2a21f70351::t_f0561a018dbaae 368-372,375-387,389,406-416,421-431,436-446,451-459,470-474,485-499,507-509,512-561
+  s_fe4c2a21f70351::t_27f55509314e78 373-374
+src-tauri/crates/barktail-agent/Cargo.toml
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 1-14
+src-tauri/src/remote/git/tests.rs
+  s_fe4c2a21f70351::t_b8e83b53b60512 76,111-114
+  s_fe4c2a21f70351::t_cc2581574ac14b 167-168,182
+  s_fe4c2a21f70351::t_eaeea015030a9c 2,5,42,55-56,71,88,90,92,98-101,109-110,115-118,123-125,146-152,157,160,176-178,183-185,218-221,223
+  s_fe4c2a21f70351::t_291a41ceebc39b 1,3-4,6-41,43-54,57-70,72-75,77-82,97,102-105,132-145,153-156,158-159,161-166,169-175,179-181,186-217,222,224-241
+  s_fe4c2a21f70351::t_f95cf8446ff92e 83-87,89,91,93-96
+  s_fe4c2a21f70351::t_74793ddaba7222 106-108,128-131
+  s_fe4c2a21f70351::t_2d740b0b3ae24a 119-122,126-127
+CONTRIBUTING.md
+  s_fe4c2a21f70351::t_951336bbb8a1c2 30,44-46
+src/features/projects/use-workspace.ts
+  s_fe4c2a21f70351::t_3e4d204cb3d30c 13,92-109,122,136-137,212
+  s_fe4c2a21f70351::t_9da96d8efc28c4 5,8,18,21
+src-tauri/crates/barktail-agent/src/stream.rs
+  s_fe4c2a21f70351::t_15eed042c9a977 1-106
+src-tauri/crates/barktail-reader/src/protocol.rs
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 1-4,8-57
+  s_fe4c2a21f70351::t_fe8f09c5f94a0a 5-7
+src-tauri/src/repository.rs
+  s_fe4c2a21f70351::t_b8e83b53b60512 2-3
+  s_fe4c2a21f70351::t_a1a9c81bab3e9d 1,5,7-10,15-17,19-20,27-28
+.github/workflows/pull-requests.yml
+  s_fe4c2a21f70351::t_f170431b5933bd 60,63-67
+  s_fe4c2a21f70351::t_a9238e67445c01 40-42
+  s_fe4c2a21f70351::t_cc2581574ac14b 61-62
+src-tauri/src/bindings.rs
+  s_fe4c2a21f70351::t_310f1f37c0c579 12
+  s_fe4c2a21f70351::t_b84315fdd0ccc1 11,13
+  s_fe4c2a21f70351::t_9da96d8efc28c4 10
+src-tauri/src/remote/tests.rs
+  s_fe4c2a21f70351::t_0949857cc0ae14 1-17
+src-tauri/src/remote/git.rs
+  s_fe4c2a21f70351::t_5d0e988660b37a 1-58,61-83,85-100
+  s_fe4c2a21f70351::t_b8e83b53b60512 59-60
+  s_fe4c2a21f70351::t_cc2581574ac14b 84
+src-tauri/Cargo.lock
+  s_fe4c2a21f70351::t_77ae53a3160222 122-123,127,137-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d5b99635cbf12f1d8a8d897e66ba54fba8b4417c17fc360f35e514ffb878a8fc",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
