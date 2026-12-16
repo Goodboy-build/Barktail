@@ -59,7 +59,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build --bundles app -- --locked
       - name: Test SSH deployment and packaged agents on macOS
-        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -p barktail remote::
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -p barktail 'remote::'
       - name: Verify the macOS app signature and local network usage description
         run: |
           app=src-tauri/target/release/bundle/macos/Barktail.app
