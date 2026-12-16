@@ -1,4 +1,4 @@
-use crate::tail::{Line, Status};
+use crate::tail::{FileSelection, Line, Status};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -29,6 +29,8 @@ pub enum Request {
     },
     Tail {
         directory: PathBuf,
+        // Further newline-delimited selections can follow on the same input.
+        selected: FileSelection,
     },
 }
 

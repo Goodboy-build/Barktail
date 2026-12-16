@@ -1,4 +1,5 @@
 use barktail_reader::protocol::{MAX_FRAME_BYTES, MAX_REQUEST_BYTES};
+use barktail_reader::tail::FileSelection;
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use serde::{de::DeserializeOwned, Serialize};
 use std::{
@@ -82,7 +83,9 @@ pub(crate) fn request<T: DeserializeOwned>(
     host: &str,
     input: &impl Serialize,
 ) -> Result<T, String> {
-    receive_response(host, |on_frame| ssh_exchange(host, input, None, on_frame))
+    receive_response(host, |on_frame| {
+        ssh_exchange(Exchange::new(host, None), input, on_frame)
+    })
 }
 
 fn receive_response<T: DeserializeOwned>(
@@ -113,18 +116,24 @@ pub(crate) fn stream(
     host: &str,
     input: &impl Serialize,
     cancelled: &Receiver<()>,
+    changes: &Receiver<FileSelection>,
     on_frame: impl FnMut(&[u8]) -> Result<(), String>,
 ) -> Result<(), String> {
-    ssh_exchange(host, input, Some(cancelled), on_frame)
+    ssh_exchange(
+        Exchange {
+            changes: Some(changes),
+            ..Exchange::new(host, Some(cancelled))
+        },
+        input,
+        on_frame,
+    )
 }
 
 fn ssh_exchange(
-    host: &str,
+    options: Exchange<'_>,
     input: &impl Serialize,
-    cancelled: Option<&Receiver<()>>,
     on_frame: impl FnMut(&[u8]) -> Result<(), String>,
 ) -> Result<(), String> {
-    let options = Exchange::new(host, cancelled);
     if options.is_cancelled() {
         return Ok(());
     }
@@ -132,7 +141,7 @@ fn ssh_exchange(
     run_agent(
         options,
         &payload,
-        |mode| ssh_command(host, mode),
+        |mode| ssh_command(options.host, mode),
         super::agents::binary,
         on_frame,
     )
@@ -207,6 +216,7 @@ struct Exchange<'a> {
     host: &'a str,
     timeout: Duration,
     cancelled: Option<&'a Receiver<()>>,
+    changes: Option<&'a Receiver<FileSelection>>,
     idle_timeout: Option<Duration>,
 }
 
@@ -216,6 +226,7 @@ impl<'a> Exchange<'a> {
             host,
             timeout: STARTUP_TIMEOUT,
             cancelled,
+            changes: None,
             idle_timeout: cancelled.map(|_| STREAM_IDLE_TIMEOUT),
         }
     }
@@ -280,6 +291,8 @@ fn exchange(
     let mut connection = Connection::start(command()?)
         .map_err(|error| format!("Could not start SSH to {host}. {error}"))?;
     let mut request = payload;
+    let mut selection;
+    let mut streaming = false;
     let mut frame = Vec::new();
     let mut diagnostic = Vec::new();
     let mut buffer = [0; 16 * 1024];
@@ -293,6 +306,18 @@ fn exchange(
                 format!("SSH to {host} timed out."),
                 &diagnostic,
             ));
+        }
+
+        // Wait for the agent's first frame before consuming changes. An initial
+        // launch may still need to install the agent and retry the request.
+        if streaming && request.is_empty() {
+            if let Some(files) = options
+                .changes
+                .and_then(|changes| changes.try_iter().last())
+            {
+                selection = encode_request(&files)?;
+                request = &selection;
+            }
         }
 
         let status = connection
@@ -328,6 +353,7 @@ fn exchange(
                 on_frame(&frame)?;
                 frame.clear();
                 if let Some(timeout) = idle_timeout {
+                    streaming = true;
                     deadline = Instant::now() + timeout;
                 }
             }

@@ -47,6 +47,7 @@ impl AgentStream {
             &mut input,
             &Request::Tail {
                 directory: directory.to_path_buf(),
+                selected: None,
             },
         )
         .unwrap();

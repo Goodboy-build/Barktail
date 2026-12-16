@@ -8,6 +8,7 @@ use crate::{
     readers::{ActiveTails, TailUpdate},
     remote, repository,
 };
+use barktail_reader::tail::FileSelection;
 use serde::Serialize;
 use std::{
     path::{Path, PathBuf},
@@ -272,6 +273,15 @@ pub async fn open_web_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn set_tail_files(
+    pane: String,
+    files: FileSelection,
+    active: State<'_, ActiveTails>,
+) -> Result<(), String> {
+    active.set_files(&pane, files)
+}
+
+#[tauri::command]
 pub fn stop_tail(pane: String, active: State<'_, ActiveTails>) -> Result<(), String> {
     active.stop(&pane)
 }
@@ -291,6 +301,7 @@ pub async fn save_workspace_view(
 pub async fn start_tail(
     pane: String,
     folder: PathBuf,
+    mut file_selections: std::collections::HashMap<PathBuf, FileSelection>,
     on_update: Channel<TailUpdate>,
     active: State<'_, ActiveTails>,
     settings: State<'_, SettingsStore>,
@@ -300,7 +311,10 @@ pub async fn start_tail(
         .await
         .map_err(|error| error.to_string())??;
 
-    active.start(pane, worktree.log_directory.clone(), on_update)?;
+    let selected = file_selections
+        .remove(&worktree.log_directory)
+        .unwrap_or_else(|| worktree.viewer.tail_files());
+    active.start(pane, worktree.log_directory.clone(), on_update, selected)?;
     Ok(worktree)
 }
 

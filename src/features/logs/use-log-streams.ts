@@ -5,10 +5,13 @@ import type { LogLine, LogPaneId, TailStatus, TailUpdate, ViewerAction, ViewerCh
 
 import { createStore } from '@/lib/store'
 
+import { activeLogFiles, type LogFileSearch } from './log-file-search'
+import { changeFileSelection, restoreFileSelection } from './log-file-selection'
+
 const HISTORY_LIMIT = 3_000
 const ANIMATED_LINES_PER_UPDATE = 12
 
-function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction): ViewerChange {
+function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { status, lines }: Feed): ViewerChange {
   switch (action.kind) {
     case 'toggle':
       return {
@@ -16,10 +19,10 @@ function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction): View
         enabled: !viewer[action.control]
       }
     case 'toggleFile':
+    case 'files':
       return {
         kind: 'files',
-        names: [action.name],
-        enabled: viewer.disabledFiles.includes(action.name)
+        selected: changeFileSelection(viewer.selectedFiles, action, status?.kind === 'watching' ? status.files : [], lines)
       }
     default:
       return action
@@ -43,34 +46,33 @@ function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): Viewer
         ...viewer,
         sourceDisplay: change.display
       }
-    case 'files': {
-      const disabled = new Set(viewer.disabledFiles)
-      for (const name of change.names) {
-        if (change.enabled) {
-          disabled.delete(name)
-        } else {
-          disabled.add(name)
-        }
-      }
-
+    case 'files':
       return {
         ...viewer,
-        disabledFiles: [...disabled]
+        selectedFiles: change.selected,
+        disabledFiles: []
       }
-    }
   }
 }
 
 type Feed = {
   status: TailStatus | null
   lines: LogLine[]
+  filter: LogFileSearch
+  selection: ReadonlySet<string> | null
+}
+
+const noSearch: LogFileSearch = {
+  query: '',
+  files: null
 }
 
 export type Stream = {
   worktree: Worktree
   ready: boolean
   feed: ReturnType<typeof createStore<Feed>>
-  disabledFilesByDirectory: ReadonlyMap<string, string[]>
+  setFilter: (filter: LogFileSearch) => void
+  filesByDirectory: ReadonlyMap<string, Pick<ViewerSettings, 'selectedFiles' | 'disabledFiles'>>
 }
 
 type Streams = Partial<Record<LogPaneId, Stream>>
@@ -78,6 +80,24 @@ type SavedViewer = Partial<Pick<Worktree, 'logDirectory' | 'viewer'>>
 type ReaderStart = {
   saved?: SavedViewer
   restart?: Stream
+}
+
+function applyFilter({ feed, worktree }: Stream, filter: LogFileSearch) {
+  const selection = activeLogFiles(worktree.viewer, filter)
+  feed.set({
+    ...feed.getSnapshot(),
+    filter,
+    selection
+  })
+
+  return selection
+}
+
+function setTailFiles(pane: LogPaneId, selection: ReadonlySet<string> | null) {
+  return invoke<void>('set_tail_files', {
+    pane,
+    files: selection ? [...selection] : null
+  })
 }
 
 export function createLogReaders() {
@@ -108,23 +128,53 @@ export function createLogReaders() {
     })
   }
 
+  function queueFilter(pane: LogPaneId, stream: Stream, filter: LogFileSearch) {
+    const { feed } = stream
+    const selection = applyFilter(stream, filter)
+
+    // Serialize with starts/stops, and skip superseded searches while typing.
+    void enqueue(pane, async () => {
+      if (streams.getSnapshot()[pane]?.feed !== feed || feed.getSnapshot().selection !== selection) {
+        return
+      }
+
+      await setTailFiles(pane, selection)
+    }).catch((error) => {
+      feed.set({
+        ...feed.getSnapshot(),
+        status: {
+          kind: 'unavailable',
+          message: String(error)
+        }
+      })
+    })
+  }
+
   async function startReader(pane: LogPaneId, folder: string, { saved, restart }: ReaderStart) {
     // The channel may deliver batches before start_tail resolves. Buffer them
     // directly in the new bounded feed, which has no subscribers yet.
     const feed = createStore<Feed>({
       status: null,
-      lines: []
+      lines: [],
+      filter: noSearch,
+      selection: null
     })
 
     let started = false
     let receivedLines = false
+    let earlyFiles: string[] | undefined
     const onUpdate = new Channel<TailUpdate>((update) => {
       const current = streams.getSnapshot()[pane]
       if (started && current?.feed !== feed) {
         return
       }
 
-      const recent = update.lines.slice(-HISTORY_LIMIT)
+      // Discard batches already in flight from newly hidden sources before
+      // applying the history limit. Status still lists every discovered path.
+      const previous = feed.getSnapshot()
+      const { selection } = previous
+      const accepted = selection ? update.lines.filter((line) => selection.has(line.source)) : update.lines
+      const recent = accepted.slice(-HISTORY_LIMIT)
       const receivedAt = receivedLines ? performance.now() : undefined
       const animateFrom = recent.length - ANIMATED_LINES_PER_UPDATE
       const incoming = recent.map((line, index) => ({
@@ -134,48 +184,96 @@ export function createLogReaders() {
       }))
 
       receivedLines ||= incoming.length > 0
-      const previous = feed.getSnapshot().lines
       feed.set({
+        ...previous,
         status: update.status,
-        lines: incoming.length ? previous.concat(incoming).slice(-HISTORY_LIMIT) : previous
+        lines: incoming.length ? previous.lines.concat(incoming).slice(-HISTORY_LIMIT) : previous.lines
       })
 
-      if (current?.feed === feed && !current.ready) {
-        replace(pane, {
-          ...current,
-          ready: true
-        })
+      const files = update.status.kind === 'watching' ? update.status.files : undefined
+      if (!started) {
+        earlyFiles ??= files
+      } else if (current) {
+        const worktree = restoreFileSelection(current.worktree, files)
+        if (!current.ready || worktree !== current.worktree) {
+          const next = {
+            ...current,
+            worktree,
+            ready: true
+          }
+
+          replace(pane, next)
+          if (worktree !== current.worktree) {
+            queueFilter(pane, next, previous.filter)
+          }
+        }
       }
     })
+
+    // The native reader can send its first scan before start_tail resolves.
+    // Supply this pane's saved selections keyed by the effective directory.
+    const previous = restart?.worktree
+    const filesByDirectory = new Map(previous?.root === folder ? restart?.filesByDirectory : undefined)
+    if (previous?.root === folder) {
+      filesByDirectory.set(previous.logDirectory, previous.viewer)
+    } else if (saved?.viewer && saved.logDirectory) {
+      filesByDirectory.set(saved.logDirectory, saved.viewer)
+    }
+
+    const fileSelections = Object.fromEntries([...filesByDirectory].map(([directory, viewer]) =>
+      [directory, viewer.disabledFiles.length ? [] : viewer.selectedFiles]
+    ))
 
     const worktree = await invoke<Worktree>('start_tail', {
       pane,
       folder,
+      fileSelections,
       onUpdate
     })
 
     // Keep controls with the pane. File selections belong to a directory,
     // and two panes watching the same worktree can hide different files.
-    const previous = restart?.worktree
     const sameWorktree = previous?.root === worktree.root && previous.commonDir === worktree.commonDir
-    const disabledFilesByDirectory = new Map(sameWorktree ? restart?.disabledFilesByDirectory : undefined)
     if (sameWorktree) {
-      disabledFilesByDirectory.set(previous.logDirectory, previous.viewer.disabledFiles)
+      const files = filesByDirectory.get(worktree.logDirectory) ?? worktree.viewer
       worktree.viewer = {
         ...previous.viewer,
-        disabledFiles: disabledFilesByDirectory.get(worktree.logDirectory) ?? worktree.viewer.disabledFiles
+        selectedFiles: files.selectedFiles,
+        disabledFiles: files.disabledFiles
       }
     } else if (saved?.viewer && worktree.logDirectory === saved.logDirectory) {
       worktree.viewer = saved.viewer
     }
 
-    started = true
-    replace(pane, {
-      worktree,
-      disabledFilesByDirectory,
-      ready: feed.getSnapshot().status !== null,
-      feed
+    const restored = restoreFileSelection(worktree, earlyFiles)
+    const selection = activeLogFiles(restored.viewer, noSearch)
+    const initial = feed.getSnapshot()
+    feed.set({
+      ...initial,
+      selection,
+      lines: selection ? initial.lines.filter((line) => selection.has(line.source)) : initial.lines
     })
+
+    started = true
+    const stream: Stream = {
+      worktree: restored,
+      filesByDirectory,
+      ready: feed.getSnapshot().status !== null,
+      feed,
+      setFilter(filter) {
+        const current = streams.getSnapshot()[pane]
+        if (current?.feed === feed) {
+          queueFilter(pane, current, filter)
+        }
+      }
+    }
+
+    replace(pane, stream)
+    if (restored !== worktree) {
+      await setTailFiles(pane, selection)
+    }
+
+    earlyFiles = undefined
   }
 
   function start(pane: LogPaneId, folder: string, saved?: SavedViewer) {
@@ -226,15 +324,17 @@ export function createLogReaders() {
 
   function updateViewer(pane: LogPaneId, action: ViewerAction) {
     const expected = streams.getSnapshot()[pane]?.feed
+    // Keep the paths present at the click, even if a queued write takes time.
+    const snapshot = expected?.getSnapshot()
     return enqueue(pane, async () => {
       const stream = streams.getSnapshot()[pane]
-      if (!stream || stream.feed !== expected) {
+      if (!stream || stream.feed !== expected || !snapshot) {
         return
       }
 
       const { worktree } = stream
       // Resolve toggles after earlier writes finish, using this pane's latest settings.
-      const change = resolveViewerChange(worktree.viewer, action)
+      const change = resolveViewerChange(worktree.viewer, action, snapshot)
       await invoke('update_viewer_settings', {
         root: worktree.root,
         logDirectory: worktree.logDirectory,
@@ -242,14 +342,20 @@ export function createLogReaders() {
       })
 
       // The persisted defaults are shared. Each pane keeps its other controls.
-      replace(pane, {
-        ...stream,
-        ready: stream.feed.getSnapshot().status !== null,
+      const latest = streams.getSnapshot()[pane]!
+      const next = {
+        ...latest,
         worktree: {
-          ...worktree,
-          viewer: applyViewerChange(worktree.viewer, change)
+          ...latest.worktree,
+          viewer: applyViewerChange(latest.worktree.viewer, change)
         }
-      })
+      }
+
+      replace(pane, next)
+      if (change.kind === 'files') {
+        const selection = applyFilter(next, next.feed.getSnapshot().filter)
+        await setTailFiles(pane, selection)
+      }
     })
   }
 
@@ -257,7 +363,7 @@ export function createLogReaders() {
     const feed = streams.getSnapshot()[pane]?.feed
     if (feed) {
       feed.set({
-        status: feed.getSnapshot().status,
+        ...feed.getSnapshot(),
         lines: []
       })
     }

@@ -23,39 +23,84 @@ fn streams_using_the_packaged_agent_and_preserves_original_json() {
     };
 
     let (stop, cancelled) = mpsc::channel();
+    let (_files, changes) = mpsc::channel();
     let mut previous_status = None;
     let mut updates = Vec::new();
     let started = Instant::now();
-    crate::remote::ssh::local_stream(&Request::Tail { directory }, &cancelled, |frame| {
-        assert!(started.elapsed() < Duration::from_secs(8));
-        receive(frame, &mut previous_status, &mut |status, lines| {
-            if updates.is_empty() {
-                let mut file = OpenOptions::new().append(true).open(&log).unwrap();
-                writeln!(file, "a plain line").unwrap();
-            } else {
-                stop.send(()).unwrap();
-            }
-            updates.push((status, lines));
-            Ok(())
-        })
-    })
+    crate::remote::ssh::local_stream(
+        &Request::Tail {
+            directory,
+            selected: None,
+        },
+        &cancelled,
+        &changes,
+        |frame| {
+            assert!(started.elapsed() < Duration::from_secs(8));
+            receive(frame, &mut previous_status, &mut |status, lines| {
+                if updates.is_empty() {
+                    let mut file = OpenOptions::new().append(true).open(&log).unwrap();
+                    writeln!(file, "a plain line").unwrap();
+                } else {
+                    stop.send(()).unwrap();
+                }
+                updates.push((status, lines));
+                Ok(())
+            })
+        },
+    )
     .unwrap();
 
     assert_eq!(updates.len(), 2);
     assert_eq!(updates[0].0, status);
     assert_eq!(updates[1].0, status);
+    assert_eq!(updates[0].1[0].position.start, 0);
+    assert_eq!(updates[1].1[0].position.start, record.len() as u64 + 1);
     assert_eq!(
         serde_json::to_value(&updates[0].1).unwrap(),
         json!([{
             "source": source,
+            "position": updates[0].1[0].position,
             "text": record,
             "cloudEntry": {"severity": "INFO", "message": "request received"},
         }])
     );
     assert_eq!(
         serde_json::to_value(&updates[1].1).unwrap(),
-        json!([{"source": source, "text": "a plain line"}])
+        json!([{"source": source, "text": "a plain line", "position": updates[1].1[0].position}])
     );
+}
+
+#[test]
+fn changes_the_packaged_agents_selection_without_restarting_it() {
+    let temp = tempdir().unwrap();
+    let directory = temp.path().canonicalize().unwrap();
+    fs::write(directory.join("api.log"), "ready\n").unwrap();
+    fs::write(directory.join("worker.log"), "worker started\n").unwrap();
+    let request = Request::Tail {
+        directory,
+        selected: Some(["api.log".to_owned()].into()),
+    };
+    let (stop, cancelled) = mpsc::channel();
+    let (files, changes) = mpsc::channel();
+    let mut previous_status = None;
+    let mut sources = Vec::new();
+    let started = Instant::now();
+    crate::remote::ssh::local_stream(&request, &cancelled, &changes, |frame| {
+        assert!(started.elapsed() < Duration::from_secs(8));
+        receive(frame, &mut previous_status, &mut |status, lines| {
+            assert!(matches!(status, Status::Watching { files, .. } if files.len() == 2));
+            assert_eq!(lines.len(), 1);
+            sources.push(lines[0].source.clone());
+            if sources.len() == 1 {
+                files.send(None).unwrap();
+            } else {
+                stop.send(()).unwrap();
+            }
+            Ok(())
+        })
+    })
+    .unwrap();
+    assert_eq!(sources, ["api.log", "worker.log"]);
 }
 
 #[test]
@@ -67,7 +112,7 @@ fn rejects_malformed_updates_and_lines_before_the_initial_status() {
     assert!(malformed.contains("unexpected response"), "{malformed}");
     assert_eq!(
         receive(
-            br#"{"kind":"update","status":null,"lines":[{"source":"app.log","text":"line"}]}"#,
+            br#"{"kind":"update","status":null,"lines":[{"source":"app.log","text":"line","position":{"file":"a","start":0,"end":5,"check":0}}]}"#,
             &mut previous_status,
             &mut on_update,
         )

@@ -32,6 +32,10 @@ pub(super) struct ViewerOverrides {
     wrap_lines: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     source_display: Option<LogSourceDisplay>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selected_files: Option<BTreeSet<String>>,
+    // Older configurations only recorded unchecked files.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) disabled_files: BTreeSet<String>,
 }
 
@@ -41,6 +45,7 @@ impl ViewerOverrides {
             follow: self.follow.unwrap_or(defaults.follow),
             wrap_lines: self.wrap_lines.unwrap_or(defaults.wrap_lines),
             source_display: self.source_display.unwrap_or(defaults.source_display),
+            selected_files: self.selected_files,
             disabled_files: self.disabled_files,
         }
     }
@@ -54,12 +59,23 @@ pub(crate) struct ViewerSettings {
     pub(super) follow: bool,
     pub(super) wrap_lines: bool,
     pub(super) source_display: LogSourceDisplay,
+    // None follows all files, including new ones. An empty set shows none.
+    pub(super) selected_files: Option<BTreeSet<String>>,
     pub(super) disabled_files: BTreeSet<String>,
 }
 
 impl Default for ViewerSettings {
     fn default() -> Self {
         ViewerOverrides::default().resolve(ViewerDefaults::default())
+    }
+}
+
+impl ViewerSettings {
+    pub(crate) fn tail_files(&self) -> Option<BTreeSet<String>> {
+        // The pane converts old hidden-file lists after the first directory scan.
+        self.selected_files
+            .clone()
+            .or_else(|| (!self.disabled_files.is_empty()).then(BTreeSet::new))
     }
 }
 
@@ -80,7 +96,7 @@ pub(crate) enum ViewerChange {
     Follow { enabled: bool },
     WrapLines { enabled: bool },
     SourceDisplay { display: LogSourceDisplay },
-    Files { names: Vec<String>, enabled: bool },
+    Files { selected: Option<BTreeSet<String>> },
 }
 
 impl SettingsStore {
@@ -112,19 +128,9 @@ impl SettingsStore {
                 ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
                 ViewerChange::WrapLines { enabled } => viewer.wrap_lines = Some(enabled),
                 ViewerChange::SourceDisplay { display } => viewer.source_display = Some(display),
-                ViewerChange::Files {
-                    names,
-                    enabled: true,
-                } => {
-                    for name in names {
-                        viewer.disabled_files.remove(&name);
-                    }
-                }
-                ViewerChange::Files {
-                    names,
-                    enabled: false,
-                } => {
-                    viewer.disabled_files.extend(names);
+                ViewerChange::Files { selected } => {
+                    viewer.selected_files = selected;
+                    viewer.disabled_files.clear();
                 }
             }
             Ok(viewer.clone().resolve(settings.viewer_defaults))

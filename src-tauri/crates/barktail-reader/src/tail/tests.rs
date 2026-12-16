@@ -11,6 +11,75 @@ fn temp_log_directory() -> tempfile::TempDir {
 }
 
 #[test]
+fn disabled_logs_are_listed_without_opening_or_advancing_them() {
+    let temp = temp_log_directory();
+    let root = temp.path();
+    let api = root.join("api.log");
+    let worker = root.join("worker.log");
+    fs::write(&api, "ready\npart").unwrap();
+    fs::write(&worker, "unselected\n").unwrap();
+    let mut tail = Tail::default();
+    tail.set_files(Some(BTreeSet::from(["api.log".into()])));
+    let (status, lines) = tail.poll(root);
+    assert_eq!(
+        status,
+        Status::Watching {
+            files: vec!["api.log".into(), "worker.log".into()],
+            warning: None
+        }
+    );
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].text, "ready");
+    assert!(tail.files[&worker].current.is_none());
+
+    tail.set_files(Some(BTreeSet::new()));
+    OpenOptions::new()
+        .append(true)
+        .open(&api)
+        .unwrap()
+        .write_all(b"ial\n")
+        .unwrap();
+    fs::write(&worker, "noisy\n".repeat(100_000)).unwrap();
+    fs::write(root.join("new.log"), "new\n").unwrap();
+    let (status, lines) = tail.poll(root);
+    assert!(matches!(status, Status::Watching { files, .. } if files.len() == 3));
+    assert!(lines.is_empty());
+    assert!(!tail.has_backlog());
+    let paused = tail.files[&api].current.as_ref().unwrap();
+    assert!(paused.handle.is_none());
+    assert_eq!(paused.cursor.offset, 10);
+    assert!(tail.files[&worker].current.is_none());
+
+    tail.set_files(Some(BTreeSet::from(["api.log".into()])));
+    let (_, lines) = tail.poll(root);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].text, "partial");
+    tail.set_files(None);
+    let (_, lines) = tail.poll(root);
+    assert_eq!(lines.len(), RECENT_LINES + 1);
+    assert_eq!(lines[0].text, "new");
+    assert!(tail.poll(root).1.is_empty());
+}
+
+#[test]
+fn a_rewrite_while_paused_resumes_with_a_bounded_preview() {
+    let temp = temp_log_directory();
+    let root = temp.path();
+    let path = root.join("api.log");
+    fs::write(&path, "old\n".repeat(20_000)).unwrap();
+    let mut tail = Tail::default();
+    assert_eq!(tail.poll(root).1.len(), RECENT_LINES);
+    tail.set_files(Some(BTreeSet::new()));
+    fs::write(&path, "new\n".repeat(20_000)).unwrap();
+    assert!(tail.poll(root).1.is_empty());
+    tail.set_files(None);
+    let (_, lines) = tail.poll(root);
+    assert_eq!(lines.len(), RECENT_LINES);
+    assert!(lines.iter().all(|line| line.text == "new"));
+    assert!(!tail.has_backlog());
+}
+
+#[test]
 fn waits_for_directory_and_reads_appends_without_replaying() {
     let workspace = temp_log_directory();
     let directory = workspace.path().join("tmp").join("logs");
@@ -156,7 +225,8 @@ fn a_symlink_swapped_in_for_a_directory_cannot_redirect_the_scan() {
     )
     .unwrap();
     assert_eq!(scan.paths, [directory.join("nested/app.log")]);
-    assert_eq!(lines, ["inside"]);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].1, "inside");
 }
 
 #[test]

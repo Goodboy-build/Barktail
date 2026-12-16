@@ -290,12 +290,7 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             main.clone(),
             logs.clone(),
             ViewerChange::Files {
-                names: vec![
-                    "api.log".into(),
-                    "worker.log".into(),
-                    "worker-errors.log".into(),
-                ],
-                enabled: false,
+                selected: Some(BTreeSet::new()),
             },
         )
         .unwrap();
@@ -304,8 +299,10 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             main.clone(),
             logs.clone(),
             ViewerChange::Files {
-                names: vec!["worker.log".into(), "worker-errors.log".into()],
-                enabled: true,
+                selected: Some(BTreeSet::from([
+                    "worker.log".into(),
+                    "worker-errors.log".into(),
+                ])),
             },
         )
         .unwrap();
@@ -326,7 +323,13 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
     assert!(!viewer.follow);
     assert!(!viewer.wrap_lines);
     assert_eq!(viewer.source_display, LogSourceDisplay::Icon);
-    assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
+    assert_eq!(
+        viewer.selected_files,
+        Some(BTreeSet::from([
+            "worker.log".into(),
+            "worker-errors.log".into()
+        ]))
+    );
 }
 
 #[test]
@@ -337,6 +340,34 @@ fn existing_viewer_settings_default_to_wrapping_and_text_sources() {
     assert_eq!(viewer.source_display, LogSourceDisplay::Text);
     assert!(!viewer.follow);
     assert!(viewer.disabled_files.contains("api.log"));
+    assert!(viewer.selected_files.is_none());
+}
+
+#[test]
+fn selecting_none_and_selecting_all_replace_legacy_file_filters() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let root = temp.path().join("project");
+    let repo = root.join(".git");
+    let logs = root.join(DEFAULT_DIRECTORY);
+    let saved = serde_json::json!({
+        "projects": [{"common_dir": repo, "name": "Project"}],
+        "viewers": {root.to_str().unwrap(): {logs.to_str().unwrap(): {"disabledFiles": ["api.log"]}}}
+    });
+    fs::write(temp.path().join(CONFIG_NAME), saved.to_string()).unwrap();
+
+    for selected in [Some(BTreeSet::new()), None] {
+        let change = serde_json::from_value(serde_json::json!({
+            "kind": "files", "selected": selected
+        }))
+        .unwrap();
+        store
+            .update_viewer(root.clone(), logs.clone(), change)
+            .unwrap();
+        let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
+        assert_eq!(viewer.selected_files, selected);
+        assert!(viewer.disabled_files.is_empty());
+    }
 }
 
 #[test]
@@ -371,8 +402,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
             root.clone(),
             logs.clone(),
             ViewerChange::Files {
-                names: vec!["api.log".into()],
-                enabled: false,
+                selected: Some(BTreeSet::from(["worker.log".into()])),
             },
         )
         .unwrap();
@@ -387,11 +417,15 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     assert!(!viewer.follow);
     assert!(viewer.wrap_lines);
     assert_eq!(viewer.source_display, LogSourceDisplay::Text);
-    assert_eq!(viewer.disabled_files, BTreeSet::from(["api.log".into()]));
+    assert_eq!(
+        viewer.selected_files,
+        Some(BTreeSet::from(["worker.log".into()]))
+    );
     let (_, other) = store
         .worktree_settings(&repo, &temp.path().join("linked"))
         .unwrap();
     assert!(other.follow);
+    assert!(other.selected_files.is_none());
     assert!(other.disabled_files.is_empty());
 }
 

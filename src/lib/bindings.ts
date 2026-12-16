@@ -20,7 +20,9 @@ export type CloudLogSummary = { message: string, severity?: CloudLogSeverity, ti
 
 export type CloudLogDetail = { message: string, timestamp: string | null, logName: string | null, resource: string | null, trace: string | null, json: CloudLogValue }
 
-export type StreamedLogLine = { source: string, text: string, cloudEntry?: CloudLogSummary }
+export type LogPosition = { file: string, start: number, end: number, check: number }
+
+export type StreamedLogLine = { source: string, text: string, position: LogPosition, cloudEntry?: CloudLogSummary }
 
 export type TailStatus = { 'kind': 'waitingForDirectory' } | { 'kind': 'watching', files: Array<string>, warning: string | null } | { 'kind': 'unavailable', message: string }
 
@@ -52,6 +54,6 @@ export type ViewerDefaults = { follow: boolean, wrapLines: boolean, sourceDispla
 
 export type LogSourceDisplay = 'text' | 'icon' | 'hidden'
 
-export type ViewerSettings = { follow: boolean, wrapLines: boolean, sourceDisplay: LogSourceDisplay, disabledFiles: Array<string> }
+export type ViewerSettings = { follow: boolean, wrapLines: boolean, sourceDisplay: LogSourceDisplay, selectedFiles: Array<string> | null, disabledFiles: Array<string> }
 
-export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', names: Array<string>, enabled: boolean }
+export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', selected: Array<string> | null }

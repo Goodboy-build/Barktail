@@ -22,12 +22,15 @@ fn run() -> Result<(), String> {
     let request = read_request(&mut input.lock())?;
     let mut output = BufWriter::new(io::stdout().lock());
     match request {
-        Request::Tail { directory } => stream::run(&directory, input, &mut output),
+        Request::Tail {
+            directory,
+            selected,
+        } => stream::run(&directory, selected, input, &mut output),
         request => git::respond(request, &mut output),
     }
 }
 
-fn read_request(input: &mut impl BufRead) -> Result<Request, String> {
+fn read_request<T: serde::de::DeserializeOwned>(input: &mut impl BufRead) -> Result<T, String> {
     let mut bytes = Vec::new();
     input
         .take(MAX_REQUEST_BYTES as u64 + 1)

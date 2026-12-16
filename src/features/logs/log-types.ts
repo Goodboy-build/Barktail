@@ -4,10 +4,15 @@ export type { LogSourceDisplay, SplitLayout, TailStatus, TailUpdate, ViewerChang
 
 export type LogPaneId = string
 
-export type ViewerAction =
-  | ViewerChange
-  | { kind: 'toggle', control: 'follow' | 'wrapLines' }
+export type FileAction = (
   | { kind: 'toggleFile', name: string }
+  | { kind: 'files', names: string[], enabled: boolean }
+) & { searchFiles?: ReadonlySet<string> | null }
+
+export type ViewerAction =
+  | Exclude<ViewerChange, { kind: 'files' }>
+  | { kind: 'toggle', control: 'follow' | 'wrapLines' }
+  | FileAction
 
 export type LogLine = StreamedLogLine & {
   id: number

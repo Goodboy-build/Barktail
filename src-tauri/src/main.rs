@@ -88,6 +88,7 @@ fn main() {
             commands::open_web_url,
             commands::save_workspace_view,
             commands::start_tail,
+            commands::set_tail_files,
             commands::stop_tail
         ])
         .run(tauri::generate_context!())

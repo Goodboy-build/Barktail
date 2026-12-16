@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { SavedWorkspace, TailUpdate, WorkspaceView, Worktree } from '@/lib/bindings'
 
+import { updateLogFileSearch } from '@/features/logs/log-file-search'
 import { createLogReaders } from '@/features/logs/use-log-streams'
 
 import { createWorkspacePanes, restorableView } from '../workspace-panes'
@@ -27,8 +28,18 @@ function checkout(root: string, directory = 'tmp/logs'): Worktree {
       follow: true,
       wrapLines: true,
       sourceDisplay: 'text',
+      selectedFiles: null,
       disabledFiles: []
     }
+  }
+}
+
+function position(file: string, start = 0) {
+  return {
+    file,
+    start,
+    end: start + 10,
+    check: 0
   }
 }
 
@@ -39,9 +50,25 @@ function batch(...messages: string[]): TailUpdate {
       files: ['app.log'],
       warning: null
     },
-    lines: messages.map((text) => ({
+    lines: messages.map((text, index) => ({
       source: 'app.log',
+      position: position('app.log', index * 10),
       text
+    }))
+  }
+}
+
+function scan(...files: string[]): TailUpdate {
+  return {
+    status: {
+      kind: 'watching',
+      files,
+      warning: null
+    },
+    lines: files.map((source) => ({
+      source,
+      position: position(source),
+      text: 'message'
     }))
   }
 }
@@ -76,6 +103,7 @@ beforeEach(() => {
       case 'get_log_settings':
         return { effectiveDirectory: args.worktree + '/' + directory }
       case 'stop_tail':
+      case 'set_tail_files':
       case 'update_viewer_settings':
         return
       default:
@@ -135,6 +163,79 @@ test('keeps bounded history across oversized updates', async () => {
   expect(lines.at(-1)?.text).toBe('4000')
 })
 
+test('a late burst from a hidden source cannot evict visible history', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const send = channels.get('a')!
+  send(scan('api.log', 'worker.log'))
+  await readers.updateViewer('a', {
+    kind: 'toggleFile',
+    name: 'worker.log'
+  })
+
+  const { feed } = readers.getSnapshot().a!
+  expect(invoke).toHaveBeenCalledWith('set_tail_files', {
+    pane: 'a',
+    files: ['api.log']
+  })
+
+  const before = feed.getSnapshot().lines
+  const burst = scan('api.log', 'worker.log', 'new.log')
+  burst.lines = Array(3000).fill(burst.lines[1])
+  send(burst)
+  expect(feed.getSnapshot().lines.length).toBe(before.length)
+  expect(feed.getSnapshot().lines).toBe(before)
+  expect(feed.getSnapshot().status).toEqual(burst.status)
+
+  burst.lines.unshift({
+    source: 'api.log',
+    position: position('api.log'),
+    text: 'still here'
+  })
+
+  send(burst)
+  expect(feed.getSnapshot().lines.map((line) => line.text)).toEqual(['message', 'message', 'still here'])
+  readers.clear('a')
+  send(burst)
+  expect(feed.getSnapshot().lines.map((line) => line.text)).toEqual(['still here'])
+})
+
+test('filename searches narrow the live reader and clearing them restores the checked files', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const send = channels.get('a')!
+  const files = ['api-1.log', 'worker.log', 'other.log']
+  send(scan(...files))
+  await readers.updateViewer('a', {
+    kind: 'toggleFile',
+    name: 'other.log'
+  })
+
+  const { feed, setFilter, worktree } = readers.getSnapshot().a!
+  function search(query: string) {
+    const { filter, lines } = feed.getSnapshot()
+    setFilter(updateLogFileSearch(filter, query, files, lines, worktree.viewer.selectedFiles))
+  }
+
+  search('api-*')
+  await vi.waitFor(() => expect(invoke).toHaveBeenLastCalledWith('set_tail_files', {
+    pane: 'a',
+    files: ['api-1.log']
+  }))
+
+  readers.clear('a')
+  send(scan(...files, 'api-2.log'))
+  expect(feed.getSnapshot().lines.map((line) => line.source)).toEqual(['api-1.log'])
+  search('')
+  await vi.waitFor(() => expect(invoke).toHaveBeenLastCalledWith('set_tail_files', {
+    pane: 'a',
+    files: ['api-1.log', 'worker.log']
+  }))
+
+  send(scan(...files))
+  expect(feed.getSnapshot().lines.map((line) => line.source)).toEqual(['api-1.log', 'api-1.log', 'worker.log'])
+})
+
 test('orders starts within a pane while a second pane remains usable', async () => {
   const readers = createLogReaders()
   const pending = deferred<Worktree>()
@@ -192,6 +293,7 @@ test('resolves rapid toggles against the last successful change in each pane', a
 test('toggles a file twice in order even when its first write is pending', async () => {
   const readers = createLogReaders()
   await readers.start('a', '/one')
+  channels.get('a')!(batch())
   const toggle = {
     kind: 'toggleFile',
     name: 'app.log'
@@ -199,8 +301,81 @@ test('toggles a file twice in order even when its first write is pending', async
 
   invoke.mockClear()
   await Promise.all([readers.updateViewer('a', toggle), readers.updateViewer('a', toggle)])
-  expect(invoke.mock.calls.map(([, args]) => args.change.enabled)).toEqual([false, true])
-  expect(readers.getSnapshot().a?.worktree.viewer.disabledFiles).toEqual([])
+  expect(invoke.mock.calls.filter(([name]) => name === 'update_viewer_settings').map(([, args]) => args.change.selected)).toEqual([[], null])
+  expect(readers.getSnapshot().a?.worktree.viewer.selectedFiles).toBeNull()
+})
+
+test('new files stay unchecked in a filtered pane until selected, even during queued writes', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  await readers.start('b', '/one')
+  const send = channels.get('a')!
+  const selection = () => readers.getSnapshot().a!.worktree.viewer.selectedFiles
+  send(scan('api.log', 'worker.log'))
+  const pending = deferred<void>()
+  invoke.mockReturnValueOnce(pending.promise)
+  const follow = readers.updateViewer('a', {
+    kind: 'follow',
+    enabled: false
+  })
+
+  const hide = readers.updateViewer('a', {
+    kind: 'toggleFile',
+    name: 'worker.log'
+  })
+
+  const incoming = scan('api.log', 'worker.log', 'new.log')
+  send(incoming)
+  channels.get('b')!(incoming)
+  pending.resolve()
+  await Promise.all([follow, hide])
+  expect(selection()).toEqual(['api.log'])
+  expect(readers.getSnapshot().b!.worktree.viewer.selectedFiles).toBeNull()
+  expect(readers.getSnapshot().a!.feed.getSnapshot().lines.at(-1)?.source).toBe('new.log')
+
+  send(scan('new.log'))
+  send(incoming)
+  expect(selection()).toEqual(['api.log'])
+  await readers.updateViewer('a', {
+    kind: 'toggleFile',
+    name: 'new.log'
+  })
+
+  expect(selection()).toEqual(['api.log', 'new.log'])
+  await readers.updateViewer('a', {
+    kind: 'files',
+    names: ['api.log', 'worker.log', 'new.log'],
+    enabled: false
+  })
+
+  send(scan('api.log', 'later.log'))
+  expect(selection()).toEqual([])
+  await readers.updateViewer('a', {
+    kind: 'files',
+    names: ['api.log', 'later.log'],
+    enabled: true
+  })
+
+  expect(selection()).toBeNull()
+})
+
+test('legacy hidden files use the first scan even when multiple updates precede startup', async () => {
+  const readers = createLogReaders()
+  const pending = deferred<Worktree>()
+  invoke.mockReturnValueOnce(pending.promise)
+  const starting = readers.start('a', '/one')
+  const send: Receive = invoke.mock.calls[0][1].onUpdate.onmessage
+  send(scan('api.log', 'worker.log'))
+  send(scan('api.log', 'worker.log', 'new.log'))
+  const legacy = checkout('/one')
+  legacy.viewer.disabledFiles = ['worker.log']
+  pending.resolve(legacy)
+  await starting
+  expect(readers.getSnapshot().a!.worktree.viewer.selectedFiles).toEqual(['api.log'])
+  expect(invoke).toHaveBeenCalledWith('set_tail_files', {
+    pane: 'a',
+    files: ['api.log']
+  })
 })
 
 function workspace(view: WorkspaceView): SavedWorkspace {
@@ -243,6 +418,7 @@ test('saves restarted directories and restores independent pane preferences', as
 
   expect(saved.panes.first?.logDirectory).toBe('/one/new-logs')
   expect(saved.panes[right]?.logDirectory).toBe('/one/new-logs')
+  channels.get('first')!(scan('app.log', 'worker.log'))
   await panes.changeViewer(right, {
     kind: 'follow',
     enabled: false
@@ -255,15 +431,26 @@ test('saves restarted directories and restores independent pane preferences', as
     enabled: false
   })
 
-  expect(invoke.mock.calls.map(([command]) => command)).toEqual(['update_viewer_settings', 'save_workspace_view'])
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual(['update_viewer_settings', 'set_tail_files', 'save_workspace_view'])
   expect(saved.activePane).toBe('first')
   const reopened = createLogReaders()
   await createWorkspacePanes(reopened).restore(workspace(saved))
+  expect(invoke).toHaveBeenCalledWith('start_tail', expect.objectContaining({
+    pane: 'first',
+    fileSelections: { '/one/new-logs': ['worker.log'] }
+  }))
+
+  expect(invoke).toHaveBeenCalledWith('start_tail', expect.objectContaining({
+    pane: right,
+    fileSelections: { '/one/new-logs': null }
+  }))
+
+  channels.get('first')!(scan('app.log', 'worker.log', 'new.log'))
   const restored = reopened.getSnapshot()
   expect(restored.first?.worktree.viewer.follow).toBe(true)
-  expect(restored.first?.worktree.viewer.disabledFiles).toEqual(['app.log'])
+  expect(restored.first?.worktree.viewer.selectedFiles).toEqual(['worker.log'])
   expect(restored[right]?.worktree.viewer.follow).toBe(false)
-  expect(restored[right]?.worktree.viewer.disabledFiles).toEqual([])
+  expect(restored[right]?.worktree.viewer.selectedFiles).toBeNull()
 })
 
 test('directory restarts preserve pane controls and keep file selections local to each folder', async () => {
@@ -272,6 +459,7 @@ test('directory restarts preserve pane controls and keep file selections local t
   await panes.select('first', '/one')
   await panes.split('/one', 'side-by-side')
   const right = saved.activePane
+  channels.get('first')!(scan('app.log', 'api.log'))
   await panes.changeViewer('first', {
     kind: 'follow',
     enabled: false
@@ -303,13 +491,13 @@ test('directory restarts preserve pane controls and keep file selections local t
   }
 
   const other = checkout('/one', 'other')
-  other.viewer.disabledFiles = ['other.log']
+  other.viewer.selectedFiles = ['other.log']
   invoke.mockResolvedValueOnce(other)
   await switchDirectory('other')
   expect(saved.panes.first?.viewer).toMatchObject({
     follow: false,
     wrapLines: true,
-    disabledFiles: ['other.log']
+    selectedFiles: ['other.log']
   })
 
   expect(saved.panes[right]?.viewer).toMatchObject({
@@ -319,8 +507,8 @@ test('directory restarts preserve pane controls and keep file selections local t
   })
 
   await switchDirectory('tmp/logs')
-  expect(saved.panes.first?.viewer?.disabledFiles).toEqual(['app.log'])
-  expect(saved.panes[right]?.viewer?.disabledFiles).toEqual([])
+  expect(saved.panes.first?.viewer?.selectedFiles).toEqual(['api.log'])
+  expect(saved.panes[right]?.viewer?.selectedFiles).toBeNull()
   const reopened = createLogReaders()
   await createWorkspacePanes(reopened).restore(workspace(saved))
   expect(reopened.getSnapshot().first?.worktree.viewer.follow).toBe(false)

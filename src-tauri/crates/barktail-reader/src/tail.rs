@@ -6,11 +6,11 @@ use rustix::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     ffi::{CStr, OsStr},
     fs::{File, Metadata},
     io::{self, Read, Seek, SeekFrom},
-    os::unix::ffi::OsStrExt,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::{Component, Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -65,6 +65,37 @@ pub enum Status {
 pub struct Line {
     pub source: String,
     pub text: String,
+    pub position: LogPosition,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct LogPosition {
+    pub file: String,
+    pub start: u64,
+    pub end: u64,
+    pub check: u32,
+}
+
+fn file_key(metadata: &Metadata) -> String {
+    format!("{:x}:{:x}", metadata.dev(), metadata.ino())
+}
+
+fn line_check(bytes: &[u8]) -> u32 {
+    bytes
+        .iter()
+        .take(CHECKPOINT_BYTES)
+        .fold(0_u32, |hash, byte| {
+            hash.wrapping_mul(31).wrapping_add(u32::from(*byte))
+        })
+}
+
+fn line_text(bytes: &[u8], truncated: bool) -> String {
+    let mut text = String::from_utf8_lossy(bytes.strip_suffix(b"\r").unwrap_or(bytes)).into_owned();
+    if truncated {
+        text.push_str(" … [line truncated]");
+    }
+    text
 }
 
 pub fn poll_delay(backlog: bool, consecutive: &mut usize) -> Duration {
@@ -81,8 +112,12 @@ pub fn poll_delay(backlog: bool, consecutive: &mut usize) -> Duration {
     }
 }
 
+// None follows all paths, including new ones. An empty set only lists files.
+pub type FileSelection = Option<BTreeSet<String>>;
+
 #[derive(Default)]
 pub struct Tail {
+    selected: FileSelection,
     files: BTreeMap<PathBuf, TrackedLog>,
     resume_at: usize,
     initialized: bool,
@@ -173,9 +208,18 @@ fn open_log(
 struct TrackedLog {
     current: Option<CurrentLog>,
     rotated: VecDeque<(HeldFile, FileTail)>,
+    paused: bool,
 }
 
 impl TrackedLog {
+    fn pause(&mut self) {
+        self.paused = true;
+        self.rotated.clear();
+        if let Some(log) = &mut self.current {
+            log.handle = None;
+        }
+    }
+
     fn observe(
         &mut self,
         parent: BorrowedFd<'_>,
@@ -184,15 +228,36 @@ impl TrackedLog {
         backfill: bool,
     ) -> io::Result<()> {
         let identity = file_identity(metadata);
+        let resuming = self.paused;
+        if resuming {
+            // Resume from the saved cursor for small appends. For a replacement
+            // or a large gap, use the same bounded preview as a first scan.
+            let size = u64::try_from(metadata.st_size).unwrap_or_default();
+            if let Some(log) = &mut self.current {
+                if log.identity == identity
+                    && size
+                        .checked_sub(log.cursor.offset)
+                        .is_some_and(|gap| gap <= READ_BYTES)
+                {
+                    log.cursor.initial_end = Some(size);
+                    log.needs_read = true;
+                } else {
+                    self.current = None;
+                }
+            }
+        }
         if let Some(log) = self.current.as_mut().filter(|log| log.identity == identity) {
+            self.paused = false;
             let revision = Revision::from(metadata);
             log.needs_read |= log.revision != revision;
             log.revision = revision;
             return Ok(());
         }
         if let Some((mut file, metadata)) = open_log(parent, name, identity)? {
+            let backfill = backfill || resuming;
             let size = u64::try_from(metadata.st_size).unwrap_or_default();
             let cursor = FileTail::start(&mut file, size, backfill)?;
+            self.paused = false;
             self.retire();
             self.current = Some(CurrentLog {
                 identity,
@@ -224,7 +289,7 @@ impl TrackedLog {
         path: &Path,
         line_limit: usize,
         remaining: &mut u64,
-    ) -> io::Result<(Vec<String>, bool)> {
+    ) -> io::Result<(Vec<(LogPosition, String)>, bool)> {
         while let Some((file, old)) = self.rotated.front_mut() {
             let (lines, more) = old.read(&mut file.0, line_limit, remaining)?;
             if !more {
@@ -262,6 +327,10 @@ impl TrackedLog {
 }
 
 impl Tail {
+    pub fn set_files(&mut self, selected: FileSelection) {
+        self.selected = selected;
+    }
+
     pub fn has_backlog(&self) -> bool {
         self.backlog
     }
@@ -276,13 +345,24 @@ impl Tail {
         };
         let mut open_warning = None;
         let backfill = !self.initialized;
+        let selected = &self.selected;
+        let enabled = |path: &Path| {
+            selected.as_ref().is_none_or(|names| {
+                names.contains(
+                    path.strip_prefix(directory)
+                        .unwrap_or(path)
+                        .to_string_lossy()
+                        .as_ref(),
+                )
+            })
+        };
         let scan = scan_logs(directory, |parent, name, path, metadata| {
-            if let Err(error) = self
-                .files
-                .entry(path.to_path_buf())
-                .or_default()
-                .observe(parent, name, metadata, backfill)
-            {
+            let log = self.files.entry(path.to_path_buf()).or_default();
+            if !enabled(path) {
+                log.pause();
+                return;
+            }
+            if let Err(error) = log.observe(parent, name, metadata, backfill) {
                 if error.kind() != io::ErrorKind::NotFound {
                     open_warning.get_or_insert_with(|| {
                         format!("Could not open {}: {error}", relative(path))
@@ -312,8 +392,12 @@ impl Tail {
             .or(open_warning);
         self.initialized = true;
         for (path, log) in &mut self.files {
-            if scan.paths.binary_search(path).is_err() && !unreadable(path) {
-                log.retire();
+            if scan.paths.binary_search(path).is_err() {
+                if !enabled(path) || log.paused {
+                    *log = TrackedLog::default();
+                } else if !unreadable(path) {
+                    log.retire();
+                }
             }
         }
 
@@ -321,7 +405,11 @@ impl Tail {
         // a large burst fills a channel batch so quiet files still get a turn.
         let mut lines = Vec::new();
         let mut remaining = BATCH_BYTES;
-        let mut paths: Vec<_> = self.files.iter_mut().collect();
+        let mut paths: Vec<_> = self
+            .files
+            .iter_mut()
+            .filter(|(_, log)| !log.paused)
+            .collect();
         let count = paths.len();
         if count > 0 {
             paths.rotate_left(self.resume_at % count);
@@ -344,9 +432,10 @@ impl Tail {
                         continue;
                     }
                     let source = relative(path);
-                    lines.extend(new_lines.into_iter().map(|text| Line {
+                    lines.extend(new_lines.into_iter().map(|(position, text)| Line {
                         source: source.clone(),
                         text,
+                        position,
                     }));
                 }
                 Err(error) => {
@@ -357,7 +446,7 @@ impl Tail {
             }
         }
         self.files
-            .retain(|_, log| log.current.is_some() || !log.rotated.is_empty());
+            .retain(|_, log| log.paused || log.current.is_some() || !log.rotated.is_empty());
         let status = if waiting {
             Status::WaitingForDirectory
         } else {
@@ -514,6 +603,7 @@ struct FileTail {
     initial_end: Option<u64>,
     retired_end: Option<u64>,
     offset: u64,
+    line_start: u64,
     checkpoint: Vec<u8>,
     pending: Vec<u8>,
     skip_partial: bool,
@@ -535,6 +625,7 @@ impl FileTail {
             initial_end: backfill.then_some(size),
             retired_end: None,
             offset,
+            line_start: offset,
             skip_partial: checkpoint.last().is_some_and(|byte| *byte != b'\n'),
             checkpoint,
             pending: Vec::new(),
@@ -563,23 +654,23 @@ impl FileTail {
         file: &mut File,
         line_limit: usize,
         remaining: &mut u64,
-    ) -> io::Result<(Vec<String>, bool)> {
+    ) -> io::Result<(Vec<(LogPosition, String)>, bool)> {
         let metadata = file.metadata()?;
-        if !self.can_continue(file, &metadata)? {
-            self.offset = 0;
-            self.pending.clear();
-            self.checkpoint.clear();
-            self.skip_partial = false;
-            self.line_truncated = false;
-            self.initial_end = None;
-        }
-
-        // A newly discovered file may wait for its turn in a large scan.
-        // Apply the history cap only to bytes that predate the subscription.
         let end = self
             .retired_end
             .unwrap_or(metadata.len())
             .min(metadata.len());
+        if !self.can_continue(file, &metadata)? {
+            // A rewrite while hidden still gets a bounded preview. A live
+            // truncation continues to stream the replacement from byte zero.
+            *self = Self {
+                retired_end: self.retired_end,
+                ..Self::start(file, end, self.initial_end.is_some())?
+            };
+        }
+
+        // A newly discovered file may wait for its turn in a large scan.
+        // Apply the history cap only to bytes that predate the subscription.
         let available = end.saturating_sub(self.offset);
         let window = self.initial_end.map_or(READ_BYTES, |end| end - self.offset);
         let limit = available.min(window).min(*remaining);
@@ -588,11 +679,13 @@ impl FileTail {
         file.take(limit).read_to_end(&mut bytes)?;
         let mut consumed = 0;
         let mut lines = Vec::new();
+        let key = file_key(&metadata);
         for fragment in bytes.split_inclusive(|byte| *byte == b'\n') {
             consumed += fragment.len();
             let body = fragment.strip_suffix(b"\n");
             if self.skip_partial {
                 self.skip_partial = body.is_none();
+                self.line_start = self.offset + consumed as u64;
                 continue;
             }
 
@@ -603,12 +696,15 @@ impl FileTail {
             self.line_truncated |= bytes.len() > remaining;
 
             if body.is_some() {
-                let text = self.pending.strip_suffix(b"\r").unwrap_or(&self.pending);
-                let mut text = String::from_utf8_lossy(text).into_owned();
-                if self.line_truncated {
-                    text.push_str(" … [line truncated]");
-                }
-                lines.push(text);
+                let end = self.offset + consumed as u64;
+                let position = LogPosition {
+                    file: key.clone(),
+                    start: self.line_start,
+                    end,
+                    check: line_check(&self.pending),
+                };
+                lines.push((position, line_text(&self.pending, self.line_truncated)));
+                self.line_start = end;
                 self.pending.clear();
                 self.line_truncated = false;
                 if self.initial_end.is_none() && lines.len() == line_limit {

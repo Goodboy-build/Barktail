@@ -22,6 +22,7 @@ fn responses(bytes: &[u8]) -> impl Iterator<Item = (usize, Frame)> + '_ {
 fn counts_status_and_escaped_lines_against_the_update_target() {
     let files = file_names(640);
     let line = Line {
+        position: Default::default(),
         source: files[0].clone(),
         text: format!("{}\\\"\n🐕", "\u{1}".repeat(16 * 1024 - 10)),
     };
@@ -34,6 +35,7 @@ fn counts_status_and_escaped_lines_against_the_update_target() {
         &mut output,
         Some(&status),
         vec![Line {
+            position: Default::default(),
             source: line.source.clone(),
             text: line.text.clone(),
         }],
@@ -81,6 +83,7 @@ fn shortens_oversized_file_lists_and_keeps_streaming_omitted_files() {
         &mut output,
         Some(&status),
         vec![Line {
+            position: Default::default(),
             source: source.clone(),
             text: "an initial line".into(),
         }],
@@ -90,6 +93,7 @@ fn shortens_oversized_file_lists_and_keeps_streaming_omitted_files() {
         &mut output,
         None,
         vec![Line {
+            position: Default::default(),
             source: source.clone(),
             text: "an appended line".into(),
         }],

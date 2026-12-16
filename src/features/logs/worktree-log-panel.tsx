@@ -1,15 +1,15 @@
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
 
-import type { TailStatus, ViewerAction } from './log-types'
+import type { FileAction, TailStatus, ViewerAction } from './log-types'
 import type { Stream } from './use-log-streams'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { remoteHost } from '@/features/projects/remote-path'
 
-import { createLogFileMatcher } from './log-file-search'
+import { createLogFileMatcher, includeSearchMatches, updateLogFileSearch } from './log-file-search'
 import { LogSourceDisplayMenu } from './log-source-display-menu'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
@@ -62,28 +62,48 @@ interface WorktreeLogPanelProps {
 }
 
 export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
-  const { worktree, feed } = stream
-  const { status, lines } = useSyncExternalStore(feed.subscribe, feed.getSnapshot)
+  const { worktree, feed, setFilter } = stream
+  const { status, lines, filter, selection } = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot)
   const pathsId = useId()
-  const [query, setQuery] = useState('')
   const filePickerTrigger = useRef<HTMLButtonElement>(null)
   const fileStatus = useRef<HTMLParagraphElement>(null)
-  const search = query.trim().toLowerCase()
+  const search = filter.query.trim().toLowerCase()
   const matchesFile = useMemo(() => createLogFileMatcher(search), [search])
   const files = status?.kind === 'watching' ? status.files : []
   const matchingFiles = search ? files.filter(matchesFile) : files
-  const disabledFiles = useMemo(() => new Set(worktree.viewer.disabledFiles), [worktree.viewer.disabledFiles])
-  const visibleFileCount = disabledFiles.size === 0
-    ? matchingFiles.length
-    : matchingFiles.reduce((count, file) => disabledFiles.has(file) ? count : count + 1, 0)
+  const { selectedFiles } = worktree.viewer
+
+  const visibleFileCount = selection
+    ? matchingFiles.reduce((count, file) => selection.has(file) ? count + 1 : count, 0)
+    : matchingFiles.length
 
   const visibleLines = useMemo(() => {
-    if (!search && disabledFiles.size === 0) {
+    if (!selection) {
       return lines
     }
 
-    return lines.filter(({ source }) => !disabledFiles.has(source) && matchesFile(source))
-  }, [lines, search, disabledFiles, matchesFile])
+    return lines.filter(({ source }) => selection.has(source))
+  }, [lines, selection])
+
+  function setQuery(query: string) {
+    setFilter(updateLogFileSearch(filter, query, files, lines, selectedFiles))
+  }
+
+  function changeFiles(action: FileAction) {
+    const next = includeSearchMatches(filter, action)
+    if (next !== filter) {
+      setFilter(next)
+      // Selecting a new match in a search alone only changes that search.
+      if (selectedFiles === null) {
+        return
+      }
+    }
+
+    onChangeViewer({
+      ...action,
+      searchFiles: filter.files
+    })
+  }
 
   let warning: string | null = null
   if (status?.kind === 'watching') {
@@ -175,16 +195,16 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
                 fileCount={files.length}
                 matchingFiles={matchingFiles}
                 visibleFileCount={visibleFileCount}
-                disabledFiles={disabledFiles}
-                query={query}
+                selectedFiles={selection}
+                query={filter.query}
                 busy={busy}
                 triggerRef={filePickerTrigger}
                 onQueryChange={setQuery}
-                onToggle={(name) => onChangeViewer({
+                onToggle={(name) => changeFiles({
                   kind: 'toggleFile',
                   name
                 })}
-                onChange={(names, enabled) => onChangeViewer({
+                onChange={(names, enabled) => changeFiles({
                   kind: 'files',
                   names,
                   enabled

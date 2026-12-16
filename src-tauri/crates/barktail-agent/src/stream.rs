@@ -1,9 +1,9 @@
 use barktail_reader::{
     protocol::{Frame, MAX_FRAME_BYTES},
-    tail::{poll_delay, Line, Status, Tail},
+    tail::{poll_delay, FileSelection, Line, Status, Tail},
 };
 use std::{
-    io::{self, Read, Write},
+    io::{self, Write},
     path::Path,
     sync::mpsc::{self, RecvTimeoutError},
     thread,
@@ -24,23 +24,33 @@ const FILE_LIST_WARNING: &str =
 const STATUS_WARNING: &str =
     "The log reader could not send the full status over SSH. Log streaming continues.";
 
-pub fn run(directory: &Path, input: io::Stdin, output: &mut impl Write) -> Result<(), String> {
+pub fn run(
+    directory: &Path,
+    selected: FileSelection,
+    input: io::Stdin,
+    output: &mut impl Write,
+) -> Result<(), String> {
     if !directory.is_absolute() || directory.as_os_str().as_encoded_bytes().contains(&0) {
         return Err("Expected an absolute path for the log directory.".into());
     }
 
-    // SSH keeps stdin open after the request. Closing it wakes the poller even
-    // if the log directory is idle.
-    let (input_open, cancelled) = mpsc::channel::<()>();
+    // Keep the reader and its cursors alive across file selection changes.
+    // Closing stdin disconnects the channel and wakes an idle poller.
+    let (files, changes) = mpsc::sync_channel::<FileSelection>(1);
     thread::Builder::new()
         .name("barktail-agent-input".into())
         .spawn(move || {
-            let _ = input.lock().read_exact(&mut [0]);
-            drop(input_open);
+            let mut input = input.lock();
+            while let Ok(selected) = crate::read_request(&mut input) {
+                if files.send(selected).is_err() {
+                    break;
+                }
+            }
         })
         .map_err(|error| format!("Could not monitor the Barktail agent input. {error}"))?;
 
     let mut tail = Tail::default();
+    tail.set_files(selected);
     let mut previous_status = None;
     let mut consecutive = 0;
     let mut heartbeat = Instant::now() + HEARTBEAT_INTERVAL;
@@ -57,10 +67,10 @@ pub fn run(directory: &Path, input: io::Stdin, output: &mut impl Write) -> Resul
             heartbeat = Instant::now() + HEARTBEAT_INTERVAL;
         }
 
-        if cancelled.recv_timeout(poll_delay(tail.has_backlog(), &mut consecutive))
-            != Err(RecvTimeoutError::Timeout)
-        {
-            return Ok(());
+        match changes.recv_timeout(poll_delay(tail.has_backlog(), &mut consecutive)) {
+            Ok(files) => tail.set_files(changes.try_iter().last().unwrap_or(files)),
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(RecvTimeoutError::Timeout) => {}
         }
     }
 }

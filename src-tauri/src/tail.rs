@@ -1,5 +1,5 @@
 use crate::cloud_logging::{self, CloudLogSummary};
-pub(crate) use barktail_reader::tail::Status;
+pub(crate) use barktail_reader::tail::{LogPosition, Status};
 use serde::Serialize;
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -9,6 +9,7 @@ use serde::Serialize;
 pub(crate) struct Line {
     pub source: String,
     pub text: String,
+    pub position: LogPosition,
     #[serde(rename = "cloudEntry", skip_serializing_if = "Option::is_none")]
     pub cloud_entry: Option<CloudLogSummary>,
 }
@@ -17,6 +18,7 @@ impl From<barktail_reader::tail::Line> for Line {
     fn from(line: barktail_reader::tail::Line) -> Self {
         Self {
             source: line.source,
+            position: line.position,
             cloud_entry: cloud_logging::summarize(&line.text),
             text: line.text,
         }

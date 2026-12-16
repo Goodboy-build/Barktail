@@ -8,12 +8,14 @@ fn preserves_structured_log_text_and_adds_the_cloud_summary() {
     let text = r#"{ "severity": "INFO", "message": "request received", "id": 42 }"#;
     let line = Line::from(tail::Line {
         source: "services/api.log".into(),
+        position: Default::default(),
         text: text.into(),
     });
     assert_eq!(
         serde_json::to_value(line).unwrap(),
         json!({
             "source": "services/api.log",
+            "position": {"file":"", "start":0, "end":0, "check":0},
             "text": text,
             "cloudEntry": {
                 "message": "request received",

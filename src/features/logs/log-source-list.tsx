@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 
 import { Checkbox } from '@/components/ui/checkbox'
@@ -6,14 +6,19 @@ import { createTooltipHandle, Tooltip, TooltipContent, TooltipTrigger } from '@/
 
 interface LogSourceListProps {
   files: string[]
-  disabledFiles: ReadonlySet<string>
+  selectedFiles: ReadonlySet<string> | null
+  selectedOnly: boolean
   busy: boolean
   onToggle: (name: string) => void
 }
 
 const rowHeight = 32
 
-export function LogSourceList({ files, disabledFiles, busy, onToggle }: LogSourceListProps) {
+export function LogSourceList({ files: matches, selectedFiles, selectedOnly, busy, onToggle }: LogSourceListProps) {
+  const files = useMemo(() => selectedOnly && selectedFiles
+    ? matches.filter((file) => selectedFiles.has(file))
+    : matches, [matches, selectedFiles, selectedOnly])
+
   const viewport = useRef<HTMLDivElement>(null)
   const [fileTooltip] = useState(() => createTooltipHandle<string>())
   const [focusedFile, setFocusedFile] = useState<string | null>(null)
@@ -52,7 +57,7 @@ export function LogSourceList({ files, disabledFiles, busy, onToggle }: LogSourc
       <p
         role='status'
         className='mt-1 px-2 py-2 text-xs text-muted-foreground'
-      >No matching files</p>
+      >{selectedOnly ? 'No selected files to show' : 'No matching files'}</p>
     )
   }
 
@@ -92,7 +97,7 @@ export function LogSourceList({ files, disabledFiles, busy, onToggle }: LogSourc
               >
                 <Checkbox
                   disabled={busy}
-                  checked={!disabledFiles.has(file)}
+                  checked={!selectedFiles || selectedFiles.has(file)}
                   onFocus={() => setFocusedFile(file)}
                   onCheckedChange={() => onToggle(file)}
                 />

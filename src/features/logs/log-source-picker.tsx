@@ -1,9 +1,10 @@
-import { type Ref, useRef } from 'react'
+import { type Ref, useRef, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
-import { ChevronDown, Search, X } from 'lucide-react'
+import { ChevronDown, ListFilter, Search, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 import { LogSourceList } from './log-source-list'
 
@@ -11,7 +12,7 @@ interface LogSourcePickerProps {
   fileCount: number
   matchingFiles: string[]
   visibleFileCount: number
-  disabledFiles: ReadonlySet<string>
+  selectedFiles: ReadonlySet<string> | null
   query: string
   busy: boolean
   triggerRef: Ref<HTMLButtonElement>
@@ -24,7 +25,7 @@ export function LogSourcePicker({
   fileCount,
   matchingFiles,
   visibleFileCount,
-  disabledFiles,
+  selectedFiles,
   query,
   busy,
   triggerRef,
@@ -33,11 +34,13 @@ export function LogSourcePicker({
   onChange,
 }: LogSourcePickerProps) {
   const searchInput = useRef<HTMLInputElement>(null)
+  const [selectedOnly, setSelectedOnly] = useState(false)
   const hasQuery = query.trim().length > 0
-  const canSelect = visibleFileCount < matchingFiles.length
+  const showAllLabel = hasQuery ? 'Show all matching files' : 'Show all files'
+  const canSelect = hasQuery ? visibleFileCount < matchingFiles.length : selectedFiles !== null
   const canDeselect = visibleFileCount > 0
   const total = fileCount + (fileCount === 1 ? ' file' : ' files')
-  const label = !hasQuery && visibleFileCount === fileCount
+  const label = selectedFiles === null
     ? 'Watching ' + total
     : 'Showing ' + visibleFileCount + ' of ' + total
 
@@ -121,11 +124,31 @@ export function LogSourcePicker({
               >
                 {hasQuery ? 'Deselect matches' : 'Deselect all'}
               </Button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={(
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                    />
+                  )}
+                  aria-label='Show selected files only'
+                  aria-pressed={selectedOnly}
+                  className='ms-auto size-7 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary'
+                  onClick={() => setSelectedOnly((current) => !current)}
+                >
+                  <ListFilter aria-hidden='true' />
+                </TooltipTrigger>
+                <TooltipContent>
+                  {selectedOnly ? showAllLabel : 'Show selected files only'}
+                </TooltipContent>
+              </Tooltip>
             </div>
             <LogSourceList
-              key={query}
+              key={`${selectedOnly}:${query}`}
               files={matchingFiles}
-              disabledFiles={disabledFiles}
+              selectedFiles={selectedFiles}
+              selectedOnly={selectedOnly}
               busy={busy}
               onToggle={onToggle}
             />

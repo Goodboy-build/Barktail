@@ -50,12 +50,16 @@ pub(crate) fn local_request_with_env<T: DeserializeOwned>(
 pub(crate) fn local_stream(
     input: &impl Serialize,
     cancelled: &Receiver<()>,
+    changes: &Receiver<FileSelection>,
     on_frame: impl FnMut(&[u8]) -> Result<(), String>,
 ) -> Result<(), String> {
     let (_home, command) = local_agent()?;
     run_command(
         || Ok(command),
-        Exchange::new(HOST, Some(cancelled)),
+        Exchange {
+            changes: Some(changes),
+            ..Exchange::new(HOST, Some(cancelled))
+        },
         &encode_request(input)?,
         on_frame,
     )

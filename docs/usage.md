@@ -68,16 +68,19 @@ If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the r
 
 The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. For SSH worktrees, type a relative path or an absolute path on that device, such as `/var/log/my-app`. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
 
-Changing directories keeps **Follow latest**, **Wrap lines**, and **Log filenames** in each open pane. Each pane remembers its hidden files separately for each directory while you switch back and forth. New worktrees use their own settings.
+Changing directories keeps **Follow latest**, **Wrap lines**, and **Log filenames** in each open pane. Each pane remembers its file selection separately for each directory while you switch back and forth. New worktrees use their own settings.
 
 Barktail reports a log directory as unavailable if its path contains a symlink.
 
 ## Read the live stream
 
 - Barktail follows `.log` files in the configured directory and up to two folder levels below it. The scan skips symlinks. The viewer shows relative paths such as `services/api/app.log`.
-- The first scan shows up to 100 complete lines from the last 64 KiB of each file. Barktail reads new files from the beginning and keeps the latest 3,000 lines per pane. It marks lines longer than 16 KiB as truncated.
+- The first scan shows up to 100 complete lines from the last 64 KiB of each visible file. Barktail reads new visible files from the beginning and keeps up to 3,000 live lines per pane. It marks lines longer than 16 KiB as truncated.
 - When a log rotates, Barktail finishes reading the open file before showing its replacement. In large directories it keeps a limited number of logs open and reopens the rest when they change. If a closed file rotates or disappears between scans, its final writes can be missed. Barktail can also miss data overwritten in place or files created and removed entirely between scans.
-- Click **Watching … files** and type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs as you type. While the filter is active, the bulk actions select or deselect only matching files. The filter stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
+- Click **Watching … files** to choose which files to show. By default, new files appear automatically. Once you uncheck a file, new files appear unchecked in the picker until you select them. Choose **Select all** to resume showing new files automatically.
+- Click **Show selected files only** to the right of **Deselect all** to review checked files in the picker. Click it again to see the full list. This only changes the list in the picker.
+- Type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs. New matches start unchecked while you search. **Select matches** and **Deselect matches** affect only matching files. The search stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
+- Barktail lists hidden files but pauses reading them, so their updates cannot push visible lines out of the pane’s history. When you show a file again, Barktail keeps any retained lines and catches up with up to 100 recent lines from the last 64 KiB.
 - Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
 - Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default. In narrow panes with **Wrap lines** enabled, filenames appear above their messages.
 - **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.

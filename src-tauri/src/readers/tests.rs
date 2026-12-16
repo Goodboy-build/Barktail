@@ -81,7 +81,7 @@ fn remote_reader_reports_a_reconnect_hint_unless_the_pane_was_stopped() {
     let path = PathBuf::from(format!("ssh://build/{}", "a".repeat(MAX_REQUEST_BYTES)));
     let (channel, messages) = updates();
     let (_stop, cancelled) = mpsc::channel();
-    stream_logs(&path, channel, cancelled);
+    stream_logs(&path, channel, cancelled, None, mpsc::channel().1);
     let InvokeResponseBody::Json(body) = messages.recv().unwrap() else {
         panic!("expected a JSON update");
     };
@@ -99,14 +99,70 @@ fn remote_reader_reports_a_reconnect_hint_unless_the_pane_was_stopped() {
     // Simulate a pane closing before the newly spawned worker gets scheduled.
     let active = ActiveTails::default();
     let (stop, cancelled) = mpsc::channel();
-    active.0.lock().unwrap().insert("pane".into(), stop);
+    active.0.lock().unwrap().insert(
+        "pane".into(),
+        Reader {
+            _stop: stop,
+            files: mpsc::channel().0,
+        },
+    );
     active.stop("pane").unwrap();
     let (channel, messages) = updates();
-    stream_logs(&path, channel, cancelled);
+    stream_logs(&path, channel, cancelled, None, mpsc::channel().1);
     assert!(matches!(
         messages.try_recv(),
         Err(TryRecvError::Disconnected)
     ));
+}
+
+#[test]
+fn filtering_a_live_pane_keeps_discovery_and_resumes_only_selected_files() {
+    let temp = tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    fs::write(root.join("api.log"), "ready\n").unwrap();
+    fs::write(root.join("worker.log"), "noisy\n".repeat(10_000)).unwrap();
+    let active = ActiveTails::default();
+    let (channel, messages) = updates();
+    active
+        .start(
+            "pane".into(),
+            root.clone(),
+            channel,
+            Some(["api.log".to_owned()].into()),
+        )
+        .unwrap();
+    let receive = || {
+        let InvokeResponseBody::Json(body) = messages.recv_timeout(Duration::from_secs(5)).unwrap()
+        else {
+            panic!("expected a JSON update");
+        };
+        serde_json::from_str::<serde_json::Value>(&body).unwrap()
+    };
+    let first = receive();
+    assert_eq!(
+        first["status"]["files"],
+        serde_json::json!(["api.log", "worker.log"])
+    );
+    assert_eq!(first["lines"].as_array().unwrap().len(), 1);
+    assert_eq!(first["lines"][0]["source"], "api.log");
+    assert_eq!(first["lines"][0]["text"], "ready");
+    assert_eq!(first["lines"][0]["position"]["end"], 6);
+
+    fs::write(root.join("new.log"), "later\n").unwrap();
+    let discovery = receive();
+    assert_eq!(
+        discovery["status"]["files"],
+        serde_json::json!(["api.log", "new.log", "worker.log"])
+    );
+    assert_eq!(discovery["lines"], serde_json::json!([]));
+    active
+        .set_files("pane", Some(["new.log".to_owned()].into()))
+        .unwrap();
+    let update = receive();
+    assert_eq!(update["lines"].as_array().unwrap().len(), 1);
+    assert_eq!(update["lines"][0]["source"], "new.log");
+    assert_eq!(update["lines"][0]["text"], "later");
+    active.stop("pane").unwrap();
 }
 
 #[test]
@@ -122,18 +178,22 @@ fn stopping_and_replacing_a_pane_leaves_the_other_reader_running() {
     let active = ActiveTails::default();
     let (first, original) = updates();
     let (second, survivor) = updates();
-    active.start("first".into(), left.clone(), first).unwrap();
     active
-        .start("second".into(), right.clone(), second)
+        .start("first".into(), left.clone(), first, None)
+        .unwrap();
+    active
+        .start("second".into(), right.clone(), second, None)
         .unwrap();
     let (third, third_updates) = updates();
-    active.start("third".into(), right.clone(), third).unwrap();
+    active
+        .start("third".into(), right.clone(), third, None)
+        .unwrap();
     original.recv_timeout(timeout).unwrap();
     survivor.recv_timeout(timeout).unwrap();
     third_updates.recv_timeout(timeout).unwrap();
 
     let (first, replacement) = updates();
-    active.start("first".into(), left, first).unwrap();
+    active.start("first".into(), left, first, None).unwrap();
     replacement.recv_timeout(timeout).unwrap();
     assert!(matches!(
         original.recv_timeout(timeout),
