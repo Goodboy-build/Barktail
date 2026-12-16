@@ -1,4 +1,4 @@
-use crate::tail::{FileSelection, Line, Status};
+use crate::tail::{history::HistoryRequest, FileSelection, Line, Status};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -26,6 +26,11 @@ pub enum Request {
         common_dir: PathBuf,
         default_directory: PathBuf,
         overrides: BTreeMap<PathBuf, PathBuf>,
+    },
+    History {
+        directory: PathBuf,
+        requests: Vec<HistoryRequest>,
+        newer: bool,
     },
     Tail {
         directory: PathBuf,

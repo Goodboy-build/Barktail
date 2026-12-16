@@ -102,6 +102,8 @@ fn remote_reader_reports_a_reconnect_hint_unless_the_pane_was_stopped() {
     active.0.lock().unwrap().insert(
         "pane".into(),
         Reader {
+            directory: path.clone(),
+            selected: None,
             _stop: stop,
             files: mpsc::channel().0,
         },
@@ -139,6 +141,12 @@ fn filtering_a_live_pane_keeps_discovery_and_resumes_only_selected_files() {
         serde_json::from_str::<serde_json::Value>(&body).unwrap()
     };
     let first = receive();
+    let requests = [HistoryRequest {
+        source: "api.log".into(),
+        anchor: None,
+        inclusive: false,
+    }];
+    assert_eq!(active.history_directory("pane", &requests).unwrap(), root);
     assert_eq!(
         first["status"]["files"],
         serde_json::json!(["api.log", "worker.log"])
@@ -159,6 +167,7 @@ fn filtering_a_live_pane_keeps_discovery_and_resumes_only_selected_files() {
         .set_files("pane", Some(["new.log".to_owned()].into()))
         .unwrap();
     let update = receive();
+    assert!(active.history_directory("pane", &requests).is_err());
     assert_eq!(update["lines"].as_array().unwrap().len(), 1);
     assert_eq!(update["lines"][0]["source"], "new.log");
     assert_eq!(update["lines"][0]["text"], "later");

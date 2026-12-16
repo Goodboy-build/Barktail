@@ -81,15 +81,17 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 - Click **Show selected files only** to the right of **Deselect all** to review checked files in the picker. Click it again to see the full list. This only changes the list in the picker.
 - Type a filename, folder name, or wildcard pattern such as `apis-*.log` to filter the visible logs. New matches start unchecked while you search. **Select matches** and **Deselect matches** affect only matching files. The search stays active when you close the picker. Use **Clear file filter** beside the file count to return to your selected files.
 - Barktail lists hidden files but pauses reading them, so their updates cannot push visible lines out of the pane’s history. When you show a file again, Barktail keeps any retained lines and catches up with up to 100 recent lines from the last 64 KiB.
-- Use **Wrap lines** to switch between wrapped lines and horizontal scrolling. Turn off **Follow latest** to read earlier entries while new ones arrive.
+- Scroll up near the top of the pane to load up to 32 older lines at a time across the selected files that match your search. Keep scrolling to reach the beginning of each file, including lines written while a file was hidden. If the pane is empty, choose **Load older logs**. History is limited to complete lines still in the current files. Barktail doesn’t open rotated archives.
+- **Follow latest** pauses as soon as you scroll up. New lines keep arriving in the background. Click **Follow latest** to scroll smoothly to the newest line and follow incoming updates, or scroll down to catch up a page at a time. With macOS **Reduce Motion** enabled, the button takes you straight to the end. At the bottom, following resumes automatically unless you switched it off manually. Changing the file selection or search returns you to the live view.
+- Use **Wrap lines** to switch between wrapped lines and horizontal scrolling.
 - Use **Log filenames** to show the file as text, show a file icon with the name on hover or focus, or hide the filename column. Text is the default. In narrow panes with **Wrap lines** enabled, filenames appear above their messages.
-- **Clear logs** empties Barktail’s current history while new lines keep streaming. The log files stay on disk.
+- **Clear logs** empties the pane’s in-memory history while new lines keep streaming. You can load the lines again from disk by scrolling up.
 - Hover over a log line and click its clipboard icon to copy the line. Structured entries copy their original JSON.
 - Click an HTTP or HTTPS link in a log message to open it in your default browser.
 
 ### Structured entries
 
-An expanded entry stays open when you filter it out and show it again, even if the filter briefly matches no files. Clearing the pane or letting the entry leave its history removes the expansion.
+An expanded entry stays open when you filter it out and show it again, even if the filter briefly matches no files. **Follow latest** keeps showing new lines while entries are open. Scroll up or switch following off to hold your place while reading. Clearing the pane or letting the entry leave its history removes the expansion.
 
 Click a recognized Google Cloud JSON log row to open its JSON tree and bring its summary into view. You can keep several entries open at once. The summary row and JSON controls stay visible as you scroll through an entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 

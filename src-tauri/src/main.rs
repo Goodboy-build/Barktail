@@ -88,6 +88,7 @@ fn main() {
             commands::open_web_url,
             commands::save_workspace_view,
             commands::start_tail,
+            commands::read_log_history,
             commands::set_tail_files,
             commands::stop_tail
         ])

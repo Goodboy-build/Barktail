@@ -71,6 +71,33 @@ fn streams_using_the_packaged_agent_and_preserves_original_json() {
 }
 
 #[test]
+fn packaged_agent_pages_only_the_requested_log() {
+    let temp = tempdir().unwrap();
+    let directory = temp.path().canonicalize().unwrap();
+    fs::create_dir(directory.join("services")).unwrap();
+    fs::write(directory.join("services/app.log"), "older\nlatest\n").unwrap();
+    fs::write(directory.join("hidden.log"), "ignored\n").unwrap();
+    let mut tail = barktail_reader::tail::Tail::default();
+    tail.set_files(Some(["services/app.log".to_owned()].into()));
+    let (_, mut live) = tail.poll(&directory);
+    let request = Request::History {
+        directory,
+        requests: vec![crate::tail::HistoryRequest {
+            source: "services/app.log".into(),
+            anchor: Some(live.pop().unwrap().position),
+            inclusive: false,
+        }],
+        newer: false,
+    };
+    let page: Vec<barktail_reader::tail::Line> =
+        crate::remote::ssh::local_request(&request).unwrap();
+    assert_eq!(page.len(), 1);
+    assert_eq!(page[0].text, "older");
+    assert_eq!(page[0].position.start, 0);
+    assert_eq!(page[0].position.end, 6);
+}
+
+#[test]
 fn changes_the_packaged_agents_selection_without_restarting_it() {
     let temp = tempdir().unwrap();
     let directory = temp.path().canonicalize().unwrap();

@@ -1,5 +1,5 @@
 use crate::cloud_logging::{self, CloudLogSummary};
-pub(crate) use barktail_reader::tail::{LogPosition, Status};
+pub(crate) use barktail_reader::tail::{history::HistoryRequest, LogPosition, Status};
 use serde::Serialize;
 
 #[cfg_attr(test, derive(ts_rs::TS))]

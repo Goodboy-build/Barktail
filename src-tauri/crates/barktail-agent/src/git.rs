@@ -47,6 +47,19 @@ pub fn respond(request: Request, out: &mut impl Write) -> Result<(), String> {
             })?;
             reply(out, &activity)
         }
+        Request::History {
+            directory,
+            requests,
+            newer,
+        } => {
+            if !directory.is_absolute() {
+                return Err("Expected an absolute path for the log directory.".into());
+            }
+            reply(
+                out,
+                &barktail_reader::tail::history::read(&directory, &requests, newer)?,
+            )
+        }
         Request::Tail { .. } => Err("Invalid Git request.".into()),
     }
 }

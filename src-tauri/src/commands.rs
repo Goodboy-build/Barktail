@@ -7,6 +7,7 @@ use crate::{
     activity, cloud_logging,
     readers::{ActiveTails, TailUpdate},
     remote, repository,
+    tail::{HistoryRequest, Line},
 };
 use barktail_reader::tail::FileSelection;
 use serde::Serialize;
@@ -270,6 +271,32 @@ pub async fn open_web_url(url: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || open_in_browser(&url))
         .await
         .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn read_log_history(
+    pane: String,
+    requests: Vec<HistoryRequest>,
+    newer: bool,
+    active: State<'_, ActiveTails>,
+) -> Result<Vec<Line>, String> {
+    let directory = active.history_directory(&pane, &requests)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let lines = match remote::split(&directory)? {
+            Some((host, path)) => remote::ssh::request(
+                host,
+                &barktail_reader::protocol::Request::History {
+                    directory: path.to_path_buf(),
+                    requests,
+                    newer,
+                },
+            )?,
+            None => barktail_reader::tail::history::read(&directory, &requests, newer)?,
+        };
+        Ok(lines.into_iter().map(Line::from).collect())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

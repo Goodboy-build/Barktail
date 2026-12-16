@@ -2,7 +2,21 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { ExpandedLog } from '../log-row'
 
-import { getLogHeaderScrollOffset, revealInspectedLogs } from '../log-reveal'
+import { atLogBottom, getLogHeaderScrollOffset, revealInspectedLogs } from '../log-reveal'
+
+it('detects a small scroll away from the latest line and tolerates fractional offsets at the bottom', () => {
+  const viewport = {
+    scrollHeight: 3200,
+    clientHeight: 500,
+    scrollTop: 2696
+  }
+
+  expect(atLogBottom(viewport)).toBe(false)
+  viewport.scrollTop = 2699.5
+  expect(atLogBottom(viewport)).toBe(true)
+  viewport.scrollTop = 2700
+  expect(atLogBottom(viewport)).toBe(true)
+})
 
 function expandedLog(): ExpandedLog {
   return {

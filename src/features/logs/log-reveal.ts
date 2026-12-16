@@ -1,5 +1,10 @@
 import type { ExpandedLog } from './log-row'
 
+export function atLogBottom(element: Pick<HTMLElement, 'scrollHeight' | 'clientHeight' | 'scrollTop'>) {
+  // WebKit can report fractional scroll offsets against integer element sizes.
+  return element.scrollHeight - element.clientHeight - element.scrollTop <= 1
+}
+
 export interface PendingLogReveal {
   request: symbol
   reveal: () => void

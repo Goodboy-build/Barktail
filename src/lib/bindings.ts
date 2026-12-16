@@ -22,6 +22,8 @@ export type CloudLogDetail = { message: string, timestamp: string | null, logNam
 
 export type LogPosition = { file: string, start: number, end: number, check: number }
 
+export type HistoryRequest = { source: string, anchor: LogPosition | null, inclusive: boolean }
+
 export type StreamedLogLine = { source: string, text: string, position: LogPosition, cloudEntry?: CloudLogSummary }
 
 export type TailStatus = { 'kind': 'waitingForDirectory' } | { 'kind': 'watching', files: Array<string>, warning: string | null } | { 'kind': 'unavailable', message: string }

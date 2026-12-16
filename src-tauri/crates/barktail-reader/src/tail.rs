@@ -19,6 +19,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+pub mod history;
+
 const READ_BYTES: u64 = 64 * 1024;
 const RECENT_LINES: usize = 100;
 const BATCH_LINES: usize = 3_000;

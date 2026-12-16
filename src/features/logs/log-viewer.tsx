@@ -1,31 +1,52 @@
 import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 
+import type { HistoryDirection, LogHistory } from './log-history'
 import type { LogLine, LogSourceDisplay } from './log-types'
 
 import { createTooltipHandle, Tooltip, TooltipContent } from '@/components/ui/tooltip'
 
-import { type PendingLogReveal, revealInspectedLogs } from './log-reveal'
+import { atLogBottom, type PendingLogReveal, revealInspectedLogs } from './log-reveal'
 import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
 
 interface LogViewerProps {
   lines: LogLine[]
-  firstRetainedLineId: number
-  follow: boolean
+  retainedLines: LogLine[]
+  history: LogHistory | null
+  followRequest: number
+  scrolledUp: boolean
+  onScrolledUpChange: (scrolledUp: boolean) => void
+  onLoadHistory: (direction: HistoryDirection) => void
+  following: boolean
   wrapLines: boolean
   sourceDisplay: LogSourceDisplay
 }
 
-export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourceDisplay }: LogViewerProps) {
+export function LogViewer({
+  lines, retainedLines, history, followRequest, scrolledUp, onScrolledUpChange, onLoadHistory, following, wrapLines, sourceDisplay
+}: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
   const [expanded, setExpanded] = useState(() => new Map<number, ExpandedLog>())
   // Keep the expansion state of filtered-out lines until they age out of the log history.
-  if ([...expanded.keys()].some((id) => id < firstRetainedLineId)) {
-    setExpanded(new Map([...expanded].filter(([id]) => id >= firstRetainedLineId)))
+  if (expanded.size) {
+    const retained = new Set(retainedLines.map((line) => line.id))
+    for (const line of lines) {
+      retained.add(line.id)
+    }
+
+    if ([...expanded.keys()].some((id) => !retained.has(id))) {
+      setExpanded(new Map([...expanded].filter(([id]) => retained.has(id))))
+    }
   }
 
-  const hasExpandedLine = expanded.size > 0 && lines.some((line) => expanded.has(line.id))
   const viewport = useRef<HTMLDivElement>(null)
+  const previousTop = useRef(0)
+  const intent = useRef<HistoryDirection | 'drag' | null>(null)
+  const movingUp = useRef(false)
+  const browsing = history !== null && !history.live
+  const scrollingToLatest = useRef(false)
+  const previousFollowRequest = useRef(followRequest)
+
   const pendingReveals = useRef(new Map<number, PendingLogReveal>())
 
   const measuredWrapLines = useRef(wrapLines)
@@ -73,6 +94,43 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
 
   const isScrolling = list.isScrolling
 
+  // Follow the same state as the toolbar. Expanded entries can stay open
+  // offscreen, and the virtualizer owns the target during a smooth scroll.
+  const followLatest = useEffectEvent(() => {
+    const element = viewport.current
+    if (following && !movingUp.current && !scrollingToLatest.current && element && !atLogBottom(element)) {
+      list.scrollToEnd()
+    }
+  })
+
+  const hasLines = lines.length > 0
+  useLayoutEffect(() => {
+    const element = viewport.current
+    if (!element || !following) {
+      return
+    }
+
+    // Resizing a split can move the bottom without changing the visible row range.
+    const observer = new ResizeObserver(() => followLatest())
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [following, hasLines])
+
+  useLayoutEffect(() => {
+    // WebKit can finish a smooth scroll at the old end after a live append.
+    // User input clears this flag before interrupting the animation.
+    if (!isScrolling && scrollingToLatest.current) {
+      scrollingToLatest.current = false
+      followLatest()
+    }
+  }, [isScrolling])
+
+  useLayoutEffect(() => {
+    // A wrapped row can get its first measurement halfway through a scroll.
+    // Only compensate for height changes entirely above the visible area.
+    list.shouldAdjustScrollPositionOnItemSizeChange = (row, _delta, viewer) => row.end <= (viewer.scrollOffset ?? 0)
+  }, [list])
+
   useLayoutEffect(() => {
     if (isScrolling || measuredWrapLines.current === wrapLines) {
       return
@@ -84,16 +142,76 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
     viewport.current?.querySelectorAll<HTMLElement>('.log-item').forEach(list.measureElement)
   }, [isScrolling, list, wrapLines])
 
-  // Expansion only controls whether to follow the next stream or viewer update.
-  const followLatest = useEffectEvent(() => {
-    if (follow && lines.length > 0 && !hasExpandedLine) {
-      list.scrollToEnd()
-    }
-  })
-
   useLayoutEffect(() => {
-    followLatest()
-  }, [follow, lines, wrapLines, sourceDisplay])
+    const element = viewport.current
+    const requested = previousFollowRequest.current !== followRequest
+    previousFollowRequest.current = followRequest
+    if (!element || browsing || scrolledUp) {
+      scrollingToLatest.current = false
+    } else if (requested) {
+      intent.current = null
+      if (!atLogBottom(element)) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        scrollingToLatest.current = !reduced
+        list.scrollToEnd({ behavior: reduced ? 'auto' : 'smooth' })
+      }
+    } else {
+      followLatest()
+    }
+
+    movingUp.current = false
+    // Virtualizer corrections after a prepend or a filter change are not
+    // user requests to page in the opposite direction.
+    previousTop.current = element?.scrollTop ?? 0
+    if (browsing || !element) {
+      intent.current = null
+    }
+  }, [following, followRequest, lines, wrapLines, sourceDisplay, scrolledUp, browsing, list])
+
+  function navigate(element: HTMLDivElement, direction: HistoryDirection) {
+    const remaining = element.scrollHeight - element.clientHeight - element.scrollTop
+    const threshold = Math.min(256, element.clientHeight / 3)
+    if (direction === 'older') {
+      if (element.scrollTop <= threshold && (!browsing || history.older.size)) {
+        onLoadHistory('older')
+      }
+
+      return
+    }
+
+    if (!browsing || remaining > threshold) {
+      return
+    }
+
+    const hasArrivals = (retainedLines.at(-1)?.id ?? -1) > history.liveId
+    if (history.newer.size || hasArrivals || atLogBottom(element)) {
+      onLoadHistory('newer')
+    }
+  }
+
+  function interruptFollowScroll(element: HTMLDivElement) {
+    if (scrollingToLatest.current) {
+      scrollingToLatest.current = false
+      list.cancelScroll()
+      // WebKit can continue its native animation after the virtualizer lets go.
+      element.scrollTo({
+        top: element.scrollTop,
+        behavior: 'instant'
+      })
+
+      if (!atLogBottom(element)) {
+        onScrolledUpChange(true)
+      }
+    }
+  }
+
+  function startScroll(element: HTMLDivElement, direction: HistoryDirection) {
+    interruptFollowScroll(element)
+    intent.current = direction
+    // Block a live append between the first wheel/key event and the actual scroll.
+    movingUp.current = direction === 'older' && element.scrollHeight > element.clientHeight
+    navigate(element, direction)
+  }
 
   useLayoutEffect(() => {
     revealInspectedLogs(pendingReveals.current, expanded)
@@ -112,6 +230,50 @@ export function LogViewer({ lines, firstRetainedLineId, follow, wrapLines, sourc
       ref={viewport}
       tabIndex={0}
       aria-label='Log output'
+      onScroll={(event) => {
+        const element = event.currentTarget
+        const previous = previousTop.current
+        previousTop.current = element.scrollTop
+        movingUp.current = false
+        if (scrollingToLatest.current) {
+          scrollingToLatest.current = !atLogBottom(element)
+          return
+        }
+
+        if (element.scrollTop === previous) {
+          return
+        }
+
+        const direction = element.scrollTop < previous ? 'older' : 'newer'
+        const away = !atLogBottom(element)
+        if (!browsing && away !== scrolledUp && (!away || direction === 'older')) {
+          onScrolledUpChange(away)
+        }
+
+        if (intent.current === direction || intent.current === 'drag') {
+          navigate(element, direction)
+        }
+      }}
+      onPointerDown={(event) => {
+        interruptFollowScroll(event.currentTarget)
+        intent.current = 'drag'
+      }}
+      onPointerUp={() => {
+        intent.current = null
+      }}
+      onWheel={(event) => {
+        // A short preview can fit entirely in the viewport and never scroll.
+        if (event.deltaY !== 0) {
+          startScroll(event.currentTarget, event.deltaY < 0 ? 'older' : 'newer')
+        }
+      }}
+      onKeyDown={(event) => {
+        if (['Home', 'PageUp', 'ArrowUp'].includes(event.key)) {
+          startScroll(event.currentTarget, 'older')
+        } else if (['End', 'PageDown', 'ArrowDown'].includes(event.key)) {
+          startScroll(event.currentTarget, 'newer')
+        }
+      }}
     >
       <div
         className='log-rows'

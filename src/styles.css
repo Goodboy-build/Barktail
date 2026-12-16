@@ -132,6 +132,8 @@
     container-name: logs;
     container-type: size;
     overflow-anchor: none;
+    /* A page can extend either edge during a trackpad gesture. */
+    overscroll-behavior-y: none;
   }
 
   .log-rows {

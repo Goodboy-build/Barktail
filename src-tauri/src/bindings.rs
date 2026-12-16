@@ -20,6 +20,7 @@ fn typescript_contracts() {
         crate::cloud_logging::CloudLogSummary::decl(&config),
         crate::cloud_logging::CloudLogDetails::decl(&config),
         crate::tail::LogPosition::decl(&config),
+        crate::tail::HistoryRequest::decl(&config),
         crate::tail::Line::decl(&config),
         crate::tail::Status::decl(&config),
         crate::readers::TailUpdate::decl(&config),

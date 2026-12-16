@@ -1,6 +1,6 @@
 use crate::{
     remote,
-    tail::{Line, Status},
+    tail::{HistoryRequest, Line, Status},
 };
 use barktail_reader::tail::{poll_delay, FileSelection, Tail};
 use serde::Serialize;
@@ -19,6 +19,8 @@ use tauri::ipc::Channel;
 pub struct ActiveTails(Mutex<HashMap<String, Reader>>);
 
 struct Reader {
+    directory: PathBuf,
+    selected: FileSelection,
     _stop: Sender<()>,
     files: Sender<FileSelection>,
 }
@@ -35,6 +37,8 @@ impl ActiveTails {
         let (files, changes) = mpsc::channel();
         let mut active = self.0.lock().map_err(|error| error.to_string())?;
         let reader = Reader {
+            directory: directory.clone(),
+            selected: selected.clone(),
             _stop: stop,
             files,
         };
@@ -48,9 +52,28 @@ impl ActiveTails {
         Ok(())
     }
 
+    pub fn history_directory(
+        &self,
+        pane: &str,
+        requests: &[HistoryRequest],
+    ) -> Result<PathBuf, String> {
+        let active = self.0.lock().map_err(|error| error.to_string())?;
+        let reader = active.get(pane).ok_or("The log pane was closed.")?;
+        if let Some(selected) = &reader.selected {
+            if requests
+                .iter()
+                .any(|request| !selected.contains(&request.source))
+            {
+                return Err("The file selection changed.".into());
+            }
+        }
+        Ok(reader.directory.clone())
+    }
+
     pub fn set_files(&self, pane: &str, selected: FileSelection) -> Result<(), String> {
         let mut active = self.0.lock().map_err(|error| error.to_string())?;
         if let Some(reader) = active.get_mut(pane) {
+            reader.selected = selected.clone();
             // A disconnected SSH pane can still filter its retained history.
             let _ = reader.files.send(selected);
         }

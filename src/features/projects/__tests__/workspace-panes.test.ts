@@ -378,6 +378,177 @@ test('legacy hidden files use the first scan even when multiple updates precede 
   })
 })
 
+test('scrolling pauses one pane before any history fetch without changing the saved preference', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  await readers.start('b', '/one')
+  const { a, b } = readers.getSnapshot()
+  const stream = a!
+  const send = channels.get('a')!
+  send(batch('first'))
+  invoke.mockClear()
+  stream.setScrolledUp(true)
+  send(batch('second'))
+  expect(stream.feed.getSnapshot().scrolledUp).toBe(true)
+  expect(stream.feed.getSnapshot().history).toBeNull()
+  expect(b!.feed.getSnapshot().scrolledUp).toBe(false)
+  expect(stream.worktree.viewer.follow).toBe(true)
+
+  stream.setScrolledUp(false)
+  expect(stream.feed.getSnapshot().scrolledUp).toBe(false)
+  expect(stream.feed.getSnapshot().followRequest).toBe(0)
+  stream.setScrolledUp(true)
+  stream.returnToLive()
+  expect(stream.feed.getSnapshot().scrolledUp).toBe(false)
+  expect(stream.feed.getSnapshot().followRequest).toBe(1)
+  expect(stream.feed.getSnapshot().lines.map((line) => line.text)).toEqual(['first', 'second'])
+  expect(invoke).not.toHaveBeenCalled()
+})
+
+test('one history request per pane keeps a stable snapshot during live updates', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const send = channels.get('a')!
+  const first = scan('api.log', 'worker.log')
+  first.lines[0].position = position('api.log', 10)
+  send(first)
+  await readers.updateViewer('a', {
+    kind: 'toggleFile',
+    name: 'worker.log'
+  })
+
+  const stream = readers.getSnapshot().a!
+  const before = stream.feed.getSnapshot().lines[0]
+  const result = deferred<TailUpdate['lines']>()
+  invoke.mockClear().mockReturnValueOnce(result.promise)
+  stream.setScrolledUp(true)
+  const loading = stream.loadHistory('older')
+  expect(stream.feed.getSnapshot().scrolledUp).toBe(false)
+  stream.setScrolledUp(true)
+  expect(stream.feed.getSnapshot().scrolledUp).toBe(false)
+  await stream.loadHistory('older')
+  expect(invoke).toHaveBeenCalledTimes(1)
+  expect(invoke).toHaveBeenCalledWith('read_log_history', {
+    pane: 'a',
+    newer: false,
+    requests: [{
+      source: 'api.log',
+      anchor: before.position,
+      inclusive: false
+    }]
+  })
+
+  const latest = scan('api.log')
+  latest.lines[0].position = position('api.log', 20)
+  send(latest)
+  result.resolve(scan('api.log').lines)
+  await loading
+  const { history, lines } = stream.feed.getSnapshot()
+  expect(history?.lines).toHaveLength(2)
+  expect(history?.lines[1]).toBe(before)
+  expect(history?.older.size).toBe(0)
+  expect(lines).toHaveLength(3)
+  stream.returnToLive()
+  const resumed = stream.feed.getSnapshot().history
+  expect(resumed?.live).toBe(true)
+  expect(resumed?.lines).toEqual([...history!.lines, lines[2]])
+  expect(resumed?.lines[1]).toBe(before)
+  expect(stream.feed.getSnapshot().lines).toBe(lines)
+})
+
+test('scrolling down catches up in small pages and resumes live updates without swapping the window', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const send = channels.get('a')!
+  const stream = readers.getSnapshot().a!
+  const all = batch(...Array.from({ length: 104 }, (_, index) => String(index)))
+  send({
+    ...all,
+    lines: all.lines.slice(30, 32)
+  })
+
+  const original = stream.feed.getSnapshot().lines[0]
+  invoke.mockClear().mockResolvedValueOnce(all.lines.slice(0, 30))
+  await stream.loadHistory('older')
+  const reading = stream.feed.getSnapshot().history!.lines
+  expect(reading[30]).toBe(original)
+  send({
+    ...all,
+    lines: all.lines.slice(32, 103)
+  })
+
+  expect(stream.feed.getSnapshot().history!.lines).toBe(reading)
+
+  for (const length of [64, 96, 103]) {
+    await stream.loadHistory('newer')
+    const { history } = stream.feed.getSnapshot()
+    expect(history!.live).toBe(false)
+    expect(history!.lines).toHaveLength(length)
+    expect(history!.lines[30]).toBe(original)
+  }
+
+  const before = stream.feed.getSnapshot().history!.lines
+  await stream.loadHistory('newer')
+  expect(stream.feed.getSnapshot().history!.live).toBe(true)
+  expect(stream.feed.getSnapshot().followRequest).toBe(0)
+  expect(stream.feed.getSnapshot().history!.lines).toBe(before)
+  send({
+    ...all,
+    lines: all.lines.slice(103)
+  })
+
+  expect(stream.feed.getSnapshot().history!.lines.map((line) => line.text)).toEqual(all.lines.map((line) => line.text))
+  expect(invoke).toHaveBeenCalledTimes(1)
+})
+
+test('an empty history response leaves the first live line visible', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const send = channels.get('a')!
+  send(batch())
+  const stream = readers.getSnapshot().a!
+  const result = deferred<TailUpdate['lines']>()
+  invoke.mockReturnValueOnce(result.promise)
+  const loading = stream.loadHistory('older')
+  await Promise.resolve()
+  send(batch('first line'))
+  result.resolve([])
+  await loading
+
+  const { history, lines } = stream.feed.getSnapshot()
+  expect(history).toBeNull()
+  expect(lines.map((line) => line.text)).toEqual(['first line'])
+})
+
+test.each(['clear', 'search', 'replace', 'live'])('ignores a pending history page after %s', async (action) => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const first = scan('api.log')
+  first.lines[0].position = position('api.log', 10)
+  channels.get('a')!(first)
+  const stream = readers.getSnapshot().a!
+  const result = deferred<TailUpdate['lines']>()
+  invoke.mockReturnValueOnce(result.promise)
+  const loading = stream.loadHistory('older')
+  await Promise.resolve()
+  if (action === 'clear') {
+    readers.clear('a')
+  } else if (action === 'search') {
+    stream.setFilter({
+      query: 'other',
+      files: new Set(['api.log'])
+    })
+  } else if (action === 'replace') {
+    await readers.start('a', '/two')
+  } else {
+    stream.returnToLive()
+  }
+
+  result.resolve(scan('api.log').lines)
+  await loading
+  expect(readers.getSnapshot().a!.feed.getSnapshot().history).toBeNull()
+})
+
 function workspace(view: WorkspaceView): SavedWorkspace {
   return {
     view,

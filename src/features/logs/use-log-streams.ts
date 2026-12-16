@@ -2,13 +2,16 @@ import { useState, useSyncExternalStore } from 'react'
 import { Channel, invoke } from '@tauri-apps/api/core'
 
 import type { LogLine, LogPaneId, TailStatus, TailUpdate, ViewerAction, ViewerChange, ViewerSettings, Worktree } from './log-types'
+import type { StreamedLogLine } from '@/lib/bindings'
 
 import { createStore } from '@/lib/store'
 
 import { activeLogFiles, type LogFileSearch } from './log-file-search'
 import { changeFileSelection, restoreFileSelection } from './log-file-selection'
+import {
+  HISTORY_LIMIT, HISTORY_SOURCES, type HistoryDirection, type LogHistory, mergeHistory, nextLivePage, resumeLive, startHistory
+} from './log-history'
 
-const HISTORY_LIMIT = 3_000
 const ANIMATED_LINES_PER_UPDATE = 12
 
 function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { status, lines }: Feed): ViewerChange {
@@ -58,6 +61,9 @@ function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): Viewer
 type Feed = {
   status: TailStatus | null
   lines: LogLine[]
+  history: LogHistory | null
+  scrolledUp: boolean
+  followRequest: number
   filter: LogFileSearch
   selection: ReadonlySet<string> | null
 }
@@ -72,6 +78,9 @@ export type Stream = {
   ready: boolean
   feed: ReturnType<typeof createStore<Feed>>
   setFilter: (filter: LogFileSearch) => void
+  setScrolledUp: (scrolledUp: boolean) => void
+  loadHistory: (direction: HistoryDirection) => Promise<void>
+  returnToLive: () => void
   filesByDirectory: ReadonlyMap<string, Pick<ViewerSettings, 'selectedFiles' | 'disabledFiles'>>
 }
 
@@ -86,6 +95,8 @@ function applyFilter({ feed, worktree }: Stream, filter: LogFileSearch) {
   const selection = activeLogFiles(worktree.viewer, filter)
   feed.set({
     ...feed.getSnapshot(),
+    history: null,
+    scrolledUp: false,
     filter,
     selection
   })
@@ -150,12 +161,99 @@ export function createLogReaders() {
     })
   }
 
+  async function loadHistory(pane: LogPaneId, feed: Stream['feed'], direction: HistoryDirection) {
+    const snapshot = feed.getSnapshot()
+    if (snapshot.history?.loading || snapshot.status?.kind !== 'watching' || streams.getSnapshot()[pane]?.feed !== feed) {
+      return
+    }
+
+    let history = snapshot.history
+    if (!history || history.live) {
+      if (direction === 'newer') {
+        return
+      }
+
+      history = startHistory(snapshot.status.files, snapshot.selection, snapshot.lines, history?.lines)
+    }
+
+    if (direction === 'newer') {
+      const next = nextLivePage(history, snapshot.lines)
+      if (next.lines !== history.lines || next.live) {
+        feed.set({
+          ...snapshot,
+          history: next
+        })
+
+        return
+      }
+
+      history = next
+    }
+
+    if (!history[direction].size) {
+      return
+    }
+
+    const loading = {
+      ...history,
+      loading: direction,
+      error: null
+    }
+
+    feed.set({
+      ...snapshot,
+      scrolledUp: false,
+      history: loading
+    })
+
+    // Do not block reader changes on disk or SSH. A clear, a new selection,
+    // or a replaced reader invalidates the response, but live appends do not.
+    const current = () => streams.getSnapshot()[pane]?.feed === feed && feed.getSnapshot().history === loading
+    try {
+      await pending.get(pane)
+      while (current() && history[direction].size) {
+        const requests = [...history[direction].values()].slice(0, HISTORY_SOURCES)
+        const records = await invoke<StreamedLogLine[]>('read_log_history', {
+          pane,
+          requests,
+          newer: direction === 'newer'
+        })
+
+        if (!current()) {
+          return
+        }
+
+        history = mergeHistory(history, direction, requests, records, () => nextId++)
+        if (records.length) {
+          break
+        }
+      }
+    } catch (error) {
+      history = {
+        ...history,
+        error: String(error)
+      }
+    }
+
+    if (current()) {
+      feed.set({
+        ...feed.getSnapshot(),
+        // An empty file may receive its first line during the disk read.
+        // Don't leave a blank history view covering that live output.
+        history: history.lines.length || history.error ? history : null
+      })
+    }
+  }
+
   async function startReader(pane: LogPaneId, folder: string, { saved, restart }: ReaderStart) {
     // The channel may deliver batches before start_tail resolves. Buffer them
     // directly in the new bounded feed, which has no subscribers yet.
     const feed = createStore<Feed>({
       status: null,
       lines: [],
+      history: null,
+      scrolledUp: false,
+      followRequest: 0,
       filter: noSearch,
       selection: null
     })
@@ -184,9 +282,18 @@ export function createLogReaders() {
       }))
 
       receivedLines ||= incoming.length > 0
+      // Reaching the bottom by scrolling keeps the older pages in place.
+      // Only an explicit jump to live should replace the visible window.
+      const history = previous.history
       feed.set({
         ...previous,
         status: update.status,
+        history: history?.live && incoming.length
+          ? {
+            ...history,
+            lines: history.lines.concat(incoming).slice(-HISTORY_LIMIT)
+          }
+          : history,
         lines: incoming.length ? previous.lines.concat(incoming).slice(-HISTORY_LIMIT) : previous.lines
       })
 
@@ -260,6 +367,26 @@ export function createLogReaders() {
       filesByDirectory,
       ready: feed.getSnapshot().status !== null,
       feed,
+      setScrolledUp(scrolledUp) {
+        // Scrolling only pauses this pane. Leave its saved follow preference alone.
+        const snapshot = feed.getSnapshot()
+        if (snapshot.scrolledUp !== scrolledUp && (!snapshot.history || snapshot.history.live)) {
+          feed.set({
+            ...snapshot,
+            scrolledUp
+          })
+        }
+      },
+      loadHistory: (direction) => loadHistory(pane, feed, direction),
+      returnToLive() {
+        const snapshot = feed.getSnapshot()
+        feed.set({
+          ...snapshot,
+          scrolledUp: false,
+          followRequest: snapshot.followRequest + 1,
+          history: resumeLive(snapshot.history, snapshot.lines)
+        })
+      },
       setFilter(filter) {
         const current = streams.getSnapshot()[pane]
         if (current?.feed === feed) {
@@ -364,6 +491,8 @@ export function createLogReaders() {
     if (feed) {
       feed.set({
         ...feed.getSnapshot(),
+        history: null,
+        scrolledUp: false,
         lines: []
       })
     }
