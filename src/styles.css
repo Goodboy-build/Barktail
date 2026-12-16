@@ -77,7 +77,7 @@
     min-height: 36px;
     border: 2px solid transparent;
     border-radius: 9999px;
-    background: var(--popover-border) padding-box;
+    background: var(--input) padding-box;
   }
 }
 
@@ -107,6 +107,11 @@
 
     &[data-active='false'] {
       @apply opacity-60;
+
+      /* Keep the scroll thumb visible when the entire pane is dimmed. */
+      .log-viewport::-webkit-scrollbar-thumb {
+        background-color: var(--muted-foreground);
+      }
     }
   }
 
