@@ -200,6 +200,32 @@ test('a late burst from a hidden source cannot evict visible history', async () 
   expect(feed.getSnapshot().lines.map((line) => line.text)).toEqual(['still here'])
 })
 
+test('a rejected search preserves the last accepted filter and keeps live updates usable', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const send = channels.get('a')!
+  const files = ['api.log', 'worker.log']
+  send(scan(...files))
+  const { feed, setFilter } = readers.getSnapshot().a!
+  function search(query: string) {
+    const { filter, lines } = feed.getSnapshot()
+    setFilter(updateLogFileSearch(filter, query, files, lines, null))
+  }
+
+  search('api')
+  await vi.waitFor(() => expect(readers.isPending('a')).toBe(false))
+  invoke.mockRejectedValueOnce('Selection exceeds the SSH request limit')
+  search('*')
+  await vi.waitFor(() => expect(feed.getSnapshot().filterError).toContain('SSH request limit'))
+  expect(feed.getSnapshot().filter.query).toBe('api')
+  expect(feed.getSnapshot().status?.kind).toBe('watching')
+  readers.clear('a')
+  send(scan(...files))
+  expect(feed.getSnapshot().lines.map((line) => line.source)).toEqual(['api.log'])
+  search('')
+  expect(feed.getSnapshot().filterError).toBeUndefined()
+})
+
 test('filename searches narrow the live reader and clearing them restores the checked files', async () => {
   const readers = createLogReaders()
   await readers.start('a', '/one')

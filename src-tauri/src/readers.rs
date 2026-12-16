@@ -33,6 +33,7 @@ impl ActiveTails {
         updates: Channel<TailUpdate>,
         selected: FileSelection,
     ) -> Result<(), String> {
+        remote::tail::validate_selection(&directory, &selected)?;
         let (stop, cancelled) = mpsc::channel();
         let (files, changes) = mpsc::channel();
         let mut active = self.0.lock().map_err(|error| error.to_string())?;
@@ -73,6 +74,7 @@ impl ActiveTails {
     pub fn set_files(&self, pane: &str, selected: FileSelection) -> Result<(), String> {
         let mut active = self.0.lock().map_err(|error| error.to_string())?;
         if let Some(reader) = active.get_mut(pane) {
+            remote::tail::validate_selection(&reader.directory, &selected)?;
             reader.selected = selected.clone();
             // A disconnected SSH pane can still filter its retained history.
             let _ = reader.files.send(selected);

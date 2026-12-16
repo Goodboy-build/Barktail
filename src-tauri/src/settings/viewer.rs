@@ -1,4 +1,5 @@
 use super::SettingsStore;
+use crate::remote::tail::validate_selection;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::PathBuf};
 
@@ -135,7 +136,7 @@ impl SettingsStore {
                 .viewers
                 .entry(root)
                 .or_default()
-                .entry(log_directory)
+                .entry(log_directory.clone())
                 .or_default();
             match change {
                 ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
@@ -146,6 +147,9 @@ impl SettingsStore {
                     changed,
                     available,
                 } => {
+                    // Reject the pane's snapshot before saving anything. The
+                    // merged default can be larger and must also be restorable.
+                    validate_selection(&log_directory, &selected)?;
                     viewer.selected_files = if let Some(changed) = changed {
                         let mut latest = viewer.selected_files.take().unwrap_or_else(|| {
                             available
@@ -162,7 +166,12 @@ impl SettingsStore {
                         }
                         // Checking the last file in one pane must not re-enable
                         // files that another pane hid in the meantime.
-                        (selected.is_some() || !available.is_subset(&latest)).then_some(latest)
+                        let merged =
+                            (selected.is_some() || !available.is_subset(&latest)).then_some(latest);
+                        if merged != selected {
+                            validate_selection(&log_directory, &merged)?;
+                        }
+                        merged
                     } else {
                         selected
                     };

@@ -379,6 +379,32 @@ fn file_edits_merge_with_other_panes_without_overwriting_their_defaults() {
 }
 
 #[test]
+fn oversized_merged_ssh_selection_is_not_persisted() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let repo = Path::new("ssh://devbox/project/.git");
+    let root = Path::new("ssh://devbox/project");
+    store.add_project(repo, "project", Some("dev")).unwrap();
+    let (logs, _) = store.worktree_settings(repo, root).unwrap();
+    let save = |name: &str| {
+        let files = BTreeSet::from([name.repeat(barktail_reader::protocol::MAX_REQUEST_BYTES / 2)]);
+        store.update_viewer(
+            root.to_owned(),
+            logs.clone(),
+            ViewerChange::Files {
+                selected: Some(files.clone()),
+                changed: Some(files),
+                available: BTreeSet::new(),
+            },
+        )
+    };
+    let first = save("a").unwrap();
+    assert!(save("b").is_err());
+    let (_, saved) = store.worktree_settings(repo, root).unwrap();
+    assert_eq!(saved.selected_files, first.selected_files);
+}
+
+#[test]
 fn selecting_none_and_selecting_all_replace_legacy_file_filters() {
     let temp = tempdir().unwrap();
     let store = SettingsStore::new(temp.path().to_owned());

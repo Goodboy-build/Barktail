@@ -3,6 +3,21 @@ use barktail_reader::protocol::{Frame, Request};
 use barktail_reader::tail::FileSelection;
 use std::{path::Path, sync::mpsc::Receiver};
 
+pub(crate) fn validate_selection(directory: &Path, selected: &FileSelection) -> Result<(), String> {
+    let Some((_, path)) = super::split(directory)? else {
+        return Ok(());
+    };
+    // The full startup request includes the directory and JSON escaping. If
+    // it fits, so does a selection-only update on the running connection.
+    let request = Request::Tail {
+        directory: path.to_owned(),
+        selected: selected.clone(),
+    };
+    super::ssh::encode_request(&request)
+        .map(|_| ())
+        .map_err(|error| format!("{error} Choose fewer log files or select all files."))
+}
+
 pub(crate) fn stream(
     host: &str,
     directory: &Path,

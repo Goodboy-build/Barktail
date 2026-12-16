@@ -72,7 +72,7 @@ interface WorktreeLogPanelProps {
 
 export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
   const { worktree, feed, setFilter } = stream
-  const { status, lines, filter, selection, history, scrolledUp, followRequest } = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot)
+  const { status, lines, filter, filterError, selection, history, scrolledUp, followRequest } = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot)
   const browsing = history && !history.live ? history : null
   const paused = scrolledUp || !!browsing
   const following = worktree.viewer.follow && !paused
@@ -121,7 +121,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
     })
   }
 
-  let warning = browsing?.error
+  let warning = browsing?.error ?? filterError ?? null
   if (!warning) {
     if (status?.kind === 'watching') {
       warning = status.warning

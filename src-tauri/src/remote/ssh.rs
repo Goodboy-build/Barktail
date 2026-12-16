@@ -147,7 +147,7 @@ fn ssh_exchange(
     )
 }
 
-fn encode_request(input: &impl Serialize) -> Result<Vec<u8>, String> {
+pub(super) fn encode_request(input: &impl Serialize) -> Result<Vec<u8>, String> {
     let mut payload = serde_json::to_vec(input)
         .map_err(|error| format!("Could not encode the SSH request. {error}"))?;
     if payload.len() > MAX_REQUEST_BYTES {

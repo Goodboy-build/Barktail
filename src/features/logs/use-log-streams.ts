@@ -72,6 +72,7 @@ type Feed = {
   scrolledUp: boolean
   followRequest: number
   filter: LogFileSearch
+  filterError?: string
   selection: ReadonlySet<string> | null
 }
 
@@ -98,13 +99,14 @@ type ReaderStart = {
   restart?: Stream
 }
 
-function applyFilter({ feed, worktree }: Stream, filter: LogFileSearch) {
+function applyFilter({ feed, worktree }: Stream, filter: LogFileSearch, filterError?: string) {
   const selection = activeLogFiles(worktree.viewer, filter)
   feed.set({
     ...feed.getSnapshot(),
     history: null,
     scrolledUp: false,
     filter,
+    filterError,
     selection
   })
 
@@ -121,6 +123,7 @@ function setTailFiles(pane: LogPaneId, selection: ReadonlySet<string> | null) {
 export function createLogReaders() {
   const streams = createStore<Streams>({})
   const pending = new Map<LogPaneId, Promise<void>>()
+  const acceptedFilters = new WeakMap<Stream['feed'], LogFileSearch>()
   let nextId = 0
 
   // Native starts replace the reader for a pane when they finish. Serialize
@@ -156,15 +159,17 @@ export function createLogReaders() {
         return
       }
 
-      await setTailFiles(pane, selection)
-    }).catch((error) => {
-      feed.set({
-        ...feed.getSnapshot(),
-        status: {
-          kind: 'unavailable',
-          message: String(error)
+      try {
+        await setTailFiles(pane, selection)
+        acceptedFilters.set(feed, filter)
+      } catch (error) {
+        // A rejected search leaves the previous reader running. Roll back
+        // only if a newer query hasn't superseded this one while we waited.
+        const current = streams.getSnapshot()[pane]
+        if (current?.feed === feed && feed.getSnapshot().filter === filter) {
+          applyFilter(current, acceptedFilters.get(feed) ?? noSearch, String(error))
         }
-      })
+      }
     })
   }
 
@@ -487,8 +492,10 @@ export function createLogReaders() {
 
       replace(pane, next)
       if (change.kind === 'files') {
-        const selection = applyFilter(next, next.feed.getSnapshot().filter)
+        const { filter } = next.feed.getSnapshot()
+        const selection = applyFilter(next, filter)
         await setTailFiles(pane, selection)
+        acceptedFilters.set(next.feed, filter)
       }
     })
   }

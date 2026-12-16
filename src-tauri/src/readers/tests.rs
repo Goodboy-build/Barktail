@@ -89,6 +89,41 @@ fn large_panes_leave_descriptors_for_settings_and_ssh() {
 }
 
 #[test]
+fn oversized_remote_filters_preserve_the_active_reader_and_its_selection() {
+    let active = ActiveTails::default();
+    let directory = PathBuf::from("ssh://devbox/srv/project/logs");
+    let (stop, _cancelled) = mpsc::channel();
+    let (files, changes) = mpsc::channel();
+    let selected = Some(["api.log".to_owned()].into());
+    active.0.lock().unwrap().insert(
+        "first".into(),
+        Reader {
+            directory: directory.clone(),
+            selected: selected.clone(),
+            _stop: stop,
+            files,
+        },
+    );
+
+    // Escaping doubles the encoded size. The update by itself still fits,
+    // but sending the directory on the next launch would exceed the limit.
+    let too_large: FileSelection = Some(["\"".repeat(MAX_REQUEST_BYTES / 2 - 8)].into());
+    assert!(serde_json::to_vec(&too_large).unwrap().len() < MAX_REQUEST_BYTES);
+    assert!(remote::tail::validate_selection(Path::new("/local/logs"), &too_large).is_ok());
+    assert!(active
+        .set_files("first", too_large.clone())
+        .unwrap_err()
+        .contains("SSH request exceeds"));
+    assert!(active
+        .start("first".into(), directory, updates().0, too_large)
+        .is_err());
+    assert_eq!(active.0.lock().unwrap()["first"].selected, selected);
+    assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+    active.set_files("first", None).unwrap();
+    assert_eq!(changes.try_recv(), Ok(None));
+}
+
+#[test]
 fn remote_reader_reports_a_reconnect_hint_unless_the_pane_was_stopped() {
     // Fail request encoding deterministically, before any SSH process starts.
     let path = PathBuf::from(format!("ssh://build/{}", "a".repeat(MAX_REQUEST_BYTES)));
