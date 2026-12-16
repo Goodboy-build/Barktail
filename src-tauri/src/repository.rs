@@ -12,7 +12,14 @@ pub fn list(common_dir: &Path) -> Result<WorktreeList, String> {
 }
 
 pub fn restore(common_dir: PathBuf, name: String) -> Repository {
-    let (listing, unavailable) = match list(&common_dir) {
+    // The UI lists saved SSH projects independently once local panes are usable.
+    // An unreachable host must not occupy a Git worker or hold up load_workspace.
+    let restored = match remote::split(&common_dir) {
+        Ok(Some(_)) => Ok(WorktreeList::default()),
+        Ok(None) => barktail_reader::repository::list(&common_dir),
+        Err(error) => Err(error),
+    };
+    let (listing, unavailable) = match restored {
         Ok(listing) => (listing, None),
         Err(error) => (WorktreeList::default(), Some(error)),
     };

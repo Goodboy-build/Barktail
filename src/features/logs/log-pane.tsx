@@ -82,6 +82,15 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
         onClear={() => workspace.clearPane(pane)}
       />
     )
+  } else if (!hasWorktrees && repositories.some((project) => project.restoring)) {
+    content = (
+      <div className='viewer'>
+        <p
+          className='log-empty'
+          role='status'
+        >Connecting to saved SSH projects…</p>
+      </div>
+    )
   } else if (split) {
     content = (
       <div className='viewer'>

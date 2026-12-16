@@ -368,6 +368,130 @@ test('restores valid panes and leaves unavailable selections empty', async () =>
   expect(restorableView(input).panes.first).toBeNull()
 })
 
+function savedSplit() {
+  const remote = {
+    ...checkout('ssh://devbox/src/demo'),
+    commonDir: 'ssh://devbox/src/demo/.git'
+  }
+
+  remote.viewer.follow = false
+  const input = workspace({
+    layout: {
+      kind: 'split',
+      direction: 'side-by-side',
+      id: 'split',
+      percent: 50,
+      first: {
+        kind: 'pane',
+        id: 'local'
+      },
+      second: {
+        kind: 'pane',
+        id: 'remote'
+      }
+    },
+    activePane: 'remote',
+    panes: {
+      local: checkout('/one'),
+      remote
+    }
+  })
+
+  const project = {
+    ...input.repositories[0],
+    commonDir: remote.commonDir,
+    initialRoot: null,
+    worktrees: [{
+      ...input.repositories[0].worktrees[0],
+      root: remote.root
+    }]
+  }
+
+  const pending = {
+    ...project,
+    worktrees: [],
+    restoring: true
+  }
+
+  input.repositories.push(pending)
+
+  return {
+    input,
+    project,
+    remote
+  }
+}
+
+test('opens local panes first and preserves pending SSH selections across layout saves', async () => {
+  const { input, project, remote } = savedSplit()
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  await panes.restore(input)
+  expect(readers.getSnapshot().local?.worktree.root).toBe('/one')
+  expect(readers.getSnapshot().remote).toBeUndefined()
+  expect(invoke).toHaveBeenCalledTimes(1)
+  await panes.activate('local')
+  expect(saved.panes.remote).toEqual(remote)
+
+  const incoming = deferred<Worktree>()
+  invoke.mockReturnValueOnce(incoming.promise)
+  const connecting = panes.restoreRemote(project)
+  await panes.resize('split', 60)
+  expect(saved.panes.remote).toEqual(remote)
+  incoming.resolve({
+    ...remote,
+    viewer: {
+      ...remote.viewer,
+      follow: true
+    }
+  })
+
+  await connecting
+  expect(readers.getSnapshot().remote?.worktree.viewer.follow).toBe(false)
+  expect(panes.getSnapshot().activePane).toBe('local')
+})
+
+test('opens the first available SSH checkout when there is no saved layout or local fallback', async () => {
+  const { input, project, remote } = savedSplit()
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  await panes.restore({
+    ...input,
+    view: null,
+    repositories: input.repositories.slice(1)
+  })
+
+  expect(invoke).not.toHaveBeenCalled()
+  await panes.restoreRemote(project)
+  expect(readers.getSnapshot().first?.worktree.root).toBe(remote.root)
+})
+
+test('a delayed SSH listing cannot replace a new selection or reopen a closed pane', async () => {
+  const { input, project } = savedSplit()
+  for (const action of ['select', 'close', 'remove', 'missing']) {
+    const readers = createLogReaders()
+    const panes = createWorkspacePanes(readers)
+    await panes.restore(input)
+    if (action === 'select') {
+      await panes.select('remote', '/one')
+    } else if (action === 'close') {
+      await panes.close('remote')
+    } else if (action === 'remove') {
+      panes.forgetRemote(project.commonDir)
+    } else {
+      await panes.restoreRemote({
+        ...project,
+        worktrees: []
+      })
+    }
+
+    invoke.mockClear()
+    await panes.restoreRemote(project)
+    expect(invoke).not.toHaveBeenCalled()
+    expect(readers.getSnapshot().remote?.worktree.root).toBe(action === 'select' ? '/one' : undefined)
+  }
+})
+
 test('saves successful restarts and keeps the previous reader when another pane fails', async () => {
   const readers = createLogReaders()
   const panes = createWorkspacePanes(readers)

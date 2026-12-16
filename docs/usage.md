@@ -32,9 +32,11 @@ The agent runs as your SSH user for the duration of a request or live log stream
 2. Click **Add via SSH…** on the empty screen. In the sidebar, first choose **Remote via SSH** from the arrow menu, then click **Add via SSH…**. Enter the same SSH destination. Leave **Remote folder** blank and choose **Browse** to start in your remote home directory, or enter a path such as `~/src/my-app` or `/srv/my-app`.
 3. Choose **Add repository**. Barktail opens that checkout and lists the repository’s other worktrees under the SSH destination in the sidebar. Select another worktree or open it in a split alongside local logs.
 
-Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host and status. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
+Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host and status. Grey means Barktail is connecting. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
 
-Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. It reconnects to saved projects at launch. If a device is offline, choose **Refresh worktrees** when it’s available again. Select the worktree again to restart a disconnected log stream.
+Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
+
+If a device is offline, choose **Refresh worktrees** when it’s available again. Select the worktree again to restart a disconnected log stream.
 
 If you see **No route to host** for a nearby device, check the network or VPN connection. macOS can [allow Terminal to connect independently of Barktail](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Check **System Settings → Privacy & Security → Local Network** for Barktail, then retry **Browse**.
 

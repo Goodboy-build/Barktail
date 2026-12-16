@@ -31,7 +31,7 @@ export function useWorktreeActivity(repositories: Repository[]) {
   })
 
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
-  const available = repositories.filter((repository) => !repository.unavailable)
+  const available = repositories.filter((repository) => !repository.restoring && !repository.unavailable)
   const worktreeKey = available
     .map(({ commonDir, worktrees }) => [commonDir, ...worktrees.map((entry) => entry.root)].join('\n'))
     .join('\0')

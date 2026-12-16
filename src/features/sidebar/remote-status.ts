@@ -2,13 +2,22 @@ import type { Repository } from '@/features/projects/project-types'
 
 import { remotePathDetails } from '@/features/projects/remote-path'
 
-export function remoteStatus(repository: Pick<Repository, 'commonDir' | 'sshUser' | 'unavailable'>, unreadable: boolean) {
+export function remoteStatus(repository: Pick<Repository, 'commonDir' | 'sshUser' | 'unavailable' | 'restoring'>, unreadable: boolean) {
   const location = remotePathDetails(repository.commonDir, repository.sshUser)
   if (!location) {
     return null
   }
 
   const { host } = location
+  if (repository.restoring) {
+    return {
+      host,
+      color: 'bg-muted-foreground',
+      label: 'Connecting',
+      description: 'Barktail is fetching the saved worktrees over SSH.'
+    }
+  }
+
   if (repository.unavailable) {
     return {
       host,

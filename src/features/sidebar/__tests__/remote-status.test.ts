@@ -15,6 +15,17 @@ test('only remote projects show a status dot', () => {
   }, false)).toBeNull()
 })
 
+test('a saved SSH project is connecting until the first listing completes', () => {
+  expect(remoteStatus({
+    ...project,
+    sshUser: null,
+    restoring: true
+  }, false)).toMatchObject({
+    host: 'build-box',
+    label: 'Connecting'
+  })
+})
+
 test('shows the remote account for an SSH alias and preserves an explicit destination', () => {
   expect(remoteStatus(project, false)).toMatchObject({
     label: 'Online',

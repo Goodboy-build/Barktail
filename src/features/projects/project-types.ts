@@ -1,7 +1,8 @@
-import type { WorktreeEntry, WorktreePreferences } from '@/lib/bindings'
+import type { Repository as SavedRepository, WorktreeEntry, WorktreePreferences } from '@/lib/bindings'
 
-export type { Repository, WorktreeEntry, WorktreePreferences } from '@/lib/bindings'
+export type { WorktreeEntry, WorktreePreferences } from '@/lib/bindings'
 
+export type Repository = SavedRepository & { restoring?: boolean }
 export type WorktreePreferencesByProject = Partial<Record<string, Partial<Record<string, WorktreePreferences>>>>
 
 export function canOpen(entry: WorktreeEntry) {
