@@ -910,6 +910,28 @@ test('a failed reconnect still opens deferred panes and reports the restart erro
   expect(readers.getSnapshot().local?.worktree.root).toBe('/one')
 })
 
+test('a failed SSH start keeps the saved selection through a layout save and reconnect', async () => {
+  const { input, project, remote } = savedSplit()
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  await panes.restore(input)
+  invoke.mockRejectedValueOnce(new Error('Offline'))
+  await expect(panes.restoreRemote(project)).rejects.toThrow('Offline')
+  await panes.resize('split', 60)
+  expect(saved.panes.remote).toEqual(remote)
+
+  invoke.mockResolvedValueOnce({
+    ...remote,
+    viewer: checkout(remote.root).viewer
+  })
+
+  await panes.restoreRemote(project, true)
+  expect(readers.getSnapshot().remote?.worktree).toEqual(remote)
+  invoke.mockClear()
+  await panes.restoreRemote(project)
+  expect(invoke).not.toHaveBeenCalled()
+})
+
 test('opens local panes first and preserves pending SSH selections across layout saves', async () => {
   const { input, project, remote } = savedSplit()
   const readers = createLogReaders()
