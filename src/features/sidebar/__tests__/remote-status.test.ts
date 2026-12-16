@@ -26,6 +26,21 @@ test('a saved SSH project is connecting until the first listing completes', () =
   })
 })
 
+test('a saved alias keeps its last known account while connecting and offline', () => {
+  expect(remoteStatus({
+    ...project,
+    restoring: true
+  }, false)?.host).toBe('dev@build-box')
+
+  expect(remoteStatus({
+    ...project,
+    unavailable: 'Offline'
+  }, true)).toMatchObject({
+    host: 'dev@build-box',
+    label: 'Repository unavailable'
+  })
+})
+
 test('shows the remote account for an SSH alias and preserves an explicit destination', () => {
   expect(remoteStatus(project, false)).toMatchObject({
     label: 'Online',

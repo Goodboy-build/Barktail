@@ -60,9 +60,7 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
             view,
             worktree_preferences,
         } = store.workspace()?;
-        let repositories = repository::parallel_map(projects, |project| {
-            repository::restore(project.common_dir, project.name)
-        });
+        let repositories = repository::parallel_map(projects, repository::restore);
         Ok(Workspace {
             repositories,
             selection,
@@ -82,7 +80,7 @@ pub async fn open_repository(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let project = repository::open(&folder)?;
-        store.add_project(&project.common_dir, &project.name)?;
+        store.add_project(&project.common_dir, &project.name, None)?;
         Ok(project)
     })
     .await
@@ -108,7 +106,11 @@ pub async fn open_remote_repository(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let project = remote::git::open(&host, &folder)?;
-        store.add_project(&project.common_dir, &project.name)?;
+        store.add_project(
+            &project.common_dir,
+            &project.name,
+            project.ssh_user.as_deref(),
+        )?;
         Ok(project)
     })
     .await
@@ -161,10 +163,22 @@ pub async fn update_viewer_settings(
 }
 
 #[tauri::command]
-pub async fn list_worktrees(common_dir: PathBuf) -> Result<repository::WorktreeList, String> {
-    tauri::async_runtime::spawn_blocking(move || repository::list(&common_dir))
-        .await
-        .map_err(|error| error.to_string())?
+pub async fn list_worktrees(
+    common_dir: PathBuf,
+    settings: State<'_, SettingsStore>,
+) -> Result<repository::WorktreeList, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let listing = repository::list(&common_dir)?;
+        if let Some(user) = &listing.ssh_user {
+            if let Err(error) = store.remember_ssh_user(&common_dir, user) {
+                eprintln!("Could not remember the SSH account ({error}).");
+            }
+        }
+        Ok(listing)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

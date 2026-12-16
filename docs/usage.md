@@ -34,7 +34,9 @@ The agent runs as your SSH user for the duration of a request or live log stream
 
 Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host and status. Grey means Barktail is connecting. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
 
-Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
+Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. For an alias, Barktail remembers the last known account for display while the device is offline. It still uses your SSH configuration to connect.
+
+At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
 
 If a device is offline, choose **Refresh worktrees** when it’s available again. Select the worktree again to restart a disconnected log stream.
 

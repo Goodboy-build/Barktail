@@ -19,6 +19,7 @@ async function refreshRepository(repository: Repository): Promise<Repository> {
     return {
       ...repository,
       ...listing,
+      sshUser: listing.sshUser ?? repository.sshUser,
       restoring: false,
       unavailable: null
     }

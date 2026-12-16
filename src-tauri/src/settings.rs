@@ -83,6 +83,9 @@ pub struct SavedWorkspace {
 pub struct SavedProject {
     pub common_dir: PathBuf,
     pub name: String,
+    // Display metadata only. The destination in common_dir remains the SSH identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_user: Option<String>,
 }
 
 pub type WorktreePreferencesByProject = BTreeMap<PathBuf, BTreeMap<PathBuf, WorktreePreferences>>;
@@ -221,7 +224,12 @@ impl SettingsStore {
         })
     }
 
-    pub fn add_project(&self, common_dir: &Path, name: &str) -> Result<(), String> {
+    pub fn add_project(
+        &self,
+        common_dir: &Path,
+        name: &str,
+        ssh_user: Option<&str>,
+    ) -> Result<(), String> {
         self.update(|settings| {
             if let Some(project) = settings
                 .projects
@@ -229,11 +237,36 @@ impl SettingsStore {
                 .find(|project| project.common_dir == common_dir)
             {
                 project.name = name.to_owned();
+                if let Some(user) = ssh_user {
+                    project.ssh_user = Some(user.to_owned());
+                }
             } else {
                 settings.projects.push(SavedProject {
                     common_dir: common_dir.to_owned(),
                     name: name.to_owned(),
+                    ssh_user: ssh_user.map(str::to_owned),
                 });
+            }
+            Ok(())
+        })
+    }
+
+    pub fn remember_ssh_user(&self, common_dir: &Path, user: &str) -> Result<(), String> {
+        // Avoid rewriting the configuration on every focus refresh.
+        if !self.load()?.projects.iter().any(|project| {
+            project.common_dir == common_dir && project.ssh_user.as_deref() != Some(user)
+        }) {
+            return Ok(());
+        }
+
+        self.update(|settings| {
+            // A listing may arrive after the project was removed.
+            if let Some(project) = settings
+                .projects
+                .iter_mut()
+                .find(|project| project.common_dir == common_dir)
+            {
+                project.ssh_user = Some(user.to_owned());
             }
             Ok(())
         })

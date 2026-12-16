@@ -65,6 +65,7 @@ impl SettingsStore {
                 SavedProject {
                     common_dir: common_dir.clone(),
                     name,
+                    ssh_user: None,
                 }
             })
             .collect();
