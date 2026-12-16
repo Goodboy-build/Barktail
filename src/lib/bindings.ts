@@ -58,4 +58,4 @@ export type LogSourceDisplay = 'text' | 'icon' | 'hidden'
 
 export type ViewerSettings = { follow: boolean, wrapLines: boolean, sourceDisplay: LogSourceDisplay, selectedFiles: Array<string> | null, disabledFiles: Array<string> }
 
-export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', selected: Array<string> | null }
+export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', selected: Array<string> | null, changed: Array<string> | null, available: Array<string> }

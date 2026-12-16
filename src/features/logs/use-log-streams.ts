@@ -7,7 +7,7 @@ import type { StreamedLogLine } from '@/lib/bindings'
 import { createStore } from '@/lib/store'
 
 import { activeLogFiles, type LogFileSearch } from './log-file-search'
-import { changeFileSelection, restoreFileSelection } from './log-file-selection'
+import { changeFileSelection, knownLogFiles, restoreFileSelection } from './log-file-selection'
 import {
   HISTORY_LIMIT, HISTORY_SOURCES, type HistoryDirection, type LogHistory, mergeHistory, nextLivePage, resumeLive, startHistory
 } from './log-history'
@@ -22,11 +22,18 @@ function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { sta
         enabled: !viewer[action.control]
       }
     case 'toggleFile':
-    case 'files':
+    case 'files': {
+      const files = status?.kind === 'watching' ? status.files : []
+      const names = action.kind === 'toggleFile' ? [action.name] : action.names
+      const changed = action.kind === 'toggleFile' || action.searchFiles ? names : null
       return {
         kind: 'files',
-        selected: changeFileSelection(viewer.selectedFiles, action, status?.kind === 'watching' ? status.files : [], lines)
+        selected: changeFileSelection(viewer.selectedFiles, action, files, lines),
+        changed,
+        available: changed ? [...(action.searchFiles ?? knownLogFiles(files, lines))] : []
       }
+    }
+
     default:
       return action
   }

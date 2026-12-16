@@ -305,6 +305,35 @@ test('toggles a file twice in order even when its first write is pending', async
   expect(readers.getSnapshot().a?.worktree.viewer.selectedFiles).toBeNull()
 })
 
+test('checkbox and search edits identify changed paths while Select all replaces the default', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const files = ['api.log', 'worker.log']
+  channels.get('a')!(scan(...files))
+  await readers.updateViewer('a', {
+    kind: 'toggleFile',
+    name: 'worker.log'
+  })
+
+  await readers.updateViewer('a', {
+    kind: 'files',
+    names: ['api.log'],
+    searchFiles: new Set(files),
+    enabled: false
+  })
+
+  await readers.updateViewer('a', {
+    kind: 'files',
+    names: files,
+    enabled: true
+  })
+
+  const changes = invoke.mock.calls.filter(([name]) => name === 'update_viewer_settings').map(([, args]) => args.change)
+  expect(changes.map((change) => change.changed)).toEqual([['worker.log'], ['api.log'], null])
+  expect(changes.map((change) => change.available)).toEqual([files, files, []])
+  expect(changes.map((change) => change.selected)).toEqual([['api.log'], [], null])
+})
+
 test('new files stay unchecked in a filtered pane until selected, even during queued writes', async () => {
   const readers = createLogReaders()
   await readers.start('a', '/one')

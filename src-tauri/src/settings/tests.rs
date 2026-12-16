@@ -290,6 +290,8 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             main.clone(),
             logs.clone(),
             ViewerChange::Files {
+                changed: None,
+                available: BTreeSet::new(),
                 selected: Some(BTreeSet::new()),
             },
         )
@@ -299,6 +301,8 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             main.clone(),
             logs.clone(),
             ViewerChange::Files {
+                changed: None,
+                available: BTreeSet::new(),
                 selected: Some(BTreeSet::from([
                     "worker.log".into(),
                     "worker-errors.log".into(),
@@ -341,6 +345,37 @@ fn existing_viewer_settings_default_to_wrapping_and_text_sources() {
     assert!(!viewer.follow);
     assert!(viewer.disabled_files.contains("api.log"));
     assert!(viewer.selected_files.is_none());
+}
+
+#[test]
+fn file_edits_merge_with_other_panes_without_overwriting_their_defaults() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let root = temp.path().join("project");
+    let logs = root.join(DEFAULT_DIRECTORY);
+    let edit = |name: &str, selected: Option<&str>| {
+        store
+            .update_viewer(
+                root.clone(),
+                logs.clone(),
+                ViewerChange::Files {
+                    selected: selected.map(|file| BTreeSet::from([file.to_owned()])),
+                    changed: Some(BTreeSet::from([name.to_owned()])),
+                    available: BTreeSet::from(["api.log".to_owned(), "worker.log".to_owned()]),
+                },
+            )
+            .unwrap()
+            .selected_files
+    };
+
+    // Both panes had all files checked when they made independent edits.
+    edit("api.log", Some("worker.log"));
+    assert_eq!(edit("worker.log", Some("api.log")), Some(BTreeSet::new()));
+    assert_eq!(
+        edit("api.log", None),
+        Some(BTreeSet::from(["api.log".to_owned()]))
+    );
+    assert_eq!(edit("worker.log", None), None);
 }
 
 #[test]
@@ -402,6 +437,8 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
             root.clone(),
             logs.clone(),
             ViewerChange::Files {
+                changed: None,
+                available: BTreeSet::new(),
                 selected: Some(BTreeSet::from(["worker.log".into()])),
             },
         )

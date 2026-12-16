@@ -93,10 +93,23 @@ pub(crate) enum LogSourceDisplay {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum ViewerChange {
-    Follow { enabled: bool },
-    WrapLines { enabled: bool },
-    SourceDisplay { display: LogSourceDisplay },
-    Files { selected: Option<BTreeSet<String>> },
+    Follow {
+        enabled: bool,
+    },
+    WrapLines {
+        enabled: bool,
+    },
+    SourceDisplay {
+        display: LogSourceDisplay,
+    },
+    Files {
+        selected: Option<BTreeSet<String>>,
+        // A whole-list command replaces the default. Checkboxes and search
+        // actions only change the named files in the latest saved selection.
+        changed: Option<BTreeSet<String>>,
+        #[serde(default)]
+        available: BTreeSet<String>,
+    },
 }
 
 impl SettingsStore {
@@ -128,8 +141,31 @@ impl SettingsStore {
                 ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
                 ViewerChange::WrapLines { enabled } => viewer.wrap_lines = Some(enabled),
                 ViewerChange::SourceDisplay { display } => viewer.source_display = Some(display),
-                ViewerChange::Files { selected } => {
-                    viewer.selected_files = selected;
+                ViewerChange::Files {
+                    selected,
+                    changed,
+                    available,
+                } => {
+                    viewer.selected_files = if let Some(changed) = changed {
+                        let mut latest = viewer.selected_files.take().unwrap_or_else(|| {
+                            available
+                                .difference(&viewer.disabled_files)
+                                .cloned()
+                                .collect()
+                        });
+                        for file in changed {
+                            if selected.as_ref().is_none_or(|names| names.contains(&file)) {
+                                latest.insert(file);
+                            } else {
+                                latest.remove(&file);
+                            }
+                        }
+                        // Checking the last file in one pane must not re-enable
+                        // files that another pane hid in the meantime.
+                        (selected.is_some() || !available.is_subset(&latest)).then_some(latest)
+                    } else {
+                        selected
+                    };
                     viewer.disabled_files.clear();
                 }
             }
