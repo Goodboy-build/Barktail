@@ -7,6 +7,67 @@ use std::collections::BTreeSet;
 use tempfile::tempdir;
 
 #[test]
+fn isolates_identical_checkouts_and_absolute_log_overrides_by_device() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let local = Path::new("/src/app");
+    let primary = remote::qualify("dev@build", local).unwrap();
+    let other = remote::qualify("other", local).unwrap();
+    for root in [local, &primary, &other] {
+        store.add_project(&root.join(".git"), "app").unwrap();
+    }
+
+    let repo = primary.join(".git");
+    let saved = store
+        .save(
+            &repo,
+            Some(&primary),
+            SettingsChanges {
+                default_directory: Some("output".into()),
+                worktree_override: Some(OverrideChange {
+                    directory: Some("/var/log/app".into()),
+                }),
+            },
+        )
+        .unwrap();
+    let logs = PathBuf::from("ssh://dev@build/var/log/app");
+    assert_eq!(saved.effective_directory.as_ref(), Some(&logs));
+    store
+        .update_viewer(
+            primary.clone(),
+            logs.clone(),
+            ViewerChange::Follow { enabled: false },
+        )
+        .unwrap();
+
+    let reopened = SettingsStore::new(temp.path().to_owned());
+    assert_eq!(reopened.workspace().unwrap().projects.len(), 3);
+    let (directory, viewer) = reopened.worktree_settings(&repo, &primary).unwrap();
+    assert_eq!(directory, logs);
+    assert!(!viewer.follow);
+    let linked = Path::new("ssh://dev@build/src/linked");
+    assert_eq!(
+        reopened
+            .get(&repo, Some(linked))
+            .unwrap()
+            .effective_directory,
+        Some(linked.join("output"))
+    );
+    let (default, overrides) = reopened.remote_directories(&repo).unwrap();
+    assert_eq!(default, Path::new("output"));
+    assert_eq!(overrides[local], Path::new("/var/log/app"));
+    reopened.remove_project(&repo).unwrap();
+    assert!(reopened.remote_directories(&repo).is_err());
+    for root in [local, &other] {
+        let (directory, viewer) = reopened
+            .worktree_settings(&root.join(".git"), root)
+            .unwrap();
+        assert_eq!(directory, root.join(DEFAULT_DIRECTORY));
+        assert!(viewer.follow);
+    }
+}
+
+#[test]
 fn persists_defaults_and_overrides_and_resumes_inheriting_after_reset() {
     let temp = tempdir().unwrap();
     let config = temp.path().join("config");

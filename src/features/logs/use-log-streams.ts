@@ -179,7 +179,10 @@ export function createLogReaders() {
   }
 
   function start(pane: LogPaneId, folder: string, saved?: SavedViewer) {
-    return enqueue(pane, () => startReader(pane, folder, { saved }))
+    return enqueue(pane, () => startReader(pane, folder, {
+      saved,
+      restart: saved ? undefined : streams.getSnapshot()[pane]
+    }))
   }
 
   async function stopReader(pane: LogPaneId) {

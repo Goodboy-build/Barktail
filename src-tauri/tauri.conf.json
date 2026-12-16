@@ -30,6 +30,9 @@
   },
   "bundle": {
     "active": true,
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "icon": ["icons/icon.icns", "icons/icon.png"]
   }
 }

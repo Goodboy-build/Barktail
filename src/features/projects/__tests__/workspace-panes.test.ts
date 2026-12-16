@@ -211,6 +211,7 @@ function workspace(view: WorkspaceView): SavedWorkspace {
     repositories: [{
       commonDir,
       name: 'demo',
+      sshUser: null,
       initialRoot: '/one',
       unavailable: null,
       worktrees: [{
@@ -324,6 +325,35 @@ test('directory restarts preserve pane controls and keep file selections local t
   await createWorkspacePanes(reopened).restore(workspace(saved))
   expect(reopened.getSnapshot().first?.worktree.viewer.follow).toBe(false)
   expect(reopened.getSnapshot()[right]?.worktree.viewer.sourceDisplay).toBe('icon')
+})
+
+test('reselecting a disconnected worktree preserves viewer controls in that pane', async () => {
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  const root = 'ssh://build-box/home/dev/project'
+  await panes.select('first', root)
+  await panes.split(root, 'side-by-side')
+  const sibling = saved.activePane
+  await panes.changeViewer('first', {
+    kind: 'follow',
+    enabled: false
+  })
+
+  const old = readers.getSnapshot().first!.feed
+  const siblingReader = readers.getSnapshot()[sibling]
+  channels.get('first')!({
+    status: {
+      kind: 'unavailable',
+      message: 'SSH connection closed'
+    },
+    lines: []
+  })
+
+  await panes.select('first', root)
+  expect(readers.getSnapshot().first?.feed).not.toBe(old)
+  expect(readers.getSnapshot()[sibling]).toBe(siblingReader)
+  expect(saved.panes.first?.viewer?.follow).toBe(false)
+  expect(saved.panes[sibling]?.viewer?.follow).toBe(true)
 })
 
 test('restores valid panes and leaves unavailable selections empty', async () => {

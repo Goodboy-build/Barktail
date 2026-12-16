@@ -6,7 +6,7 @@ use crate::settings::{
 use crate::{
     activity, cloud_logging,
     readers::{ActiveTails, TailUpdate},
-    repository,
+    remote, repository,
 };
 use serde::Serialize;
 use std::{
@@ -37,11 +37,10 @@ pub(crate) struct Workspace {
 }
 
 fn find_worktree(folder: &Path, settings: &SettingsStore) -> Result<Worktree, String> {
-    let root = repository::git(folder, &["rev-parse".as_ref(), "--show-toplevel".as_ref()])?;
-    let root = root.strip_suffix('\n').unwrap_or(&root);
-    let root = PathBuf::from(root);
-
-    let common_dir = repository::common_dir(&root)?;
+    let (common_dir, root) = match remote::split(folder)? {
+        Some((host, path)) => remote::git::resolve(host, path)?,
+        None => repository::resolve(folder)?,
+    };
     let (log_directory, viewer) = settings.worktree_settings(&common_dir, &root)?;
     Ok(Worktree {
         common_dir,
@@ -83,6 +82,32 @@ pub async fn open_repository(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let project = repository::open(&folder)?;
+        store.add_project(&project.common_dir, &project.name)?;
+        Ok(project)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn browse_remote_directory(
+    host: String,
+    folder: PathBuf,
+) -> Result<remote::git::RemoteDirectory, String> {
+    tauri::async_runtime::spawn_blocking(move || remote::git::browse(&host, &folder))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn open_remote_repository(
+    host: String,
+    folder: PathBuf,
+    settings: State<'_, SettingsStore>,
+) -> Result<repository::Repository, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let project = remote::git::open(&host, &folder)?;
         store.add_project(&project.common_dir, &project.name)?;
         Ok(project)
     })
@@ -136,7 +161,7 @@ pub async fn update_viewer_settings(
 }
 
 #[tauri::command]
-pub async fn list_worktrees(common_dir: PathBuf) -> Result<Vec<repository::WorktreeEntry>, String> {
+pub async fn list_worktrees(common_dir: PathBuf) -> Result<repository::WorktreeList, String> {
     tauri::async_runtime::spawn_blocking(move || repository::list(&common_dir))
         .await
         .map_err(|error| error.to_string())?
@@ -148,9 +173,12 @@ pub async fn worktree_activity(
     settings: State<'_, SettingsStore>,
 ) -> Result<Vec<activity::WorktreeActivity>, String> {
     let store = settings.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || activity::collect(&common_dir, &store))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || match remote::split(&common_dir)? {
+        Some((host, path)) => remote::git::collect(host, path, &store),
+        None => activity::collect(&common_dir, &store),
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

@@ -4,6 +4,7 @@ mod activity;
 mod cloud_logging;
 mod commands;
 mod readers;
+mod remote;
 mod repository;
 mod settings;
 mod tail;
@@ -72,6 +73,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::load_workspace,
             commands::open_repository,
+            commands::browse_remote_directory,
+            commands::open_remote_repository,
             commands::remove_repository,
             commands::get_viewer_defaults,
             commands::save_viewer_defaults,

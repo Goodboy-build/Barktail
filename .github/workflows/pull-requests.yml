@@ -37,9 +37,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --workspace
       - run: node --test scripts/*.test.mjs
 
   build-macos:
@@ -57,4 +57,11 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
-      - run: pnpm tauri build --no-bundle -- --locked
+      - run: pnpm tauri build --bundles app -- --locked
+      - name: Test SSH deployment and packaged agents on macOS
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -p barktail remote::
+      - name: Verify the macOS app signature and local network usage description
+        run: |
+          app=src-tauri/target/release/bundle/macos/Barktail.app
+          codesign --verify --strict "$app"
+          plutil -extract NSLocalNetworkUsageDescription raw "$app/Contents/Info.plist" | grep -q '[^[:space:]]'

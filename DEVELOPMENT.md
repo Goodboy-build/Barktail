@@ -9,7 +9,7 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-pnpm checks that each locked dependency was published at least three days ago.
+pnpm checks that each locked dependency was published at least three days ago. Rustup also installs the build targets listed in `rust-toolchain.toml`. The first desktop build compiles the SSH agent for each supported device.
 
 ## Try sample logs
 
@@ -43,14 +43,12 @@ From the Barktail repository root, build the release app bundle.
 pnpm tauri build --bundles app -- --locked
 ```
 
-The bundle is written to `src-tauri/target/release/bundle/macos/Barktail.app`.
+The bundle is written to `src-tauri/target/release/bundle/macos/Barktail.app`. Local builds use ad hoc signing by default. For local network testing, launch this bundle from Finder and use a device on your LAN. [macOS tracks network access by code signature](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) and exempts tools started from Terminal. Rebuilding an ad hoc signed app can require a new grant.
 
 Build a local installer for Apple Silicon and Intel with ad hoc signing.
 
 ```sh
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-pnpm tauri build --ci --target universal-apple-darwin --bundles dmg \
-  --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}' -- --locked
+pnpm tauri build --ci --target universal-apple-darwin --bundles dmg -- --locked
 ```
 
 The DMG is written to `src-tauri/target/universal-apple-darwin/release/bundle/dmg/` and uses the version from `src-tauri/tauri.conf.json`.
@@ -76,12 +74,24 @@ Barktail uses Tauri 2, Rust, React, TypeScript, and Vite.
 
 - Tauri hosts the UI in the macOS webview and opens native directory pickers. [Tauri dialog plugin](https://v2.tauri.app/plugin/dialog/)
 - Rust discovers checkouts with `git worktree list --porcelain -z` and uses the canonical Git common directory to identify a project. Startup and activity refreshes share four Git workers. The settings store handles persistence, with separate modules for migration, pane layouts and viewer preferences. [Tauri commands](https://v2.tauri.app/develop/calling-rust/)
+- The desktop app and [barktail-agent](src-tauri/crates/barktail-agent/src/main.rs) share [barktail-reader](src-tauri/crates/barktail-reader/src/lib.rs) for Git discovery, worktree activity and log file tracking. The desktop parses Cloud Logging entries from the original lines for both local and SSH projects.
+- For SSH projects, `remote.rs` prefixes each absolute path with `ssh://` and the SSH destination before it enters the workspace. The path is literal. The system SSH client runs one agent per request or live stream. The app sends one [JSON request](src-tauri/crates/barktail-reader/src/protocol.rs) over standard input. The agent replies with newline-delimited JSON and sends heartbeats when a log stream is idle. Closing the stream’s input stops its reader.
 - Each pane has a reader in `readers.rs`. The tailer keeps open handles to drain unread bytes after rotation, checks for truncation and gives each file a turn during bursts. The frontend queues reader changes per pane. Only the affected log panel subscribes to its stream of lines. [Tauri channels](https://v2.tauri.app/develop/calling-frontend/#channels)
 - React handles ANSI styling and viewer controls. The controls use Tailwind CSS and shadcn/ui with Base UI primitives. TanStack Virtual renders the visible rows from a bounded history. [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction)
 
+### Build and test the SSH agent
+
+The [desktop build script](src-tauri/build.rs) embeds optimized builds of the agent in the app. A macOS build includes ARM64 and x86-64 targets for macOS and Linux. The Linux binaries link statically with musl using the Rust toolchain’s linker. Linux CI builds both Linux agents. No release download is needed when connecting.
+
+For a quick check without Tauri, run the shared crate and standalone agent tests. The desktop suite also exercises deployment using isolated temporary home directories.
+
+```sh
+cargo test --locked --manifest-path src-tauri/Cargo.toml -p barktail-reader -p barktail-agent
+```
+
 ### Update shared types
 
-The Rust structs and enums define the payloads shared by Tauri and React. Follow the test-only `ts_rs::TS` derives on existing types and add new declarations to [bindings.rs](src-tauri/src/bindings.rs). Run `pnpm bindings` after changing a payload and include the generated [bindings.ts](src/lib/bindings.ts) in the same change. The Rust test suite checks for drift. Command names and argument objects still need to match their `invoke` calls.
+The Rust structs and enums define the payloads shared by Tauri and React. Follow the test-only `ts_rs::TS` derives on existing types and add new declarations to [bindings.rs](src-tauri/src/bindings.rs). In `barktail-reader`, gate those derives on the `bindings` feature enabled by the desktop tests. Run `pnpm bindings` after changing a payload and include the generated [bindings.ts](src/lib/bindings.ts) in the same change. The Rust test suite checks for drift. Command names and argument objects still need to match their `invoke` calls.
 
 ## Frontend conventions
 
@@ -97,3 +107,4 @@ The Rust structs and enums define the payloads shared by Tauri and React. Follow
 - Set one default log directory and confirm that each checkout reads its own files. Override and reset the path for one worktree.
 - Append lines to multiple files and verify their source names and ANSI colors. Rotate or truncate a file and confirm that new lines still arrive.
 - Search and filter files while logs arrive. Toggle wrapping and follow mode, then expand a structured entry and copy its JSON.
+- [Add a checkout over SSH](docs/usage.md#open-a-repository-over-ssh), switch to a linked worktree, and check its logs alongside a local checkout. Try an absolute remote log override, reopen the app, and verify that the host and selected worktree are restored. Disconnect the device, then refresh and reselect the worktree after reconnecting.

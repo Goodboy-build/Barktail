@@ -7,8 +7,10 @@ fn typescript_contracts() {
     let config = Config::new().with_large_int("number");
     let declarations = [
         crate::repository::Repository::decl(&config),
-        crate::repository::WorktreeEntry::decl(&config),
-        crate::activity::GitState::decl(&config),
+        crate::repository::WorktreeList::decl(&config),
+        barktail_reader::repository::WorktreeEntry::decl(&config),
+        crate::remote::git::RemoteDirectory::decl(&config),
+        barktail_reader::activity::GitState::decl(&config),
         crate::activity::WorktreeActivity::decl(&config),
         crate::cloud_logging::CloudLogValue::decl(&config),
         format!(

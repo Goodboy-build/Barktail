@@ -2,22 +2,23 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
-import type { Repository, WorktreeEntry, WorktreePreferences, WorktreePreferencesByProject } from './project-types'
+import type { Repository, WorktreePreferences, WorktreePreferencesByProject } from './project-types'
 import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone } from '@/features/logs/pane-layout'
-import type { SavedWorkspace, WorktreePreferenceChange } from '@/lib/bindings'
+import type { SavedWorkspace, WorktreeList, WorktreePreferenceChange } from '@/lib/bindings'
 
 import { useLogStreams } from '@/features/logs/use-log-streams'
 
 import { canOpen } from './project-types'
+import { remoteHost } from './remote-path'
 import { createWorkspacePanes } from './workspace-panes'
 
 async function refreshRepository(repository: Repository): Promise<Repository> {
   try {
-    const worktrees = await invoke<WorktreeEntry[]>('list_worktrees', { commonDir: repository.commonDir })
+    const listing = await invoke<WorktreeList>('list_worktrees', { commonDir: repository.commonDir })
     return {
       ...repository,
-      worktrees,
+      ...listing,
       unavailable: null
     }
   } catch (error) {
@@ -88,6 +89,24 @@ export function useWorkspace(suspendRefresh: boolean) {
     }
   }
 
+  function canRetryStream() {
+    return activeStream && remoteHost(activeStream.worktree.commonDir) !== null
+      && activeStream.feed.getSnapshot().status?.kind === 'unavailable'
+  }
+
+  async function addOpenedRepository(next: Repository) {
+    refreshes.current.delete(next.commonDir)
+    setRepositories((current) =>
+      current.some((entry) => entry.commonDir === next.commonDir)
+        ? current.map((entry) => entry.commonDir === next.commonDir ? next : entry)
+        : [...current, next],
+    )
+
+    if (next.commonDir !== activeStream?.worktree.commonDir || next.initialRoot !== activeStream.worktree.root || canRetryStream()) {
+      await panes.select(activePane, next.initialRoot)
+    }
+  }
+
   function addRepository() {
     void runDialogAction(async () => {
       const folder = await open({
@@ -100,17 +119,7 @@ export function useWorkspace(suspendRefresh: boolean) {
         return
       }
 
-      const next = await invoke<Repository>('open_repository', { folder })
-      refreshes.current.delete(next.commonDir)
-      setRepositories((current) =>
-        current.some((entry) => entry.commonDir === next.commonDir)
-          ? current.map((entry) => entry.commonDir === next.commonDir ? next : entry)
-          : [...current, next],
-      )
-
-      if (next.commonDir !== activeStream?.worktree.commonDir || next.initialRoot !== activeStream.worktree.root) {
-        await panes.select(activePane, next.initialRoot)
-      }
+      await addOpenedRepository(await invoke<Repository>('open_repository', { folder }))
     })
   }
 
@@ -124,7 +133,8 @@ export function useWorkspace(suspendRefresh: boolean) {
   }
 
   function selectWorktree(repositoryId: string, root: string) {
-    if (repositoryId !== activeStream?.worktree.commonDir || root !== activeStream.worktree.root || readers.isPending(activePane)) {
+    if (repositoryId !== activeStream?.worktree.commonDir || root !== activeStream.worktree.root || readers.isPending(activePane)
+      || canRetryStream()) {
       void runAction(() => panes.select(activePane, root))
     }
   }
@@ -199,6 +209,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     activatePane: (id: LogPaneId) => void runAction(() => panes.activate(id)),
     activePane,
     activeStream,
+    addRemoteRepository: (repository: Repository) => void runDialogAction(() => addOpenedRepository(repository)),
     addRepository,
     dialogBusy,
     changePaneViewer: (id: LogPaneId, action: ViewerAction) => void runAction(() => panes.changeViewer(id, action)),
