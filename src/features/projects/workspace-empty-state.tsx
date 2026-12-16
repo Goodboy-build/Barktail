@@ -1,15 +1,16 @@
 import { BarktailMark } from '@/components/barktail-mark'
 
-import { AddRepositoryButton } from './add-repository-button'
+import { AddRepositoryButtons } from './add-repository-button'
 
 interface WorkspaceEmptyStateProps {
   hasProjects: boolean
   hasWorktrees: boolean
   busy?: boolean
   onAdd?: () => void
+  onAddRemote?: () => void
 }
 
-export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, onAdd }: WorkspaceEmptyStateProps) {
+export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, onAdd, onAddRemote }: WorkspaceEmptyStateProps) {
   const title = hasProjects ? 'Select a worktree' : 'Live logs for Git worktrees'
   const projectMessage = hasWorktrees ? 'Choose a checkout from the sidebar.' : 'The saved projects have no available checkouts.'
 
@@ -23,10 +24,11 @@ export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, o
           : <>Add any checkout in a repository to follow its logs from <code>tmp/logs</code>.</>}
       </p>
       {!hasProjects && onAdd && (
-        <AddRepositoryButton
-          className='mt-2'
+        <AddRepositoryButtons
+          className='mt-2 flex-wrap justify-center'
           busy={busy}
           onAdd={onAdd}
+          onAddRemote={onAddRemote}
         />
       )}
     </section>

@@ -1,10 +1,10 @@
 # Using Barktail
 
-Barktail follows local log files for the worktree selected in the sidebar.
+Barktail follows log files for Git worktrees on your Mac and on remote devices over SSH.
 
 ## Open a project or worktree
 
-Click **Add repository…** and choose any Git checkout. Add more repositories to keep their worktrees together in the sidebar. Barktail restores saved projects and reopens the last selected worktree when it is available.
+Click **Add repository…** and choose any Git checkout. The sidebar button defaults to **Local folder**. Use the arrow beside it to switch between **Local folder** and **Remote via SSH**, then click the main button to open the selected picker. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
 When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window.
 
@@ -19,6 +19,24 @@ Each worktree shows how long ago its logs changed. Its icon color shows the Git 
 Worktrees with log changes in the last 24 hours appear under **Recently active**. Clean worktrees without recent logs are folded under **Other worktrees**.
 
 Choose **Remove from sidebar** from a project’s actions menu to remove it from the saved list. Barktail leaves the repository and its files on disk and keeps your log preferences so you can add the project again.
+
+## Open a repository over SSH
+
+Use a Linux or macOS device with an ARM64 or x86-64 processor. The SSH session needs Git with support for `git worktree list --porcelain -z`. Barktail uses `/bin/sh` and standard utilities in `/usr/bin` or `/bin`, including either `sha256sum` or `shasum`.
+
+The first time you browse, open or restore a remote project, Barktail copies the matching `barktail-agent` executable over SSH into `~/.cache/barktail` on that device. Barktail verifies the executable’s SHA-256 digest before running it and uploads a new copy if it changes or goes missing.
+
+The agent runs as your SSH user for the duration of a request or live log stream. It needs no administrator privileges or background service. Your SSH account must own the home and cache directories, and other users must not be able to write to them. Barktail creates `~/.cache/barktail` with owner-only permissions and needs to run files there. Older versions can coexist in that directory. You can delete it after disconnecting and Barktail will recreate it on the next connection.
+
+1. In Terminal, check that `ssh devbox` works, replacing `devbox` with your SSH alias or `user@hostname`. Verify the host key on first connection. Barktail uses your Mac’s SSH configuration and requires a trusted host and noninteractive authentication, such as a key available through your SSH agent. Configure custom ports and identity files in `~/.ssh/config`.
+2. Click **Add via SSH…** on the empty screen. In the sidebar, first choose **Remote via SSH** from the arrow menu, then click **Add via SSH…**. Enter the same SSH destination. Leave **Remote folder** blank and choose **Browse** to start in your remote home directory, or enter a path such as `~/src/my-app` or `/srv/my-app`.
+3. Choose **Add repository**. Barktail opens that checkout and lists the repository’s other worktrees under the SSH destination in the sidebar. Select another worktree or open it in a split alongside local logs.
+
+Hover over the dot beside a remote project’s name or focus it with Tab to see the SSH account, host and status. Green means the last check succeeded. Amber means the activity check failed and the displayed details may be stale. Red means Barktail couldn’t list the repository’s worktrees.
+
+Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. It reconnects to saved projects at launch. If a device is offline, choose **Refresh worktrees** when it’s available again. Select the worktree again to restart a disconnected log stream.
+
+If you see **No route to host** for a nearby device, check the network or VPN connection. macOS can [allow Terminal to connect independently of Barktail](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Check **System Settings → Privacy & Security → Local Network** for Barktail, then retry **Browse**.
 
 ## Split the log view
 
@@ -44,7 +62,7 @@ If each checkout writes `api.log` and `frontend.log` under `tmp/logs`, set the r
 | Linked worktree | Inherited | `<worktree-root>/tmp/logs` |
 | Linked worktree | Override set to `var/log/dev` | `<worktree-root>/var/log/dev` |
 
-The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
+The viewer shows the full effective directory and waits if it has yet to be created. Changing the repository default updates every worktree that inherits it. A worktree override may point to a relative folder or a specific local folder selected in the app. For SSH worktrees, type a relative path or an absolute path on that device, such as `/var/log/my-app`. Barktail restarts only the panes whose directory changed and saves their new paths and viewer settings for the next launch.
 
 Changing directories keeps **Follow latest**, **Wrap lines**, and **Log filenames** in each open pane. Each pane remembers its hidden files separately for each directory while you switch back and forth. New worktrees use their own settings.
 

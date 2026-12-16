@@ -7,6 +7,7 @@ import type { Stream } from './use-log-streams'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { remoteHost } from '@/features/projects/remote-path'
 
 import { createLogFileMatcher } from './log-file-search'
 import { LogSourceDisplayMenu } from './log-source-display-menu'
@@ -23,12 +24,12 @@ const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
     keys: 'Control+K'
   }
 
-function statusLabel(status: TailStatus | null) {
+function statusLabel(status: TailStatus | null, root: string) {
   switch (status?.kind) {
     case 'waitingForDirectory':
       return 'Waiting for log directory'
     case 'unavailable':
-      return 'Log directory unavailable'
+      return remoteHost(root) ? 'Remote logs unavailable' : 'Log directory unavailable'
     case 'watching':
       return 'Waiting for log files'
     default:
@@ -198,7 +199,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
                   aria-hidden='true'
                   className='status-dot'
                 />
-                <span className='wrap-anywhere'>{statusLabel(status)}</span>
+                <span className='wrap-anywhere'>{statusLabel(status, worktree.root)}</span>
               </p>
             )}
           {search && (
@@ -259,7 +260,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
         </div>
       </div>
       {warning && <p
-        className='notice m-2'
+        className='notice m-2 max-h-32 overflow-auto whitespace-pre-line'
         role='status'
       >{warning}</p>}
       {lines.length > 0 && (

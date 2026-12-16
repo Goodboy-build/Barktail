@@ -32,7 +32,7 @@ open src-tauri/target/release/bundle/macos/Barktail.app
 
 ## Watch logs
 
-1. Click **Add repository…** and choose any checkout of a local Git repository.
+1. Click **Add repository…** to choose a local checkout. To [browse a remote device](docs/usage.md#open-a-repository-over-ssh), use **Add via SSH…** on the empty screen or select **Remote via SSH** from the sidebar button’s arrow menu.
 2. Select a worktree in the sidebar. Barktail follows the `*.log` files in that checkout’s `tmp/logs` directory by default.
 3. Use a worktree’s **…** menu to rename or pin it, open it in a split pane, or override its log directory. Use **Log directories…** in the project menu to set the repository default.
 

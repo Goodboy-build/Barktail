@@ -5,9 +5,11 @@ import { FolderOpen } from 'lucide-react'
 import type { LogSettings, SettingsChanges } from './use-log-settings'
 
 import { Button } from '@/components/ui/button'
+import { remoteHost } from '@/features/projects/remote-path'
 
 interface LogDirectorySettingsProps {
   settings: LogSettings
+  repositoryId: string
   repositoryName: string
   worktreeRoot?: string
   busy: boolean
@@ -18,13 +20,22 @@ interface LogDirectorySettingsProps {
 
 const inputClass = 'h-9 min-w-0 w-full rounded-md border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, busy, error, onClose, onSave }: LogDirectorySettingsProps) {
+export function LogDirectorySettings({ settings, repositoryId, repositoryName, worktreeRoot, busy, error, onClose, onSave }: LogDirectorySettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const host = remoteHost(repositoryId)
+  const projectLabel = host ? repositoryName + ' on ' + host : repositoryName
   const savedDirectory = worktreeRoot ? settings.overrideDirectory ?? '' : settings.defaultDirectory
   const [directory, setDirectory] = useState(savedDirectory)
   const [picking, setPicking] = useState(false)
   const [pickerError, setPickerError] = useState('')
   const changed = directory !== savedDirectory
+
+  let directoryHelp = 'Enter a path relative to the root of each worktree.'
+  if (worktreeRoot) {
+    directoryHelp = host
+      ? 'Enter a worktree-relative path such as tmp/logs or an absolute path on the remote host such as /var/log/my-app.'
+      : 'Enter a worktree-relative path or choose an absolute folder.'
+  }
 
   useEffect(() => {
     const element = dialog.current
@@ -82,8 +93,8 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
           >{worktreeRoot ? 'Worktree log directory' : 'Log directories'}</h2>
           <p
             className='truncate text-sm text-muted-foreground'
-            title={repositoryName}
-          >{repositoryName}</p>
+            title={projectLabel}
+          >{projectLabel}</p>
           {worktreeRoot && <p
             className='truncate font-mono text-xs text-muted-foreground'
             title={worktreeRoot}
@@ -107,7 +118,7 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
               required={!worktreeRoot}
               spellCheck={false}
             />
-            {worktreeRoot && (
+            {worktreeRoot && !host && (
               <Button
                 variant='ghost'
                 size='icon'
@@ -125,9 +136,7 @@ export function LogDirectorySettings({ settings, repositoryName, worktreeRoot, b
             id='log-directory-help'
             className='text-xs text-muted-foreground'
           >
-            {worktreeRoot
-              ? 'Enter a worktree-relative path or choose an absolute folder.'
-              : 'Enter a path relative to the root of each worktree.'}
+            {directoryHelp}
           </p>
           {worktreeRoot && directory && (
             <Button

@@ -6,7 +6,7 @@ import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/
 
 import { BarktailMark } from '@/components/barktail-mark'
 import { createTooltipHandle } from '@/components/ui/tooltip'
-import { AddRepositoryButton } from '@/features/projects/add-repository-button'
+import { AddRepositorySplitButton } from '@/features/projects/add-repository-button'
 
 import { ProjectSection } from './project-section'
 import { SidebarSkeleton } from './sidebar-skeleton'
@@ -23,6 +23,7 @@ interface WorktreeSidebarProps {
   busy: boolean
   onActivityLoadedChange: (loaded: boolean) => void
   onAdd: () => void
+  onAddRemote: () => void
   onSelect: (repositoryId: string, root: string) => void
   onRename: (repositoryId: string, entry: WorktreeEntry) => void
   onPin: (repositoryId: string, root: string, pinned: boolean) => void
@@ -42,6 +43,7 @@ export function WorktreeSidebar({
   busy,
   onActivityLoadedChange,
   onAdd,
+  onAddRemote,
   onSelect,
   onRename,
   onPin,
@@ -105,10 +107,10 @@ export function WorktreeSidebar({
         )
         : <SidebarSkeleton />}
       <div className='mx-2 shrink-0 border-t border-border py-2'>
-        <AddRepositoryButton
-          className='w-full'
+        <AddRepositorySplitButton
           busy={busy}
           onAdd={onAdd}
+          onAddRemote={onAddRemote}
         />
       </div>
     </aside>

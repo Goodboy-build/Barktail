@@ -5,6 +5,7 @@ import type { ViewerDefaults } from '@/features/logs/log-types'
 import type { Repository, WorktreeEntry } from '@/features/projects/project-types'
 
 import { WorkspaceLayout } from '@/features/logs/workspace-layout'
+import { RemoteRepositoryDialog } from '@/features/projects/remote-repository-dialog'
 import { RenameWorktreeDialog } from '@/features/projects/rename-worktree-dialog'
 import { useWorkspace } from '@/features/projects/use-workspace'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
@@ -24,10 +25,11 @@ export function App() {
   const [workspaceVisible, setWorkspaceVisible] = useState(false)
   const [sidebarLoaded, setSidebarLoaded] = useState(false)
   const [initialLogReadTimedOut, setInitialLogReadTimedOut] = useState(false)
+  const [remoteDialogOpen, setRemoteDialogOpen] = useState(false)
   const [renameTarget, setRenameTarget] = useState<{ commonDir: string
     entry: WorktreeEntry } | null>(null)
 
-  const dialogOpen = settings.dialog !== null || renameTarget !== null || viewerDefaults !== null
+  const dialogOpen = settings.dialog !== null || renameTarget !== null || viewerDefaults !== null || remoteDialogOpen
   const workspace = useWorkspace(!workspaceVisible || dialogOpen)
   const { activeStream, dialogBusy, repositories, runDialogAction, starting, streams } = workspace
   const initialLogsPending = Object.values(streams).some((stream) => stream && !stream.ready)
@@ -75,6 +77,11 @@ export function App() {
       await invoke('save_viewer_defaults', { defaults })
       setViewerDefaults(null)
     })
+  }
+
+  function showRemoteRepository() {
+    workspace.clearError()
+    setRemoteDialogOpen(true)
   }
 
   function openLogSettings(project: Repository, worktreeRoot: string | null = null) {
@@ -131,6 +138,16 @@ export function App() {
         className='flex min-h-0 flex-1 flex-col'
         inert={!workspaceVisible}
       >
+        {remoteDialogOpen && (
+          <RemoteRepositoryDialog
+            repositories={repositories}
+            onClose={() => setRemoteDialogOpen(false)}
+            onAdd={(repository) => {
+              setRemoteDialogOpen(false)
+              workspace.addRemoteRepository(repository)
+            }}
+          />
+        )}
         {viewerDefaults && (
           <TerminalDefaultsDialog
             defaults={viewerDefaults}
@@ -146,6 +163,7 @@ export function App() {
         {settings.dialog && (
           <LogDirectorySettings
             settings={settings.dialog.values}
+            repositoryId={settings.dialog.target.commonDir}
             repositoryName={settings.dialog.target.name}
             worktreeRoot={settings.dialog.target.worktreeRoot ?? undefined}
             busy={dialogBusy}
@@ -185,6 +203,7 @@ export function App() {
                 busy={starting || dialogBusy}
                 onActivityLoadedChange={setSidebarLoaded}
                 onAdd={workspace.addRepository}
+                onAddRemote={showRemoteRepository}
                 onSelect={workspace.selectWorktree}
                 onRename={showRenameWorktree}
                 onPin={workspace.pinWorktree}
@@ -207,6 +226,7 @@ export function App() {
               hasWorktrees={false}
               busy={dialogBusy}
               onAdd={workspace.addRepository}
+              onAddRemote={showRemoteRepository}
             />
           )}
         {!dialogOpen && workspace.error && (
