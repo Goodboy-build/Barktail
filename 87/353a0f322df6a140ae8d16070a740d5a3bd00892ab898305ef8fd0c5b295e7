@@ -1,0 +1,65 @@
+src/features/sidebar/remote-status.ts
+  s_fe4c2a21f70351::t_4fa3a6ba1bc26f 3-4,8-10,13-36
+  s_fe4c2a21f70351::t_74793ddaba7222 1-2,5-7,11-12
+docs/usage.md
+  s_fe4c2a21f70351::t_cc2581574ac14b 25,27,29
+  s_fe4c2a21f70351::t_74793ddaba7222 35-36
+  s_fe4c2a21f70351::t_951336bbb8a1c2 26,28
+  s_fe4c2a21f70351::t_3e30035b1d815b 33
+  s_fe4c2a21f70351::t_dae79bb30e3e26 7,32,38-39
+  s_fe4c2a21f70351::t_39a4df556ee5d6 3,23-24,30-31,34,37,40,65
+src/features/logs/log-pane.tsx
+  s_fe4c2a21f70351::t_bb73051622bebf 71
+  s_fe4c2a21f70351::t_efa43872ebb4b3 5,66-70
+src/barktail-app.tsx
+  s_fe4c2a21f70351::t_5dd77a53190f7e 8,28,32,82-86,141-150,166,206,229
+src/features/logs/worktree-log-panel.tsx
+  s_fe4c2a21f70351::t_3e30035b1d815b 263
+  s_fe4c2a21f70351::t_efa43872ebb4b3 10,27,32,202
+src/features/projects/remote-repository-dialog.tsx
+  s_fe4c2a21f70351::t_951336bbb8a1c2 171
+  s_fe4c2a21f70351::t_60111cf9bb21b4 33,42,49,52,68-69,72,83,95,104,106-112,116-125,127-129,131-154,156-168,193-212,216-253,258,296-298,300,302,308-312,314
+  s_fe4c2a21f70351::t_5dd77a53190f7e 2-32,34-38,40-41,43-48,50-51,53-67,70-71,73-82,84-94,96-103,155,173-174,213-215,255-257,259-295,299,301,303-307,313,315-317
+  s_fe4c2a21f70351::t_d56b57d09d9aa7 1,39
+  s_fe4c2a21f70351::t_04eac87f368619 113,169-170,172
+  s_fe4c2a21f70351::t_73265b514cd644 105,114-115,126,130,175-192,254
+src/features/projects/__tests__/remote-directory-browser.test.ts
+  s_fe4c2a21f70351::t_437f9da1441a81 1-95
+src/features/sidebar/project-section.tsx
+  s_fe4c2a21f70351::t_4fa3a6ba1bc26f 8-9,13,59-60,91-118,127
+  s_fe4c2a21f70351::t_74793ddaba7222 58
+  s_fe4c2a21f70351::t_efa43872ebb4b3 1,7,10,87,120,128-150,155,164,174
+src/features/sidebar/__tests__/remote-status.test.ts
+  s_fe4c2a21f70351::t_74793ddaba7222 1-40
+src/features/projects/workspace-empty-state.tsx
+  s_fe4c2a21f70351::t_3e4d204cb3d30c 3,10,13,27-28,31
+src/features/projects/remote-directory-browser.ts
+  s_fe4c2a21f70351::t_5dd77a53190f7e 1-37
+src/features/settings/log-directory-settings.tsx
+  s_fe4c2a21f70351::t_efa43872ebb4b3 8,12,23,25-26,33-39,96-97,121,139
+src/features/sidebar/worktree-sidebar.tsx
+  s_fe4c2a21f70351::t_3e4d204cb3d30c 26,46,110,113
+  s_fe4c2a21f70351::t_84ef022cd23037 9
+src/features/projects/add-repository-button.tsx
+  s_fe4c2a21f70351::t_437f9da1441a81 32,46-57,96,103,111
+  s_fe4c2a21f70351::t_3e4d204cb3d30c 12,14,16,25-29,36-45,58,77-78,80,83,92,138
+  s_fe4c2a21f70351::t_8388cda1cc7d61 1-2,4-11,30-31,33-35,59-76,79,81-82,84-91,93-95,97-102,104-110,112-137
+README.md
+  s_fe4c2a21f70351::t_dae79bb30e3e26 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "87353a0f322df6a140ae8d16070a740d5a3bd00892ab898305ef8fd0c5b295e7",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
