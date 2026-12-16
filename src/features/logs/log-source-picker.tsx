@@ -1,11 +1,11 @@
-import { type Ref, useRef, useState } from 'react'
+import { type Ref, useRef } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown, Search, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { createTooltipHandle, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+
+import { LogSourceList } from './log-source-list'
 
 interface LogSourcePickerProps {
   fileCount: number
@@ -33,7 +33,6 @@ export function LogSourcePicker({
   onChange,
 }: LogSourcePickerProps) {
   const searchInput = useRef<HTMLInputElement>(null)
-  const [fileTooltip] = useState(() => createTooltipHandle<string>())
   const hasQuery = query.trim().length > 0
   const canSelect = visibleFileCount < matchingFiles.length
   const canDeselect = visibleFileCount > 0
@@ -123,57 +122,13 @@ export function LogSourcePicker({
                 {hasQuery ? 'Deselect matches' : 'Deselect all'}
               </Button>
             </div>
-            <div className='min-h-0 overflow-y-auto pt-1'>
-              {matchingFiles.length === 0 && (
-                <p
-                  role='status'
-                  className='px-2 py-2 text-xs text-muted-foreground'
-                >No matching files</p>
-              )}
-              {matchingFiles.map((file) => (
-                <TooltipTrigger
-                  key={file}
-                  handle={fileTooltip}
-                  payload={file}
-                  render={<label />}
-                  className='flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-accent'
-                >
-                  <Checkbox
-                    disabled={busy}
-                    checked={!disabledFiles.has(file)}
-                    onCheckedChange={() => onToggle(file)}
-                  />
-                  <span
-                    data-log-file-name=''
-                    className='min-w-0 truncate font-mono text-xs'
-                  >{file}</span>
-                </TooltipTrigger>
-              ))}
-            </div>
-            <Tooltip
-              handle={fileTooltip}
-              onOpenChange={(open, { trigger, cancel }) => {
-                if (open) {
-                  const fileName = trigger?.querySelector('[data-log-file-name]')
-                  if (!fileName || fileName.scrollWidth <= fileName.clientWidth) {
-                    cancel()
-                    if (fileTooltip.isOpen) {
-                      fileTooltip.close()
-                    }
-                  }
-                }
-              }}
-            >
-              {({ payload }) => (
-                <TooltipContent
-                  side='right'
-                  sideOffset={8}
-                  className='block max-w-[min(24rem,var(--available-width,100vw))] font-mono wrap-anywhere'
-                >
-                  {payload}
-                </TooltipContent>
-              )}
-            </Tooltip>
+            <LogSourceList
+              key={query}
+              files={matchingFiles}
+              disabledFiles={disabledFiles}
+              busy={busy}
+              onToggle={onToggle}
+            />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

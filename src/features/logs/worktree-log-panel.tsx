@@ -73,7 +73,10 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
   const files = status?.kind === 'watching' ? status.files : []
   const matchingFiles = search ? files.filter(matchesFile) : files
   const disabledFiles = useMemo(() => new Set(worktree.viewer.disabledFiles), [worktree.viewer.disabledFiles])
-  const visibleFileCount = matchingFiles.filter((file) => !disabledFiles.has(file)).length
+  const visibleFileCount = disabledFiles.size === 0
+    ? matchingFiles.length
+    : matchingFiles.reduce((count, file) => disabledFiles.has(file) ? count : count + 1, 0)
+
   const visibleLines = useMemo(() => {
     if (!search && disabledFiles.size === 0) {
       return lines
