@@ -1,0 +1,21 @@
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_66084e959d742a::t_1777bc35a4aca1 417,423,431-447
+src/features/logs/use-log-streams.ts
+  s_66084e959d742a::t_5b12e7385c05ea 312-313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "536cbd365c63ec790617266d190fdf3baf5132f90449c2ed05a05cbad0441b28",
+  "prompts": {},
+  "sessions": {
+    "s_66084e959d742a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28085-c561-7682-895d-85c47cf662f0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
