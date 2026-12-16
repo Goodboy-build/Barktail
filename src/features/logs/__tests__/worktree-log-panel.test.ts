@@ -76,7 +76,7 @@ function followButton(html: string) {
   return html.match(/<button[^>]*aria-label="Follow latest"[^>]*>/)?.[0]
 }
 
-test.each([true, false])('Follow latest stays clickable during a scroll or history read and restores follow=%s', (follow) => {
+test.each([true, false])('Follow latest stays enabled and displays the paused state with follow=%s', (follow) => {
   const history = startHistory(['app.log'], null, [])
   const live = {
     ...history,
@@ -94,7 +94,7 @@ test.each([true, false])('Follow latest stays clickable during a scroll or histo
   }
 })
 
-test('the viewport follows exactly when the Follow latest button is pressed', () => {
+test('the viewport following prop matches the rendered Follow latest pressed state', () => {
   const history = startHistory(['app.log'], null, [])
   const live = {
     ...history,
@@ -111,4 +111,19 @@ test('the viewport follows exactly when the Follow latest button is pressed', ()
       }
     }
   }
+})
+
+test('empty history shows a failed read once and offers a retry', () => {
+  const history = startHistory(['app.log'], null, [])
+  const failed = toolbar({
+    ...history,
+    error: 'Could not read app.log'
+  }, true)
+
+  expect(failed.match(/Could not read app\.log/g)).toHaveLength(1)
+  expect(failed).toContain('Retry loading older logs')
+  expect(toolbar({
+    ...history,
+    loading: 'older'
+  }, true)).not.toContain('Retry loading older logs')
 })

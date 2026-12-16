@@ -11,6 +11,7 @@ function renderList(files: string[], selectedFiles?: string[], selectedOnly = fa
     selectedOnly,
     busy: false,
     onToggle: vi.fn(),
+    onEmptySelection: vi.fn(),
   }))
 }
 

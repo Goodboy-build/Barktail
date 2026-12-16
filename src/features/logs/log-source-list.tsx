@@ -10,11 +10,12 @@ interface LogSourceListProps {
   selectedOnly: boolean
   busy: boolean
   onToggle: (name: string) => void
+  onEmptySelection: () => void
 }
 
 const rowHeight = 32
 
-export function LogSourceList({ files: matches, selectedFiles, selectedOnly, busy, onToggle }: LogSourceListProps) {
+export function LogSourceList({ files: matches, selectedFiles, selectedOnly, busy, onToggle, onEmptySelection }: LogSourceListProps) {
   const files = useMemo(() => selectedOnly && selectedFiles
     ? matches.filter((file) => selectedFiles.has(file))
     : matches, [matches, selectedFiles, selectedOnly])
@@ -23,6 +24,8 @@ export function LogSourceList({ files: matches, selectedFiles, selectedOnly, bus
   const [fileTooltip] = useState(() => createTooltipHandle<string>())
   const [focusedFile, setFocusedFile] = useState<string | null>(null)
   const focusedIndex = focusedFile === null ? -1 : files.indexOf(focusedFile)
+  const neighbor = useRef<HTMLSpanElement>(null)
+  const neighborIndex = focusedIndex === files.length - 1 ? focusedIndex - 1 : focusedIndex + 1
 
   // eslint-disable-next-line react-hooks/incompatible-library -- The virtualizer stays local to this component and Vite uses the standard React transform.
   const list = useVirtualizer({
@@ -96,10 +99,22 @@ export function LogSourceList({ files: matches, selectedFiles, selectedOnly, bus
                 className='flex h-full cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-accent'
               >
                 <Checkbox
+                  ref={row.index === neighborIndex ? neighbor : undefined}
                   disabled={busy}
                   checked={!selectedFiles || selectedFiles.has(file)}
                   onFocus={() => setFocusedFile(file)}
-                  onCheckedChange={() => onToggle(file)}
+                  onCheckedChange={() => {
+                    // The focused row will disappear from a selected-only list.
+                    if (selectedOnly && focusedFile === file) {
+                      if (neighbor.current) {
+                        neighbor.current.focus()
+                      } else {
+                        onEmptySelection()
+                      }
+                    }
+
+                    onToggle(file)
+                  }}
                 />
                 <span
                   data-log-file-name=''

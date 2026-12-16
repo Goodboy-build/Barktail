@@ -151,6 +151,7 @@ export function LogSourcePicker({
               selectedOnly={selectedOnly}
               busy={busy}
               onToggle={onToggle}
+              onEmptySelection={() => searchInput.current?.focus()}
             />
           </Popover.Popup>
         </Popover.Positioner>

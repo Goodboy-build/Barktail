@@ -59,10 +59,6 @@ function historyLabel(history: LogHistory) {
     return history.loading === 'older' ? 'Loading older lines…' : 'Loading newer lines…'
   }
 
-  if (history.error) {
-    return history.error
-  }
-
   return history.older.size ? 'Viewing history' : 'Start of history'
 }
 
@@ -135,6 +131,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
   }
 
   const canClear = lines.length > 0 || history !== null
+  const canLoadOlder = visibleFileCount > 0 && (!history || !!history.error)
 
   useHotkeys('mod+k', onClear, {
     enabled: clearShortcutEnabled && canClear,
@@ -336,18 +333,18 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
         <div
           className='log-empty'
           onWheel={(event) => {
-            if (event.deltaY < 0 && visibleFileCount > 0 && !history) {
+            if (event.deltaY < 0 && canLoadOlder) {
               void stream.loadHistory('older')
             }
           }}
         >
-          {history ? historyLabel(history) : emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
-          {!history && visibleFileCount > 0 && (
+          {history && !history.error ? historyLabel(history) : emptyLogMessage(files.length, matchingFiles.length, visibleFileCount)}
+          {canLoadOlder && (
             <Button
               variant='ghost'
               className='mt-2 justify-self-center text-xs'
               onClick={() => void stream.loadHistory('older')}
-            >Load older logs</Button>
+            >{history?.error ? 'Retry loading older logs' : 'Load older logs'}</Button>
           )}
         </div>
       )}
