@@ -1,0 +1,30 @@
+src/features/projects/workspace-panes.ts
+  s_66084e959d742a::t_5b12e7385c05ea 162-164
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_66084e959d742a::t_1777bc35a4aca1 913-932
+  s_dec8988876d39d::t_f7b6d5334a4dbc 933-934
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "795ef5d8a8b58f8e71f5ea99a8795627deb96d3f4cd9ce71d105009fb08d703f",
+  "prompts": {},
+  "sessions": {
+    "s_66084e959d742a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28085-c561-7682-895d-85c47cf662f0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_dec8988876d39d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f9e-3d91-7263-bbb9-d6dc7cc8c370",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
