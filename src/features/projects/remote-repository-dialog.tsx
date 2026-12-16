@@ -206,10 +206,10 @@ export function RemoteRepositoryDialog({ repositories, onClose, onAdd }: RemoteR
                 variant='ghost'
                 aria-label='Go to parent folder'
                 title='Go to parent folder'
-                disabled={busy || !directory?.parent}
+                disabled={busy || !visibleDirectory?.parent}
                 onClick={() => {
-                  if (directory?.parent) {
-                    navigate(directory.parent)
+                  if (visibleDirectory?.parent) {
+                    navigate(visibleDirectory.parent)
                   }
                 }}
               >
