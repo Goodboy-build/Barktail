@@ -1,0 +1,28 @@
+src/features/logs/log-source-picker.tsx
+  s_fe4c2a21f70351::t_9511817dc5b640 1,7-8,125-131
+src/features/logs/log-source-list.tsx
+  s_fe4c2a21f70351::t_6e1187cf31c7dc 27-30,45,82-85
+  s_fe4c2a21f70351::t_d0a040b975e4f3 63-67,70
+  s_fe4c2a21f70351::t_fb77803664c48b 1-26,31-44,46-62,68-69,71-81,86-134
+src/features/logs/worktree-log-panel.tsx
+  s_fe4c2a21f70351::t_6c5d99aed00dea 76-78
+  s_fe4c2a21f70351::t_6e1187cf31c7dc 79
+src/features/logs/__tests__/log-source-list.test.ts
+  s_fe4c2a21f70351::t_ecbb6f54f7254a 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "37adef6fea4353412430d85b2b12281afb6a878091996d983279710d487a8133",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
