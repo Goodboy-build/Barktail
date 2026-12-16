@@ -1,0 +1,41 @@
+src-tauri/src/readers.rs
+  s_14d5b1c9ed3c81::t_8ee56195af8e97 36,77
+src/features/logs/use-log-streams.ts
+  s_14d5b1c9ed3c81::t_dc8c9e96c0ba92 75,102,109,126,162-170,172,495-496,498
+src-tauri/src/remote/ssh.rs
+  s_14d5b1c9ed3c81::t_8ee56195af8e97 150
+src-tauri/src/settings/viewer.rs
+  s_14d5b1c9ed3c81::t_8ee56195af8e97 2,139,150-152,171-174
+  s_14d5b1c9ed3c81::t_a2c6f18fd001d0 169-170
+src-tauri/src/readers/tests.rs
+  s_14d5b1c9ed3c81::t_511efdbead0930 92-125
+  s_14d5b1c9ed3c81::t_7ffeb77347ecfe 91
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_14d5b1c9ed3c81::t_511efdbead0930 203-228
+docs/usage.md
+  s_14d5b1c9ed3c81::t_3e2769966e71cb 86
+src-tauri/src/remote/tail.rs
+  s_14d5b1c9ed3c81::t_8ee56195af8e97 6-20
+src-tauri/src/settings/tests.rs
+  s_14d5b1c9ed3c81::t_511efdbead0930 382-406
+  s_14d5b1c9ed3c81::t_791cf6d5d83a39 381
+src/features/logs/worktree-log-panel.tsx
+  s_14d5b1c9ed3c81::t_dc8c9e96c0ba92 75
+  s_14d5b1c9ed3c81::t_3e2769966e71cb 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f45e197d6bd0bbfb6997f7552e990af48fbca81f52cc5ef7e9d40d8af07689db",
+  "prompts": {},
+  "sessions": {
+    "s_14d5b1c9ed3c81": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fbd-7daf-7670-8f27-8f5ea5f74430",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
