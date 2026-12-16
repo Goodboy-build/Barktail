@@ -1,0 +1,33 @@
+docs/usage.md
+  s_fe4c2a21f70351::t_05c6976bb1d0f5 79
+src-tauri/src/readers/tests.rs
+  s_fe4c2a21f70351::t_35cc08a8c21938 46-49,57-60
+  s_fe4c2a21f70351::t_c7e20702a88eb6 2,16-45,50-56,61-75
+  s_fe4c2a21f70351::t_6946114a37e7cd 76-77
+src-tauri/crates/barktail-reader/src/tail/tests.rs
+  s_fe4c2a21f70351::t_05c6976bb1d0f5 191-243
+  s_fe4c2a21f70351::t_bce398cde108af 151,154
+  s_fe4c2a21f70351::t_4dcfe6973b30f9 244
+DEVELOPMENT.md
+  s_fe4c2a21f70351::t_05c6976bb1d0f5 79
+src-tauri/crates/barktail-reader/src/tail.rs
+  s_fe4c2a21f70351::t_ece3450595c60f 2,112,154
+  s_fe4c2a21f70351::t_c7854598466c70 5,15-18,92-105,111,113-153,155-171,174-175,187-190,193,195,197-203,217-218,228-229,237-244,246-260,340,524,545,567-568,587-588
+  s_fe4c2a21f70351::t_35cc08a8c21938 106-110,209-214,222-227,561-566
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "66032dff9149bde5812edf729d8a28a7f0a5a126a52af95c313ec3dd60d5ac51",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
