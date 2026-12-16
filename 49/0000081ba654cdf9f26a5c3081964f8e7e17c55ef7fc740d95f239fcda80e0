@@ -1,0 +1,69 @@
+src/features/sidebar/project-section.tsx
+  s_14d5b1c9ed3c81::t_6a3a4331f8f067 119
+  s_14d5b1c9ed3c81::t_b06139950a6b71 1,9,61,115,155,158-165
+  s_14d5b1c9ed3c81::t_8ea12c6c8db990 62,124-154,156
+src/features/sidebar/use-worktree-activity.ts
+  s_14d5b1c9ed3c81::t_6c9b3b2d466b83 98
+  s_14d5b1c9ed3c81::t_2be11f2cb72255 7-9,52,62,72
+  s_14d5b1c9ed3c81::t_a640f315a1cde1 23-24,28-49,53,61,67,69-71,73-75,78-81,85-97,99-103,107
+  s_14d5b1c9ed3c81::t_0dd2a64f3f13f7 50-51
+src/features/sidebar/__tests__/remote-status.test.ts
+  s_14d5b1c9ed3c81::t_5da993332956f3 3-4,8,11-12,72-75,81-98,103
+  s_14d5b1c9ed3c81::t_0faa8a035e9044 76-80,99-102
+src/features/sidebar/__tests__/worktree-activity.test.ts
+  s_14d5b1c9ed3c81::t_210cd0f55153a0 45-48
+  s_14d5b1c9ed3c81::t_6c9b3b2d466b83 1-44,49-64
+src/features/sidebar/remote-status.ts
+  s_14d5b1c9ed3c81::t_b06139950a6b71 5,26,30,35
+src/features/sidebar/worktree-sidebar.tsx
+  s_14d5b1c9ed3c81::t_2be11f2cb72255 34,55,58,90
+DEVELOPMENT.md
+  s_14d5b1c9ed3c81::t_6a3a4331f8f067 112
+src/features/sidebar/__tests__/project-section.test.ts
+  s_14d5b1c9ed3c81::t_5da993332956f3 1-44,46-50,56,69-80
+  s_14d5b1c9ed3c81::t_0faa8a035e9044 63
+  s_14d5b1c9ed3c81::t_8ea12c6c8db990 45,51-55,57-62,64-68
+src/features/projects/project-types.ts
+  s_14d5b1c9ed3c81::t_b06139950a6b71 3-4,7-10,13-19
+  s_dec8988876d39d::t_9a6231280f6c3c 20
+src/features/projects/use-workspace.ts
+  s_14d5b1c9ed3c81::t_2be11f2cb72255 12,24-25,184-201,213-222,237,248-249,280
+src/features/projects/workspace-panes.ts
+  s_14d5b1c9ed3c81::t_dcd1d5fe2f07fd 131-139
+src/features/sidebar/project-actions.tsx
+  s_14d5b1c9ed3c81::t_b06139950a6b71 9,15,47
+src/features/logs/use-log-streams.ts
+  s_14d5b1c9ed3c81::t_dcd1d5fe2f07fd 430,438
+docs/usage.md
+  s_14d5b1c9ed3c81::t_6a3a4331f8f067 9-10,37
+  s_14d5b1c9ed3c81::t_8ea12c6c8db990 43
+src/barktail-app.tsx
+  s_14d5b1c9ed3c81::t_2be11f2cb72255 216
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_14d5b1c9ed3c81::t_6a3a4331f8f067 784-825
+  s_14d5b1c9ed3c81::t_5c19ad6cc9e486 826
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "490000081ba654cdf9f26a5c3081964f8e7e17c55ef7fc740d95f239fcda80e0",
+  "prompts": {},
+  "sessions": {
+    "s_14d5b1c9ed3c81": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fbd-7daf-7670-8f27-8f5ea5f74430",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_dec8988876d39d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f9e-3d91-7263-bbb9-d6dc7cc8c370",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
