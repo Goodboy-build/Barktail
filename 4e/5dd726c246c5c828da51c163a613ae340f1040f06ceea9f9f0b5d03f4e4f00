@@ -1,0 +1,23 @@
+src/features/projects/remote-repository-dialog.tsx
+  s_66084e959d742a::t_5b12e7385c05ea 209,211-212
+src/features/projects/add-repository-button.tsx
+  s_66084e959d742a::t_5b12e7385c05ea 81
+src/features/projects/__tests__/add-repository-button.test.ts
+  s_66084e959d742a::t_4dbba16b0ef639 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4e5dd726c246c5c828da51c163a613ae340f1040f06ceea9f9f0b5d03f4e4f00",
+  "prompts": {},
+  "sessions": {
+    "s_66084e959d742a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28085-c561-7682-895d-85c47cf662f0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
