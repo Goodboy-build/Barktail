@@ -148,10 +148,10 @@ fn a_symlink_swapped_in_for_a_directory_cannot_redirect_the_scan() {
         &directory,
         MAX_SUBDIRECTORY_DEPTH,
         &mut scan,
-        &mut |parent, name, _, stat| {
+        &mut |parent, name, path, stat| {
             let mut log = TrackedLog::default();
             log.observe(parent, name, stat, true).unwrap();
-            lines.extend(log.read(BATCH_LINES, &mut remaining).unwrap().0);
+            lines.extend(log.read(path, BATCH_LINES, &mut remaining).unwrap().0);
         },
     )
     .unwrap();
@@ -186,6 +186,60 @@ fn skips_a_file_replaced_by_a_symlink_or_fifo_between_stat_and_open() {
     .unwrap();
     assert_eq!(scan.paths.len(), 2);
     assert!(latest_log_modified_at(directory.path()).is_none());
+}
+
+#[test]
+fn reopening_a_log_preserves_partial_lines_and_detects_rewrites_and_rotation() {
+    let dir = temp_log_directory();
+    let path = dir.path().join("app.log");
+    let mut tail = Tail::default();
+    fs::write(&path, "first\npart").unwrap();
+    assert_eq!(tail.poll(dir.path()).1[0].text, "first");
+
+    // Exercise the uncached path even when this test has plenty of descriptors.
+    let poll = |tail: &mut Tail| {
+        let log = tail.files.get_mut(&path).unwrap().current.as_mut().unwrap();
+        log.handle = None;
+        let (status, lines) = tail.poll(dir.path());
+        assert!(matches!(status, Status::Watching { warning: None, .. }));
+        lines.into_iter().map(|line| line.text).collect::<Vec<_>>()
+    };
+    assert!(poll(&mut tail).is_empty());
+    OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap()
+        .write_all(b"ial\n")
+        .unwrap();
+    assert_eq!(poll(&mut tail), ["partial"]);
+    assert!(poll(&mut tail).is_empty());
+    fs::write(&path, "a longer replacement\n").unwrap();
+    assert_eq!(poll(&mut tail), ["a longer replacement"]);
+    fs::rename(&path, path.with_extension("log.1")).unwrap();
+    fs::write(&path, "new file\n").unwrap();
+    assert_eq!(poll(&mut tail), ["new file"]);
+    assert!(poll(&mut tail).is_empty());
+}
+
+#[test]
+fn reopening_a_log_rejects_an_ancestor_swapped_for_a_symlink() {
+    let dir = temp_log_directory();
+    let root = dir.path().join("logs");
+    let moved = dir.path().join("moved");
+    fs::create_dir(&root).unwrap();
+    let path = root.join("app.log");
+    fs::write(&path, "inside\n").unwrap();
+    let mut log = TrackedLog::default();
+    scan_logs(&root, |parent, name, _, stat| {
+        log.observe(parent, name, stat, true).unwrap();
+    })
+    .unwrap();
+    log.current.as_mut().unwrap().handle = None;
+    fs::rename(&root, &moved).unwrap();
+    symlink(&moved, &root).unwrap();
+    let mut remaining = BATCH_BYTES;
+    let error = log.read(&path, BATCH_LINES, &mut remaining).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::NotADirectory);
 }
 
 #[test]

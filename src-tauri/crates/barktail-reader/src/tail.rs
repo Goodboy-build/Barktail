@@ -1,7 +1,8 @@
 use rustix::{
-    fd::{BorrowedFd, OwnedFd},
+    fd::{AsFd, BorrowedFd, OwnedFd},
     fs::{self, AtFlags, Dev, Dir, FileType, Mode, OFlags, Stat},
     io::Errno,
+    process::{getrlimit, Resource},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -11,6 +12,10 @@ use std::{
     io::{self, Read, Seek, SeekFrom},
     os::unix::ffi::OsStrExt,
     path::{Component, Path, PathBuf},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        LazyLock,
+    },
     time::{Duration, SystemTime},
 };
 
@@ -84,12 +89,90 @@ pub struct Tail {
     backlog: bool,
 }
 
-// Hold each inode until its last complete line has been consumed. Multiple
-// rotations can occur while an earlier generation is still catching up.
+// All panes share the process descriptor limit. Leave at least half for Git,
+// SSH, directory scans, settings and the webview, even during pane switches.
+static HANDLE_LIMIT: LazyLock<usize> = LazyLock::new(|| {
+    let limit = getrlimit(Resource::Nofile).current.unwrap_or(u64::MAX);
+    (limit / 2).min(256) as usize
+});
+static HELD_FILES: AtomicUsize = AtomicUsize::new(0);
+
+struct HeldFile(File);
+
+impl HeldFile {
+    fn keep(file: File, active: bool) -> Option<Self> {
+        // Leave slots for changed files, incomplete lines and pending rotations
+        // even when a large history of idle logs was discovered at startup.
+        let limit = if active {
+            *HANDLE_LIMIT
+        } else {
+            *HANDLE_LIMIT / 2
+        };
+        HELD_FILES
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                (count < limit).then_some(count + 1)
+            })
+            .ok()
+            .map(|_| Self(file))
+    }
+}
+
+impl Drop for HeldFile {
+    fn drop(&mut self) {
+        HELD_FILES.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+#[derive(PartialEq)]
+struct Revision {
+    size: i64,
+    modified: (i64, u32),
+    changed: (i64, u32),
+}
+
+impl From<&Stat> for Revision {
+    fn from(stat: &Stat) -> Self {
+        Self {
+            size: stat.st_size,
+            modified: (stat.st_mtime, stat.st_mtime_nsec as u32),
+            changed: (stat.st_ctime, stat.st_ctime_nsec as u32),
+        }
+    }
+}
+
+struct CurrentLog {
+    identity: FileIdentity,
+    revision: Revision,
+    needs_read: bool,
+    handle: Option<HeldFile>,
+    cursor: FileTail,
+}
+
+// A name can change between stat and open. Never follow a symlink or block on
+// a FIFO, and only use the handle if it still refers to the scanned inode.
+fn open_log(
+    parent: impl AsFd,
+    name: impl rustix::path::Arg,
+    identity: FileIdentity,
+) -> io::Result<Option<(File, Stat)>> {
+    let file = match fs::openat(parent, name, LOG_FLAGS, Mode::empty()) {
+        Ok(file) => file,
+        Err(Errno::LOOP | Errno::NOENT) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let metadata = fs::fstat(&file)?;
+    if FileType::from_raw_mode(metadata.st_mode) != FileType::RegularFile
+        || file_identity(&metadata) != identity
+    {
+        return Ok(None);
+    }
+    Ok(Some((File::from(file), metadata)))
+}
+
 #[derive(Default)]
 struct TrackedLog {
-    current: Option<FileTail>,
-    rotated: VecDeque<FileTail>,
+    current: Option<CurrentLog>,
+    rotated: VecDeque<(HeldFile, FileTail)>,
 }
 
 impl TrackedLog {
@@ -101,44 +184,49 @@ impl TrackedLog {
         backfill: bool,
     ) -> io::Result<()> {
         let identity = file_identity(metadata);
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|tail| tail.identity == identity)
-        {
+        if let Some(log) = self.current.as_mut().filter(|log| log.identity == identity) {
+            let revision = Revision::from(metadata);
+            log.needs_read |= log.revision != revision;
+            log.revision = revision;
             return Ok(());
         }
-        // The name can change between stat and open. Open without following
-        // symlinks or waiting on FIFOs, then verify the handle before reading.
-        let file = match fs::openat(parent, name, LOG_FLAGS, Mode::empty()) {
-            Ok(file) => file,
-            Err(Errno::LOOP) => return Ok(()),
-            Err(error) => return Err(error.into()),
-        };
-        let metadata = fs::fstat(&file)?;
-        if FileType::from_raw_mode(metadata.st_mode) == FileType::RegularFile
-            && file_identity(&metadata) == identity
-        {
+        if let Some((mut file, metadata)) = open_log(parent, name, identity)? {
             let size = u64::try_from(metadata.st_size).unwrap_or_default();
-            let next = FileTail::start(File::from(file), identity, size, backfill)?;
+            let cursor = FileTail::start(&mut file, size, backfill)?;
             self.retire();
-            self.current = Some(next);
+            self.current = Some(CurrentLog {
+                identity,
+                revision: Revision::from(&metadata),
+                needs_read: true,
+                handle: HeldFile::keep(file, !backfill),
+                cursor,
+            });
         }
         Ok(())
     }
 
     fn retire(&mut self) {
-        if let Some(mut old) = self.current.take() {
+        if let Some(CurrentLog {
+            handle: Some(file),
+            mut cursor,
+            ..
+        }) = self.current.take()
+        {
             // A writer may keep the old handle open indefinitely. Drain what
             // was present at rotation, then give the replacement its turn.
-            old.retired_end = old.file.metadata().ok().map(|metadata| metadata.len());
-            self.rotated.push_back(old);
+            cursor.retired_end = file.0.metadata().ok().map(|metadata| metadata.len());
+            self.rotated.push_back((file, cursor));
         }
     }
 
-    fn read(&mut self, line_limit: usize, remaining: &mut u64) -> io::Result<(Vec<String>, bool)> {
-        while let Some(old) = self.rotated.front_mut() {
-            let (lines, more) = old.read(line_limit, remaining)?;
+    fn read(
+        &mut self,
+        path: &Path,
+        line_limit: usize,
+        remaining: &mut u64,
+    ) -> io::Result<(Vec<String>, bool)> {
+        while let Some((file, old)) = self.rotated.front_mut() {
+            let (lines, more) = old.read(&mut file.0, line_limit, remaining)?;
             if !more {
                 self.rotated.pop_front();
             }
@@ -146,10 +234,30 @@ impl TrackedLog {
                 return Ok((lines, !self.rotated.is_empty() || self.current.is_some()));
             }
         }
-        match &mut self.current {
-            Some(current) => current.read(line_limit, remaining),
-            None => Ok((Vec::new(), false)),
+        let Some(log) = &mut self.current else {
+            return Ok((Vec::new(), false));
+        };
+        if let Some(file) = &mut log.handle {
+            return log.cursor.read(&mut file.0, line_limit, remaining);
         }
+        if !log.needs_read {
+            return Ok((Vec::new(), false));
+        }
+
+        // Uncached files keep their cursor, including the truncation checkpoint
+        // and any partial line. Repeat the no-follow walk before reopening.
+        let parent = open_log_directory(path.parent().expect("scanned log has a parent"))?;
+        let name = path.file_name().expect("scanned log has a name");
+        let Some((mut file, _)) = open_log(&parent, name, log.identity)? else {
+            return Ok((Vec::new(), false));
+        };
+        let backfill = log.cursor.initial_end.is_some();
+        let (lines, more) = log.cursor.read(&mut file, line_limit, remaining)?;
+        log.needs_read = more;
+        if more || !log.cursor.pending.is_empty() || !backfill {
+            log.handle = HeldFile::keep(file, true);
+        }
+        Ok((lines, more))
     }
 }
 
@@ -229,7 +337,7 @@ impl Tail {
             if unreadable(path) {
                 continue;
             }
-            match log.read(BATCH_LINES - lines.len(), &mut remaining) {
+            match log.read(path, BATCH_LINES - lines.len(), &mut remaining) {
                 Ok((new_lines, more)) => {
                     self.backlog |= more;
                     if new_lines.is_empty() {
@@ -403,10 +511,8 @@ fn scan_log_directory(
 }
 
 struct FileTail {
-    file: File,
     initial_end: Option<u64>,
     retired_end: Option<u64>,
-    identity: FileIdentity,
     offset: u64,
     checkpoint: Vec<u8>,
     pending: Vec<u8>,
@@ -415,12 +521,7 @@ struct FileTail {
 }
 
 impl FileTail {
-    fn start(
-        mut file: File,
-        identity: FileIdentity,
-        size: u64,
-        backfill: bool,
-    ) -> io::Result<Self> {
+    fn start(file: &mut File, size: u64, backfill: bool) -> io::Result<Self> {
         let offset = if backfill {
             size.saturating_sub(READ_BYTES)
         } else {
@@ -431,10 +532,8 @@ impl FileTail {
         file.read_exact(&mut checkpoint)?;
 
         Ok(Self {
-            file,
             initial_end: backfill.then_some(size),
             retired_end: None,
-            identity,
             offset,
             skip_partial: checkpoint.last().is_some_and(|byte| *byte != b'\n'),
             checkpoint,
@@ -443,8 +542,7 @@ impl FileTail {
         })
     }
 
-    fn can_continue(&mut self, metadata: &Metadata) -> io::Result<bool> {
-        let file = &mut self.file;
+    fn can_continue(&self, file: &mut File, metadata: &Metadata) -> io::Result<bool> {
         if metadata.len() < self.offset {
             return Ok(false);
         }
@@ -460,9 +558,14 @@ impl FileTail {
         }
     }
 
-    fn read(&mut self, line_limit: usize, remaining: &mut u64) -> io::Result<(Vec<String>, bool)> {
-        let metadata = self.file.metadata()?;
-        if !self.can_continue(&metadata)? {
+    fn read(
+        &mut self,
+        file: &mut File,
+        line_limit: usize,
+        remaining: &mut u64,
+    ) -> io::Result<(Vec<String>, bool)> {
+        let metadata = file.metadata()?;
+        if !self.can_continue(file, &metadata)? {
             self.offset = 0;
             self.pending.clear();
             self.checkpoint.clear();
@@ -481,8 +584,8 @@ impl FileTail {
         let window = self.initial_end.map_or(READ_BYTES, |end| end - self.offset);
         let limit = available.min(window).min(*remaining);
         let mut bytes = Vec::new();
-        self.file.seek(SeekFrom::Start(self.offset))?;
-        (&mut self.file).take(limit).read_to_end(&mut bytes)?;
+        file.seek(SeekFrom::Start(self.offset))?;
+        file.take(limit).read_to_end(&mut bytes)?;
         let mut consumed = 0;
         let mut lines = Vec::new();
         for fragment in bytes.split_inclusive(|byte| *byte == b'\n') {

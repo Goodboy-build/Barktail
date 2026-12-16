@@ -1,5 +1,5 @@
 use super::*;
-use barktail_reader::protocol::MAX_REQUEST_BYTES;
+use barktail_reader::protocol::{RemoteDirectory, Request, MAX_REQUEST_BYTES};
 use std::{fs, time::Duration};
 use tauri::ipc::InvokeResponseBody;
 use tempfile::tempdir;
@@ -11,6 +11,68 @@ fn updates() -> (Channel<TailUpdate>, Receiver<InvokeResponseBody>) {
         Ok(())
     });
     (channel, receiver)
+}
+
+#[test]
+fn large_panes_leave_descriptors_for_settings_and_ssh() {
+    // Apply the Finder launch limit only to this test, never to parallel tests.
+    if std::env::var_os("BARKTAIL_TEST_LIMIT_FILES").is_none() {
+        let output = std::process::Command::new("/bin/sh")
+            .args(["-c", r#"ulimit -S -n 256 && exec "$0" --exact "$1""#])
+            .arg(std::env::current_exe().unwrap())
+            .arg("readers::tests::large_panes_leave_descriptors_for_settings_and_ssh")
+            .env("BARKTAIL_TEST_LIMIT_FILES", "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "{stdout}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+
+    let temp = tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let mut panes = [Tail::default(), Tail::default()];
+    let logs = root.join("logs");
+    fs::create_dir(&logs).unwrap();
+    for id in 0..512 {
+        fs::write(logs.join(format!("{id}.log")), "initial\n").unwrap();
+    }
+    for pane in &mut panes {
+        let (status, lines) = pane.poll(&logs);
+        assert!(
+            matches!(status, Status::Watching { warning: None, .. }),
+            "{status:?}"
+        );
+        assert_eq!(lines.len(), 512);
+    }
+    for id in 0..512 {
+        fs::write(logs.join(format!("{id}.log")), "initial\nnext\n").unwrap();
+    }
+    for pane in &mut panes {
+        let (status, lines) = pane.poll(&logs);
+        assert!(
+            matches!(status, Status::Watching { warning: None, .. }),
+            "{status:?}"
+        );
+        assert_eq!(lines.len(), 512);
+        assert!(lines.iter().all(|line| line.text == "next"));
+    }
+
+    let store = crate::settings::SettingsStore::new(root.join("settings"));
+    store.add_project(&root.join(".git"), "demo", None).unwrap();
+    assert_eq!(store.workspace().unwrap().projects.len(), 1);
+    let listing: RemoteDirectory = remote::ssh::local_request(&Request::Browse {
+        folder: root.clone(),
+    })
+    .unwrap();
+    assert!(listing.directories.iter().any(|name| name == "logs"));
+    for pane in &mut panes {
+        assert!(pane.poll(&logs).1.is_empty());
+    }
 }
 
 #[test]
