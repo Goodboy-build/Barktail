@@ -1,0 +1,22 @@
+src-tauri/src/remote/ssh/tests.rs
+  s_fe4c2a21f70351::t_738a0a86a5a760 7-8,20-23,25,27-30,230,234
+  s_fe4c2a21f70351::t_80c05ab632fa09 76,319,484,494-497,500-508,539
+src-tauri/src/remote/ssh.rs
+  s_fe4c2a21f70351::t_384e38517b58bc 15,183,208,217,272,279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6bde17d609305b1774c26178aa0432865cf440b0b8d6b02f43caca573e20db2",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
