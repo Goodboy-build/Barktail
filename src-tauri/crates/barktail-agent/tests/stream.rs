@@ -163,7 +163,7 @@ fn splits_large_escaped_batches_without_repeating_status() {
         None,
     ] {
         let frame = stream.frame();
-        assert!(frame.len() < 1024 * 1024 + 256);
+        assert!(frame.len() <= 1024 * 1024);
         let Frame::Update { status, lines } = serde_json::from_slice(&frame).unwrap() else {
             panic!("expected an update frame");
         };
