@@ -1,0 +1,23 @@
+src-tauri/src/settings/tests.rs
+  s_fe4c2a21f70351::t_dbff5b4ab79f19 56-68,71
+src-tauri/src/readers/tests.rs
+  s_fe4c2a21f70351::t_dbff5b4ab79f19 2,16-31,36-43
+  s_fe4c2a21f70351::t_aa5ef7a4137498 32-35,44-47
+  s_fe4c2a21f70351::t_50641828bc3307 48-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "369b53ae785b3516ed9776c3c9602fc9cdeb39dede4cce0189c8b7f613b66eb4",
+  "prompts": {},
+  "sessions": {
+    "s_fe4c2a21f70351": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eb8-e068-7e01-a07c-04cd8feeffac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
