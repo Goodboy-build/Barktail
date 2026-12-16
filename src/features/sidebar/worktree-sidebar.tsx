@@ -4,6 +4,7 @@ import type { WorktreeDetails } from './worktree-status'
 import type { SplitLayout } from '@/features/logs/log-types'
 import type { Repository, WorktreeEntry, WorktreePreferencesByProject } from '@/features/projects/project-types'
 
+import { BarktailMark } from '@/components/barktail-mark'
 import { createTooltipHandle } from '@/components/ui/tooltip'
 import { AddRepositoryButton } from '@/features/projects/add-repository-button'
 
@@ -12,8 +13,6 @@ import { SidebarSkeleton } from './sidebar-skeleton'
 import { useHeldPlacement } from './use-held-placement'
 import { useWorktreeActivity } from './use-worktree-activity'
 import { WorktreeTooltip } from './worktree-tooltip'
-
-const barktailMark = new URL('../../../src-tauri/icons/mark.svg?no-inline', import.meta.url).href
 
 interface WorktreeSidebarProps {
   hasMacTitleBar: boolean
@@ -64,12 +63,7 @@ export function WorktreeSidebar({
         className='flex h-titlebar shrink-0 items-center gap-1.5 pl-4 select-none data-tauri-drag-region:pl-22 md:gap-2 md:data-tauri-drag-region:pl-23'
         data-tauri-drag-region={hasMacTitleBar ? 'deep' : undefined}
       >
-        <img
-          className='w-6.5 shrink-0'
-          src={barktailMark}
-          alt=''
-          draggable={false}
-        />
+        <BarktailMark className='size-6.5 shrink-0' />
         <h1 className='font-semibold md:text-lg'>Barktail</h1>
       </header>
       {loaded

@@ -1,3 +1,5 @@
+import { BarktailMark } from '@/components/barktail-mark'
+
 import { AddRepositoryButton } from './add-repository-button'
 
 interface WorkspaceEmptyStateProps {
@@ -13,6 +15,7 @@ export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, o
 
   return (
     <section className='grid flex-1 content-center justify-items-center gap-3 p-4 text-center'>
+      {!hasProjects && <BarktailMark className='mb-2 size-24' />}
       <h2 className='text-2xl font-semibold'>{title}</h2>
       <p className='text-sm text-muted-foreground'>
         {hasProjects
