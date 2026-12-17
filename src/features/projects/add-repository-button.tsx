@@ -78,7 +78,7 @@ export function AddRepositorySplitButton({ busy, onAdd, onAddRemote }: AddReposi
         variant='gold'
         className='min-w-0 flex-1 rounded-r-none px-1 focus-visible:z-10 max-md:gap-1 max-md:text-xs'
         disabled={busy}
-        aria-haspopup='dialog'
+        aria-haspopup={remote ? 'dialog' : undefined}
         onClick={remote ? onAddRemote : onAdd}
       >
         {remote

@@ -10,7 +10,7 @@ use std::{
     ffi::{CStr, OsStr},
     fs::{File, Metadata},
     io::{self, Read, Seek, SeekFrom},
-    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    os::unix::fs::MetadataExt,
     path::{Component, Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -599,10 +599,14 @@ fn scan_log_directory(
     while let Some(entry) = entries.read() {
         let entry = entry?;
         let name = entry.file_name();
-        if matches!(name.to_bytes(), b"." | b"..") {
+        // Selection and history reopen sources by their UTF-8 relative path.
+        // Skip unrepresentable components before descending or tracking a file.
+        let Ok(filename) = name.to_str() else {
+            continue;
+        };
+        if matches!(filename, "." | "..") {
             continue;
         }
-        let filename = OsStr::from_bytes(name.to_bytes());
         let log_name = Path::new(filename).extension() == Some(OsStr::new("log"));
         let file_type = entry.file_type();
         let may_be_directory =

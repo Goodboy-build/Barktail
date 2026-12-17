@@ -309,7 +309,8 @@ export function createLogReaders() {
         lines: incoming.length ? previous.lines.concat(incoming).slice(-HISTORY_LIMIT) : previous.lines
       })
 
-      const files = update.status.kind === 'watching' ? update.status.files : undefined
+      // Only a non-empty scan can establish the baseline for legacy hidden files.
+      const files = update.status.kind === 'watching' && update.status.files.length ? update.status.files : undefined
       if (!started) {
         earlyFiles ??= files
       } else if (current) {

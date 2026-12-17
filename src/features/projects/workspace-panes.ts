@@ -159,7 +159,9 @@ export function createWorkspacePanes(readers: LogReaders) {
         continue
       }
 
-      starts.push(readers.start(pane, selection.root, selection).finally(() => deferred.delete(pane)))
+      starts.push(readers.start(pane, selection.root, selection).then(() => {
+        deferred.delete(pane)
+      }))
     }
 
     const results = await Promise.allSettled(starts)

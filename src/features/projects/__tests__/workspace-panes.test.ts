@@ -414,18 +414,36 @@ test('new files stay unchecked in a filtered pane until selected, even during qu
   expect(selection()).toBeNull()
 })
 
-test('legacy hidden files use the first scan even when multiple updates precede startup', async () => {
+test('legacy hidden files use the first non-empty scan when multiple updates precede startup', async () => {
   const readers = createLogReaders()
   const pending = deferred<Worktree>()
   invoke.mockReturnValueOnce(pending.promise)
   const starting = readers.start('a', '/one')
   const send: Receive = invoke.mock.calls[0][1].onUpdate.onmessage
+  send(scan())
   send(scan('api.log', 'worker.log'))
   send(scan('api.log', 'worker.log', 'new.log'))
   const legacy = checkout('/one')
   legacy.viewer.disabledFiles = ['worker.log']
   pending.resolve(legacy)
   await starting
+  expect(readers.getSnapshot().a!.worktree.viewer.selectedFiles).toEqual(['api.log'])
+  expect(invoke).toHaveBeenCalledWith('set_tail_files', {
+    pane: 'a',
+    files: ['api.log']
+  })
+})
+
+test('legacy hidden files survive empty scans until logs appear after startup', async () => {
+  const readers = createLogReaders()
+  const legacy = checkout('/one')
+  legacy.viewer.disabledFiles = ['worker.log']
+  await readers.start('a', '/one', legacy)
+  const send = channels.get('a')!
+  send(scan())
+  expect(readers.getSnapshot().a!.worktree.viewer.disabledFiles).toEqual(['worker.log'])
+
+  send(scan('api.log', 'worker.log'))
   expect(readers.getSnapshot().a!.worktree.viewer.selectedFiles).toEqual(['api.log'])
   expect(invoke).toHaveBeenCalledWith('set_tail_files', {
     pane: 'a',
@@ -890,6 +908,28 @@ test('a failed reconnect still opens deferred panes and reports the restart erro
   await expect(panes.restoreRemote(project, true)).rejects.toThrow('Restart failed')
   expect(readers.getSnapshot().remote?.worktree.root).toBe(remote.root)
   expect(readers.getSnapshot().local?.worktree.root).toBe('/one')
+})
+
+test('a failed SSH start keeps the saved selection through a layout save and reconnect', async () => {
+  const { input, project, remote } = savedSplit()
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  await panes.restore(input)
+  invoke.mockRejectedValueOnce(new Error('Offline'))
+  await expect(panes.restoreRemote(project)).rejects.toThrow('Offline')
+  await panes.resize('split', 60)
+  expect(saved.panes.remote).toEqual(remote)
+
+  invoke.mockResolvedValueOnce({
+    ...remote,
+    viewer: checkout(remote.root).viewer
+  })
+
+  await panes.restoreRemote(project, true)
+  expect(readers.getSnapshot().remote?.worktree).toEqual(remote)
+  invoke.mockClear()
+  await panes.restoreRemote(project)
+  expect(invoke).not.toHaveBeenCalled()
 })
 
 test('opens local panes first and preserves pending SSH selections across layout saves', async () => {
