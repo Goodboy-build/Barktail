@@ -123,6 +123,11 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
           return
         }
 
+        // A click on a dimmed row selects the pane. Its buttons and links still work immediately.
+        if (pane !== activePane && target.closest('.log-row') && !target.closest('button, a')) {
+          event.stopPropagation()
+        }
+
         workspace.activatePane(pane)
       }}
       className='relative flex min-h-0 min-w-0 flex-1 flex-col'

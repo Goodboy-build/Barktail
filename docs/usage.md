@@ -50,6 +50,8 @@ If you see **No route to host** for a nearby device, check the network or VPN co
 
 Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click inside a pane or on its title to target it for the next sidebar selection or split. The active pane has a blue outline and the other panes dim to 60% opacity.
 
+Click the text of a structured log entry in a dimmed pane to select the pane without expanding or collapsing the entry. Click the text again to toggle details. The chevron, copy button and links work on the first click.
+
 Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its title or grip and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
 
 ## Set terminal defaults
