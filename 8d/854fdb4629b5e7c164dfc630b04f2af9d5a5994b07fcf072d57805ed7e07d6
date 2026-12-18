@@ -1,0 +1,22 @@
+src-tauri/src/settings/window_placement/tests.rs
+  s_ed422ff7437ad6::t_0e7774f88b1d9c 65
+  s_ed422ff7437ad6::t_778c84197c1fbc 64,66-106,116
+src-tauri/src/settings/window_placement.rs
+  s_ed422ff7437ad6::t_19b2e1fb27e68d 8-10,62-79,81-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8d854fdb4629b5e7c164dfc630b04f2af9d5a5994b07fcf072d57805ed7e07d6",
+  "prompts": {},
+  "sessions": {
+    "s_ed422ff7437ad6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28abb-7a9d-70b3-8176-ba0807b5b675",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
