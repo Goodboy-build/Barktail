@@ -8,7 +8,7 @@ Click **Add repository…** and choose any Git checkout. The sidebar button defa
 
 When you switch back to Barktail, the sidebar refreshes worktrees and activity. To pick up a new worktree while Barktail stays in front, choose **Refresh worktrees** from the project menu. Live log streams keep updating between sidebar refreshes.
 
-When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window.
+When the workspace is ready, the loading screen fades across the window. The sidebar and pane titles share the title bar with the macOS window controls. Drag the Barktail name or the empty space beside a pane title to move the window. When you reopen Barktail, it restores the window’s last regular size and position. If you disconnected a display, Barktail brings the window back on screen.
 
 Scrollbars fade in when you hover over a scrollable area and fade out when you leave. The sidebar scrollbar sits over the right edge so project names keep the full width of the list. With macOS **Reduce Motion** enabled, scrollbars appear and disappear immediately.
 

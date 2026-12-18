@@ -1,6 +1,7 @@
 pub(super) mod layout;
 mod migration;
 pub(super) mod viewer;
+pub(super) mod window_placement;
 
 use crate::remote;
 use layout::deserialize_workspace_view;
