@@ -11,7 +11,7 @@ mod tail;
 mod updates;
 
 use readers::ActiveTails;
-use settings::SettingsStore;
+use settings::{window_placement::WindowPlacementStore, SettingsStore};
 use tauri::Manager;
 
 #[cfg(target_os = "macos")]
@@ -47,6 +47,8 @@ fn setup_settings_menu(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
+const MAIN_WINDOW: &str = "main";
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -61,6 +63,11 @@ fn main() {
             app.manage(
                 SettingsStore::new(directory.clone()).with_previous_directory(previous_directory),
             );
+            app.manage(WindowPlacementStore::new(&directory));
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                app.state::<WindowPlacementStore>()
+                    .restore(&window.as_ref().window());
+            }
             #[cfg(target_os = "macos")]
             if let Err(error) = setup_settings_menu(app.handle()) {
                 eprintln!("Could not set up the Settings menu ({error}).");
@@ -69,6 +76,21 @@ fn main() {
                 eprintln!("Could not start Barktail update checks ({error}).");
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() != MAIN_WINDOW {
+                return;
+            }
+            let Some(store) = window.try_state::<WindowPlacementStore>() else {
+                return;
+            };
+            match event {
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    store.remember(window)
+                }
+                tauri::WindowEvent::CloseRequested { .. } => store.save(window),
+                _ => {}
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::load_workspace,
@@ -92,8 +114,18 @@ fn main() {
             commands::set_tail_files,
             commands::stop_tail
         ])
-        .run(tauri::generate_context!())
-        .expect("Barktail could not start");
+        .build(tauri::generate_context!())
+        .expect("Barktail could not start")
+        .run(|app, event| match event {
+            tauri::RunEvent::ExitRequested { .. } => {
+                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                    app.state::<WindowPlacementStore>()
+                        .save(&window.as_ref().window());
+                }
+            }
+            tauri::RunEvent::Exit => app.state::<WindowPlacementStore>().save_last(),
+            _ => {}
+        });
 }
 
 #[cfg(test)]
