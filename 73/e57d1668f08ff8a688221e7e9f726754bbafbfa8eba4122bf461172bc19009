@@ -1,0 +1,40 @@
+src-tauri/src/settings/window_placement.rs
+  s_ed422ff7437ad6::t_30d16717fc2bee 25-27
+  s_ed422ff7437ad6::t_57d1b5c3124d40 1-24,28-165
+docs/usage.md
+  s_ed422ff7437ad6::t_0efc90e462f360 11
+src-tauri/src/settings/window_placement/tests.rs
+  s_ed422ff7437ad6::t_0efc90e462f360 1-115
+src-tauri/src/main.rs
+  s_ed422ff7437ad6::t_57d1b5c3124d40 14,66,68,84,88-90,122,126
+  s_8a7f800409e859::t_17d96537c5b0a3 50-51,67,69-70,80-83,85-87,91-94,117-118,125,128
+  s_8a7f800409e859::t_d125e0e9e2ff45 119-121,123-124,127
+src-tauri/src/settings.rs
+  s_ed422ff7437ad6::t_57d1b5c3124d40 4
+DEVELOPMENT.md
+  s_ed422ff7437ad6::t_0efc90e462f360 106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73e57d1668f08ff8a688221e7e9f726754bbafbfa8eba4122bf461172bc19009",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_ed422ff7437ad6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28abb-7a9d-70b3-8176-ba0807b5b675",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
