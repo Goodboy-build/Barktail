@@ -62,6 +62,49 @@ fn ignores_missing_corrupt_and_invalid_sizes() {
 }
 
 #[test]
+fn selects_the_secondary_display_at_either_scale() {
+    let placement = WindowPlacement {
+        width: 800.0,
+        height: 600.0,
+        position: Some(LogicalPosition::new(1600.0, 100.0)),
+    };
+
+    // The primary display ends at 1440 points, even though it is 2880 pixels wide.
+    assert!(!placement.center_is_on_display(
+        PhysicalPosition::new(0, 0),
+        PhysicalSize::new(2880, 1800),
+        2.0,
+    ));
+    for scale in [1.0, 2.0] {
+        assert!(placement.center_is_on_display(
+            LogicalPosition::new(1440.0, 0.0).to_physical(scale),
+            LogicalSize::new(1920.0, 1080.0).to_physical(scale),
+            scale,
+        ));
+    }
+}
+
+#[test]
+fn assigns_a_center_on_a_shared_edge_to_only_one_display() {
+    let placement = WindowPlacement {
+        width: 800.0,
+        height: 600.0,
+        position: Some(LogicalPosition::new(100.0, -300.0)),
+    };
+
+    assert!(!placement.center_is_on_display(
+        PhysicalPosition::new(0, -1800),
+        PhysicalSize::new(2880, 1800),
+        2.0,
+    ));
+    assert!(placement.center_is_on_display(
+        PhysicalPosition::new(0, 0),
+        PhysicalSize::new(1920, 1080),
+        1.0,
+    ));
+}
+
+#[test]
 fn fits_the_current_screen_and_window_minimum() {
     let placement = WindowPlacement {
         width: 1200.0,
@@ -70,7 +113,7 @@ fn fits_the_current_screen_and_window_minimum() {
     };
     let area = LogicalRect {
         position: LogicalPosition::new(0.0, 25.0),
-        size: tauri::PhysicalSize::new(1920, 1080).to_logical(2.0),
+        size: PhysicalSize::new(1920, 1080).to_logical(2.0),
     };
 
     assert_eq!(

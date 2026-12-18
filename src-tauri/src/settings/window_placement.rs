@@ -5,7 +5,9 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{LogicalPosition, LogicalRect, LogicalSize, Manager, Window};
+use tauri::{
+    LogicalPosition, LogicalRect, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Window,
+};
 use tempfile::NamedTempFile;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
@@ -57,15 +59,35 @@ impl WindowPlacement {
         placement.is_valid().then_some(placement)
     }
 
+    fn center_is_on_display(
+        self,
+        origin: PhysicalPosition<i32>,
+        size: PhysicalSize<u32>,
+        scale: f64,
+    ) -> bool {
+        let Some(position) = self.position else {
+            return false;
+        };
+        // The saved window is in points. Each display has its own pixel scale.
+        let origin = origin.to_logical::<f64>(scale);
+        let size = size.to_logical::<f64>(scale);
+        let x = position.x + self.width / 2.0;
+        let y = position.y + self.height / 2.0;
+        (origin.x..origin.x + size.width).contains(&x)
+            && (origin.y..origin.y + size.height).contains(&y)
+    }
+
     fn fit_on_display(self, window: &Window) -> Option<Self> {
-        // macOS uses logical desktop coordinates, including on mixed-scale displays.
-        let monitor = self
-            .position
-            .and_then(|p| {
-                window
-                    .monitor_from_point(p.x + self.width / 2.0, p.y + self.height / 2.0)
-                    .ok()
-                    .flatten()
+        let monitor = window
+            .available_monitors()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|monitor| {
+                self.center_is_on_display(
+                    *monitor.position(),
+                    *monitor.size(),
+                    monitor.scale_factor(),
+                )
             })
             .or_else(|| window.current_monitor().ok().flatten())
             .or_else(|| window.primary_monitor().ok().flatten())?;
