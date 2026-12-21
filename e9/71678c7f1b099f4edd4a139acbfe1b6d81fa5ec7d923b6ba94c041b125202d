@@ -1,0 +1,29 @@
+src/features/logs/cloud-log-details.tsx
+  s_3b5255793e50b1::t_a98a3b88c8cd62 11,80-82
+src/features/logs/log-viewer.tsx
+  s_3b5255793e50b1::t_a98a3b88c8cd62 25-26,95,748-757,810-812
+docs/usage.md
+  s_3b5255793e50b1::t_a98a3b88c8cd62 145
+src/features/logs/cloud-logging.ts
+  s_3b5255793e50b1::t_a98a3b88c8cd62 39,110,113,115,121-122
+src/features/logs/log-value-menu-items.tsx
+  s_3b5255793e50b1::t_a98a3b88c8cd62 1-24
+src/features/logs/__tests__/summary-fields.test.ts
+  s_3b5255793e50b1::t_a98a3b88c8cd62 18-21,46,57,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e971678c7f1b099f4edd4a139acbfe1b6d81fa5ec7d923b6ba94c041b125202d",
+  "prompts": {},
+  "sessions": {
+    "s_3b5255793e50b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a9a-c018-77c3-8270-398c22a05175",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
