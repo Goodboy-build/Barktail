@@ -420,7 +420,12 @@ export function LogViewer({
 
   useLayoutEffect(() => {
     const element = viewport.current
-    if (!element || currentSearchTarget === scrolledSearchTarget.current) {
+    if (!element) {
+      scrolledSearchTarget.current = null
+      return
+    }
+
+    if (currentSearchTarget === scrolledSearchTarget.current) {
       return
     }
 
