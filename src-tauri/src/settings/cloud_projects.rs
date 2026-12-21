@@ -183,25 +183,32 @@ impl SettingsFile {
             return;
         };
 
+        let active = panes.get(&view.active_pane);
         let mut by_source = BTreeMap::new();
-        for (pane, source) in panes {
+        for source in panes.values() {
             if let Some(viewer) = source.viewer {
-                let enabled = by_source
+                // The active pane can be using the source settings or Terminal defaults.
+                let preferred = active
+                    .filter(|active| {
+                        active.project_id == source.project_id
+                            && active.view_name == source.view_name
+                    })
+                    .map_or(Some(viewer), |active| active.viewer);
+                by_source
                     .entry((source.project_id.clone(), source.view_name.clone()))
-                    .or_insert(viewer.show_timeline);
-                // Prefer the active pane if the same source is open more than once.
-                if *pane == view.active_pane {
-                    *enabled = viewer.show_timeline;
-                }
+                    .or_insert(preferred.map(|viewer| viewer.show_timeline));
             }
         }
 
+        let defaults = self.viewer_defaults;
         for ((project_id, name), enabled) in by_source {
-            if let Ok((_, timeline)) = self
+            if let Ok((saved, timeline)) = self
                 .cloud_project_mut(&project_id)
                 .and_then(|project| project.viewer_mut(name.as_deref()))
             {
-                timeline.get_or_insert(enabled);
+                timeline.get_or_insert_with(|| {
+                    enabled.unwrap_or_else(|| saved.unwrap_or(defaults).show_timeline)
+                });
             }
         }
     }

@@ -101,7 +101,7 @@ export function LogViewer({
   const [olderReveal, setOlderReveal] = useState<number>()
   const [keepHistoryStart, setKeepHistoryStart] = useState<number>()
   const [refreshState, setRefreshState] = useState<'offered' | 'loading'>()
-  if (refreshState === 'loading' && !refreshAction?.loading) {
+  if ((refreshState === 'loading' && !refreshAction?.loading) || (refreshState === 'offered' && refreshAction?.loading)) {
     setRefreshState(undefined)
   }
 
@@ -417,6 +417,10 @@ export function LogViewer({
     if (direction === 'newer' && refreshAction) {
       if (atLogBottom(element)) {
         intent.current = null
+        if (refreshAction.loading) {
+          return
+        }
+
         if (newScroll && refreshState === 'offered') {
           refreshFromBottom()
         } else if (refreshState === undefined) {

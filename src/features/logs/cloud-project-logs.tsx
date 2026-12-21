@@ -24,6 +24,8 @@ const rangeLabels = {
   month: 'Last 30 days'
 } satisfies Record<CloudLogRange, string>
 
+const MAX_FILL_PAGES_WITHOUT_PROGRESS = 5
+
 interface CloudProjectLogsProps {
   selection: CloudProjectSelection
   connection: CloudConnection
@@ -44,9 +46,11 @@ interface CloudProjectLogsProps {
 }
 
 interface IntervalFillAttempt {
+  interval: CloudLogInterval | undefined
   snapshot: CloudProjectSelection['snapshot']
   missingHeight: number
   precedingInterval: boolean
+  pagesWithoutProgress: number
 }
 
 export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeRange, onChangeViewer, onClear, onLoadInterval, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
@@ -142,16 +146,21 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
 
   function fillInterval(missingHeight: number) {
     const precedingInterval = !canLoadOlder
+    const visible = history?.snapshot ?? snapshot
     const previous = fillAttempt.current
-    // A page of entries can leave the same number of visible rows when traces are grouped.
-    if (previous?.snapshot === snapshot && previous.precedingInterval === precedingInterval && missingHeight >= previous.missingHeight) {
+    const stalled = previous && previous.interval === interval && previous.precedingInterval === precedingInterval && missingHeight >= previous.missingHeight
+    // Collapsed traces can absorb a whole page without adding a visible row.
+    const pagesWithoutProgress = stalled ? previous.pagesWithoutProgress + 1 : 0
+    if (stalled && (previous.snapshot === visible || pagesWithoutProgress >= MAX_FILL_PAGES_WITHOUT_PROGRESS)) {
       return
     }
 
     fillAttempt.current = {
-      snapshot,
+      interval,
+      snapshot: visible,
       missingHeight,
-      precedingInterval
+      precedingInterval,
+      pagesWithoutProgress
     }
 
     onLoadOlder(true)

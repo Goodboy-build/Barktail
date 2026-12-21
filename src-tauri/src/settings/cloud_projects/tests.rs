@@ -358,6 +358,39 @@ fn persists_cloud_timeline_and_view_options_on_the_log_source() {
 }
 
 #[test]
+fn migrates_the_active_panes_inherited_timeline_before_a_siblings_snapshot() {
+    for (saved, default, expected) in [(Some(false), true, false), (None, true, true)] {
+        let fixture = tempdir().unwrap();
+        let store = SettingsStore::new(fixture.path().to_owned());
+        let project = "sample-project";
+        let config = serde_json::json!({
+            "viewer_defaults": { "showTimeline": default },
+            "cloud_projects": [{"projectId": project, "views": [{
+                "name": "Security",
+                "filter": "severity >= WARNING",
+                "viewer": saved.map(|enabled| serde_json::json!({ "showTimeline": enabled }))
+            }]}],
+            "view": {
+                "layout": {"kind": "split", "id": "split", "direction": "side-by-side", "percent": 50,
+                    "first": {"kind": "pane", "id": "first"}, "second": {"kind": "pane", "id": "second"}},
+                "activePane": "first",
+                "panes": {"first": null, "second": null},
+                "cloudPanes": {
+                    "first": {"projectId": project, "viewName": "Security"},
+                    "second": {"projectId": project, "viewName": "Security", "viewer": {"showTimeline": !expected}}
+                }
+            }
+        });
+        fs::write(fixture.path().join("config.json"), config.to_string()).unwrap();
+
+        assert_eq!(
+            store.cloud_project(project).unwrap().views[0].show_timeline,
+            Some(expected)
+        );
+    }
+}
+
+#[test]
 fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
     use crate::cloud_logging::projects::history::CloudLogRange;
 
