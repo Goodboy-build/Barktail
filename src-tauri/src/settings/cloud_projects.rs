@@ -17,6 +17,8 @@ pub(crate) struct CloudProject {
     summary_fields: Option<Vec<CloudLogFieldPath>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     viewer: Option<ViewerDefaults>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    show_timeline: Option<bool>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -32,6 +34,17 @@ pub(crate) struct CloudLogView {
     group_by_trace: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     viewer: Option<ViewerDefaults>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    show_timeline: Option<bool>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CloudLogViewOptions {
+    show_timeline: Option<bool>,
+    group_by_trace: Option<bool>,
 }
 
 impl CloudProject {
@@ -57,6 +70,19 @@ impl CloudProject {
         Ok(match view_name {
             Some(name) => &mut self.view_mut(name)?.summary_fields,
             None => &mut self.summary_fields,
+        })
+    }
+
+    fn viewer_mut(
+        &mut self,
+        view_name: Option<&str>,
+    ) -> Result<(&mut Option<ViewerDefaults>, &mut Option<bool>), String> {
+        Ok(match view_name {
+            Some(name) => {
+                let view = self.view_mut(name)?;
+                (&mut view.viewer, &mut view.show_timeline)
+            }
+            None => (&mut self.viewer, &mut self.show_timeline),
         })
     }
 }
@@ -143,6 +169,42 @@ impl SettingsFile {
             }
         }
     }
+
+    pub(super) fn migrate_cloud_timelines(&mut self) {
+        if self.cloud_timelines_migrated {
+            return;
+        }
+        self.cloud_timelines_migrated = true;
+
+        let Some(view) = &self.view else {
+            return;
+        };
+        let Some(panes) = &view.cloud_panes else {
+            return;
+        };
+
+        let mut by_source = BTreeMap::new();
+        for (pane, source) in panes {
+            if let Some(viewer) = source.viewer {
+                let enabled = by_source
+                    .entry((source.project_id.clone(), source.view_name.clone()))
+                    .or_insert(viewer.show_timeline);
+                // Prefer the active pane if the same source is open more than once.
+                if *pane == view.active_pane {
+                    *enabled = viewer.show_timeline;
+                }
+            }
+        }
+
+        for ((project_id, name), enabled) in by_source {
+            if let Ok((_, timeline)) = self
+                .cloud_project_mut(&project_id)
+                .and_then(|project| project.viewer_mut(name.as_deref()))
+            {
+                timeline.get_or_insert(enabled);
+            }
+        }
+    }
 }
 
 impl SettingsStore {
@@ -158,6 +220,7 @@ impl SettingsStore {
                     views: Vec::new(),
                     summary_fields: None,
                     viewer: None,
+                    show_timeline: None,
                 });
             }
             Ok(())
@@ -194,6 +257,7 @@ impl SettingsStore {
         old_name: Option<&str>,
         name: &str,
         filter: String,
+        options: CloudLogViewOptions,
     ) -> Result<CloudLogView, String> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
@@ -217,6 +281,8 @@ impl SettingsStore {
                 let saved = project.view_mut(old_name)?;
                 saved.name = name.to_owned();
                 saved.filter = filter;
+                saved.show_timeline = options.show_timeline.or(saved.show_timeline);
+                saved.group_by_trace = options.group_by_trace.or(saved.group_by_trace);
                 let saved = saved.clone();
                 if let Some(panes) = settings
                     .view
@@ -236,8 +302,9 @@ impl SettingsStore {
                     name: name.to_owned(),
                     filter,
                     summary_fields: None,
-                    group_by_trace: None,
+                    group_by_trace: options.group_by_trace,
                     viewer: None,
+                    show_timeline: options.show_timeline,
                 };
                 project.views.push(view.clone());
                 Ok(view)
@@ -317,22 +384,27 @@ impl SettingsStore {
         change: ViewerChange,
     ) -> Result<ViewerDefaults, String> {
         self.update(|settings| {
+            let defaults = settings.viewer_defaults;
             let project = settings.cloud_project_mut(project_id)?;
-            let viewer = match view_name {
-                Some(name) => &mut project.view_mut(name)?.viewer,
-                None => &mut project.viewer,
-            }
-            .get_or_insert_with(ViewerDefaults::default);
+            let (saved, show_timeline) = project.viewer_mut(view_name)?;
+            let mut viewer = saved.unwrap_or(defaults);
             match change {
                 ViewerChange::Follow { enabled } => viewer.follow = enabled,
                 ViewerChange::WrapLines { enabled } => viewer.wrap_lines = enabled,
-                ViewerChange::ShowTimeline { enabled } => viewer.show_timeline = enabled,
+                ViewerChange::ShowTimeline { enabled } => {
+                    // Store the timeline independently so other controls can still use Terminal defaults.
+                    *show_timeline = Some(enabled);
+                    viewer.show_timeline = enabled;
+                    return Ok(viewer);
+                }
                 ViewerChange::SourceDisplay { display } => viewer.source_display = display,
                 ViewerChange::Files { .. } => {
                     return Err("Cloud Logging uses a query to filter log sources.".into())
                 }
             }
-            Ok(*viewer)
+            *saved = Some(viewer);
+            viewer.show_timeline = show_timeline.unwrap_or(viewer.show_timeline);
+            Ok(viewer)
         })
     }
 }

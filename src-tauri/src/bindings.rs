@@ -32,6 +32,7 @@ fn typescript_contracts() {
         crate::cloud_logging::projects::timeline::CloudLogTimeline::decl(&config),
         crate::cloud_logging::projects::stream::CloudTailUpdate::decl(&config),
         crate::settings::cloud_projects::CloudLogView::decl(&config),
+        crate::settings::cloud_projects::CloudLogViewOptions::decl(&config),
         crate::settings::cloud_projects::CloudProject::decl(&config),
         crate::tail::LogPosition::decl(&config),
         crate::tail::HistoryRequest::decl(&config),

@@ -4,6 +4,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { ViewerDefaults } from '@/features/logs/log-types'
 import type { CloudProjectDialogTarget } from '@/features/projects/cloud-project-dialog'
 import type { Repository, WorktreeEntry } from '@/features/projects/project-types'
+import type { CloudLogViewOptions } from '@/lib/bindings'
 
 import { WorkspaceLayout } from '@/features/logs/workspace-layout'
 import { CloudProjectDialog } from '@/features/projects/cloud-project-dialog'
@@ -94,7 +95,7 @@ export function App() {
     setCloudDialog(target)
   }
 
-  function saveCloudDialog(name: string, filter: string) {
+  function saveCloudDialog(name: string, filter: string, options: CloudLogViewOptions) {
     if (!cloudDialog) {
       return
     }
@@ -106,7 +107,7 @@ export function App() {
       } else {
         const { projectId } = cloudDialog
         const oldName = cloudDialog.view?.name ?? null
-        const view = await cloud.saveView(projectId, oldName, name, filter)
+        const view = await cloud.saveView(projectId, oldName, name, filter, options)
         if (oldName === null) {
           await workspace.selectCloud(projectId, view.name)
         } else if (oldName !== view.name) {
@@ -188,6 +189,7 @@ export function App() {
             target={cloudDialog}
             busy={dialogBusy}
             error={workspace.error}
+            defaultTimeline={workspace.getViewerDefaults().showTimeline}
             onClose={() => {
               setCloudDialog(null)
               workspace.clearError()

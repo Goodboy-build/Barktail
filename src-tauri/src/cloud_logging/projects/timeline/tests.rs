@@ -110,7 +110,13 @@ fn caches_timeline_counts_by_query_and_range_and_removes_them_with_the_project()
     let project = "sample-project";
     store.add_cloud_project(project).unwrap();
     store
-        .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
+        .save_cloud_log_view(
+            project,
+            None,
+            "Errors",
+            "severity >= ERROR".into(),
+            Default::default(),
+        )
         .unwrap();
     let all = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
     let errors = CloudLogTarget::resolve(&store, project.into(), Some("Errors".into())).unwrap();
@@ -182,7 +188,13 @@ fn cached_insert_id_samples_require_an_exact_scan() {
     let project = "sample-project";
     store.add_cloud_project(project).unwrap();
     store
-        .save_cloud_log_view(project, None, "Sampled", "sample(insertId, 0.1)".into())
+        .save_cloud_log_view(
+            project,
+            None,
+            "Sampled",
+            "sample(insertId, 0.1)".into(),
+            Default::default(),
+        )
         .unwrap();
     let target = CloudLogTarget::resolve(&store, project.into(), Some("Sampled".into())).unwrap();
     let mut timeline = CloudLogTimeline {

@@ -37,6 +37,7 @@ struct SettingsFile {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     cloud_projects: Vec<cloud_projects::CloudProject>,
     cloud_summary_fields_migrated: bool,
+    cloud_timelines_migrated: bool,
     selection: Option<Selection>,
     #[serde(deserialize_with = "deserialize_workspace_view")]
     view: Option<WorkspaceView>,
@@ -189,6 +190,7 @@ impl SettingsStore {
         };
         settings.migrate_cloud_summary_fields();
         settings.migrate_cloud_trace_grouping();
+        settings.migrate_cloud_timelines();
         Ok(settings)
     }
 

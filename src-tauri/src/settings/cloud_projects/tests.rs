@@ -17,10 +17,22 @@ fn saves_named_cloud_filters_alongside_existing_git_settings() {
     store.add_cloud_project("sample-project").unwrap();
     store.add_cloud_project("other-project").unwrap();
     store
-        .save_cloud_log_view("sample-project", None, "  Errors  ", filter.into())
+        .save_cloud_log_view(
+            "sample-project",
+            None,
+            "  Errors  ",
+            filter.into(),
+            Default::default(),
+        )
         .unwrap();
     store
-        .save_cloud_log_view("other-project", None, "Errors", "severity = ALERT".into())
+        .save_cloud_log_view(
+            "other-project",
+            None,
+            "Errors",
+            "severity = ALERT".into(),
+            Default::default(),
+        )
         .unwrap();
     store.add_cloud_project("sample-project").unwrap();
 
@@ -39,7 +51,13 @@ fn saves_named_cloud_filters_alongside_existing_git_settings() {
     );
 
     assert!(reopened
-        .save_cloud_log_view("sample-project", None, "Errors", "duplicate".into())
+        .save_cloud_log_view(
+            "sample-project",
+            None,
+            "Errors",
+            "duplicate".into(),
+            Default::default()
+        )
         .is_err());
     reopened
         .save_cloud_log_view(
@@ -47,6 +65,7 @@ fn saves_named_cloud_filters_alongside_existing_git_settings() {
             Some("Errors"),
             "Recent errors",
             "severity = ERROR".into(),
+            Default::default(),
         )
         .unwrap();
     let project = reopened.cloud_project("sample-project").unwrap();
@@ -72,7 +91,13 @@ fn refuses_to_save_incomplete_or_stale_log_views() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     assert!(store
-        .save_cloud_log_view("sample-project", None, "View", "true".into())
+        .save_cloud_log_view(
+            "sample-project",
+            None,
+            "View",
+            "true".into(),
+            Default::default()
+        )
         .is_err());
     store.add_cloud_project("sample-project").unwrap();
     for (name, filter) in [
@@ -82,11 +107,23 @@ fn refuses_to_save_incomplete_or_stale_log_views() {
         ("View", "a\0b"),
     ] {
         assert!(store
-            .save_cloud_log_view("sample-project", None, name, filter.into())
+            .save_cloud_log_view(
+                "sample-project",
+                None,
+                name,
+                filter.into(),
+                Default::default()
+            )
             .is_err());
     }
     assert!(store
-        .save_cloud_log_view("sample-project", Some("gone"), "View", "true".into())
+        .save_cloud_log_view(
+            "sample-project",
+            Some("gone"),
+            "View",
+            "true".into(),
+            Default::default()
+        )
         .is_err());
     assert!(store
         .cloud_project("sample-project")
@@ -104,7 +141,13 @@ fn persists_summary_fields_per_cloud_view_and_keeps_them_when_a_view_is_renamed(
     let project = "sample-project";
     store.add_cloud_project(project).unwrap();
     store
-        .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
+        .save_cloud_log_view(
+            project,
+            None,
+            "Errors",
+            "severity >= ERROR".into(),
+            Default::default(),
+        )
         .unwrap();
     let trace = vec![Key("trace".into())];
     let attempt = vec![Key("attempts".into()), Index(0), Key("number".into())];
@@ -129,7 +172,13 @@ fn persists_summary_fields_per_cloud_view_and_keeps_them_when_a_view_is_renamed(
 
     let reopened = SettingsStore::new(fixture.path().to_owned());
     let view = reopened
-        .save_cloud_log_view(project, Some("Errors"), "Recent errors", "true".into())
+        .save_cloud_log_view(
+            project,
+            Some("Errors"),
+            "Recent errors",
+            "true".into(),
+            Default::default(),
+        )
         .unwrap();
     assert_eq!(view.summary_fields, Some(vec![attempt.clone()]));
     assert!(!view.viewer.unwrap().wrap_lines);
@@ -205,14 +254,14 @@ fn migrates_legacy_cloud_summary_fields_without_overwriting_saved_view_fields() 
 }
 
 #[test]
-fn migrates_pane_trace_grouping_to_the_saved_view() {
+fn migrates_pane_trace_grouping_and_timeline_to_the_saved_view() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
     let config = serde_json::json!({
         "cloud_projects": [{"projectId": project, "views": [
             {"name": "Security", "filter": "severity >= WARNING"},
-            {"name": "Alerts", "filter": "severity = ALERT", "groupByTrace": false}
+            {"name": "Alerts", "filter": "severity = ALERT", "groupByTrace": false, "showTimeline": false}
         ]}],
         "view": {
             "layout": {"kind": "split", "id": "split", "direction": "side-by-side", "percent": 50,
@@ -222,9 +271,9 @@ fn migrates_pane_trace_grouping_to_the_saved_view() {
             "activePane": "second",
             "panes": {"first": null, "second": null, "alerts": null},
             "cloudPanes": {
-                "first": {"projectId": project, "viewName": "Security", "groupByTrace": false},
-                "second": {"projectId": project, "viewName": "Security", "groupByTrace": true},
-                "alerts": {"projectId": project, "viewName": "Alerts", "groupByTrace": true}
+                "first": {"projectId": project, "viewName": "Security", "groupByTrace": false, "viewer": {"showTimeline": false}},
+                "second": {"projectId": project, "viewName": "Security", "groupByTrace": true, "viewer": {"showTimeline": true}},
+                "alerts": {"projectId": project, "viewName": "Alerts", "groupByTrace": true, "viewer": {"showTimeline": true}}
             }
         }
     });
@@ -234,13 +283,78 @@ fn migrates_pane_trace_grouping_to_the_saved_view() {
     let open = store.workspace().unwrap();
     assert_eq!(open.cloud_projects[0].views[0].group_by_trace, Some(true));
     assert_eq!(open.cloud_projects[0].views[1].group_by_trace, Some(false));
+    assert_eq!(open.cloud_projects[0].views[0].show_timeline, Some(true));
+    assert_eq!(open.cloud_projects[0].views[1].show_timeline, Some(false));
     store.save_workspace_view(open.view.unwrap()).unwrap();
 
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(saved["cloud_projects"][0]["views"][0]["groupByTrace"], true);
+    assert_eq!(saved["cloud_projects"][0]["views"][0]["showTimeline"], true);
     assert!(saved["view"]["cloudPanes"]["second"]
         .get("groupByTrace")
         .is_none());
+}
+
+#[test]
+fn persists_cloud_timeline_and_view_options_on_the_log_source() {
+    let fixture = tempdir().unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    let project = "sample-project";
+    store.add_cloud_project(project).unwrap();
+    store
+        .save_cloud_log_view(
+            project,
+            None,
+            "Security",
+            "severity >= WARNING".into(),
+            CloudLogViewOptions {
+                show_timeline: Some(true),
+                group_by_trace: Some(true),
+            },
+        )
+        .unwrap();
+    store
+        .save_cloud_log_view(
+            project,
+            None,
+            "Alerts",
+            "severity = ALERT".into(),
+            Default::default(),
+        )
+        .unwrap();
+    store
+        .set_cloud_viewer(project, None, ViewerChange::ShowTimeline { enabled: true })
+        .unwrap();
+    store
+        .set_cloud_viewer(
+            project,
+            Some("Security"),
+            ViewerChange::ShowTimeline { enabled: false },
+        )
+        .unwrap();
+    let renamed = store
+        .save_cloud_log_view(
+            project,
+            Some("Security"),
+            "Warnings",
+            "severity = WARNING".into(),
+            CloudLogViewOptions {
+                group_by_trace: Some(false),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(renamed.show_timeline, Some(false));
+    assert_eq!(renamed.group_by_trace, Some(false));
+
+    let reopened = SettingsStore::new(fixture.path().to_owned());
+    let saved = reopened.cloud_project(project).unwrap();
+    assert_eq!(saved.show_timeline, Some(true));
+    assert!(saved.viewer.is_none());
+    assert_eq!(saved.views[0].name, "Warnings");
+    assert_eq!(saved.views[0].show_timeline, Some(false));
+    assert!(saved.views[0].viewer.is_none());
+    assert_eq!(saved.views[1].show_timeline, None);
 }
 
 #[test]
@@ -252,10 +366,22 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
     let project = "sample-project";
     store.add_cloud_project(project).unwrap();
     store
-        .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
+        .save_cloud_log_view(
+            project,
+            None,
+            "Errors",
+            "severity >= ERROR".into(),
+            Default::default(),
+        )
         .unwrap();
     store
-        .save_cloud_log_view(project, None, "Alerts", "severity = ALERT".into())
+        .save_cloud_log_view(
+            project,
+            None,
+            "Alerts",
+            "severity = ALERT".into(),
+            Default::default(),
+        )
         .unwrap();
     assert!(store
         .toggle_cloud_trace_grouping(project, "Errors")
@@ -295,6 +421,7 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
             Some("Errors"),
             "Failures",
             "severity >= ERROR".into(),
+            Default::default(),
         )
         .unwrap();
     assert_eq!(renamed.group_by_trace, Some(true));

@@ -44,9 +44,11 @@ export type CloudLogTimeline = { interval: CloudLogInterval, timestamps: Array<n
 
 export type CloudTailUpdate = { 'kind': 'streaming' } | { 'kind': 'entries', entries: Array<CloudProjectLog> } | { 'kind': 'finished', error: CloudProjectError }
 
-export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, groupByTrace?: boolean, viewer?: ViewerDefaults }
+export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, groupByTrace?: boolean, viewer?: ViewerDefaults, showTimeline?: boolean }
 
-export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults }
+export type CloudLogViewOptions = { showTimeline?: boolean, groupByTrace?: boolean }
+
+export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults, showTimeline?: boolean }
 
 export type LogPosition = { file: string, start: number, end: number, check: number }
 

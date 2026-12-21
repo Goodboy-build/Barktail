@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
@@ -13,7 +13,7 @@ import { useLogStreams } from '@/features/logs/use-log-streams'
 import { canOpen, canRefreshAutomatically, needsReconnect } from './project-types'
 import { remoteHost } from './remote-path'
 import { useCloudProjects } from './use-cloud-projects'
-import { createWorkspacePanes } from './workspace-panes'
+import { cloudSourceSettings, createWorkspacePanes, resolveCloudTimelines } from './workspace-panes'
 
 async function refreshRepository(repository: Repository): Promise<Repository> {
   try {
@@ -38,12 +38,13 @@ async function refreshRepository(repository: Repository): Promise<Repository> {
 export function useWorkspace(suspendRefresh: boolean) {
   const { readers, streams } = useLogStreams()
   const [panes] = useState(() => createWorkspacePanes(readers))
-  const { activePane, cloudPanes, layout, summaryFields } = useSyncExternalStore(panes.subscribe, panes.getSnapshot)
+  const { activePane, cloudPanes: cloudSelections, layout, summaryFields } = useSyncExternalStore(panes.subscribe, panes.getSnapshot)
   const activeStream = streams[activePane]
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [worktreePreferences, setWorktreePreferences] = useState<WorktreePreferencesByProject>({})
   const [starting, setStarting] = useState(true)
   const cloud = useCloudProjects(suspendRefresh)
+  const cloudPanes = useMemo(() => resolveCloudTimelines(cloudSelections, cloud.projects), [cloudSelections, cloud.projects])
   const { restore: restoreCloudProjects, checkConnections: checkCloudConnections } = cloud
   const [dialogBusy, setDialogBusy] = useState(false)
   const [error, setError] = useState('')
@@ -170,8 +171,7 @@ export function useWorkspace(suspendRefresh: boolean) {
   }
 
   function cloudSource(projectId: string, viewName: string | null) {
-    const project = cloud.getSnapshot().projects.find((entry) => entry.projectId === projectId)
-    const settings = viewName === null ? project : project?.views.find((view) => view.name === viewName)
+    const settings = cloudSourceSettings(cloud.getSnapshot().projects, projectId, viewName)
     if (settings) {
       return {
         projectId,
@@ -194,6 +194,23 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (source) {
       void runAction(() => panes.splitCloud(source, direction))
     }
+  }
+
+  function setCloudViewer(pane: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' }>) {
+    void runAction(async () => {
+      if (change.kind !== 'showTimeline') {
+        await panes.setCloudViewer(pane, change)
+        return
+      }
+
+      const source = panes.getSnapshot().cloudPanes?.[pane]
+      if (source) {
+        await Promise.all([
+          panes.activate(pane),
+          cloud.setTimelineVisibility(source.projectId, source.viewName, change.enabled)
+        ])
+      }
+    })
   }
 
   async function saveWorktreePreferences(commonDir: string, root: string, change: WorktreePreferenceChange) {
@@ -317,7 +334,8 @@ export function useWorkspace(suspendRefresh: boolean) {
     addRepository,
     dialogBusy,
     changePaneViewer: (id: LogPaneId, action: ViewerAction) => void runAction(() => panes.changeViewer(id, action)),
-    changeCloudView: panes.changeCloudView,
+    changeCloudView: (projectId: string, oldName: string, viewName: string | null) =>
+      panes.changeCloudView(projectId, oldName, viewName, viewName === null ? cloudSource(projectId, null)?.viewer : undefined),
     clearPane: readers.clear,
     clearError: () => setError(''),
     closePane: (id: LogPaneId) => void runAction(() => panes.close(id)),
@@ -325,6 +343,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     cloudPanes,
     error,
     forgetCloud: panes.forgetCloud,
+    getViewerDefaults: panes.getViewerDefaults,
     layout,
     movePane: (source: LogPaneId, target: LogPaneId, zone: PaneDropZone) => void runAction(() => panes.move(source, target, zone)),
     openSplit,
@@ -343,7 +362,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     setCloudRange: (id: LogPaneId, range: CloudLogRange) => void runAction(() => panes.setCloudRange(id, range)),
     setCloudSummaryField: (projectId: string, viewName: string | null, path: SummaryFieldPath, enabled: boolean) => void runAction(() => cloud.setSummaryField(projectId, viewName, path, enabled)),
     toggleCloudTraceGrouping: (projectId: string, viewName: string) => void runAction(() => cloud.toggleTraceGrouping(projectId, viewName)),
-    setCloudViewer: (id: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' }>) => void runAction(() => panes.setCloudViewer(id, change)),
+    setCloudViewer,
     setSummaryField: (id: LogPaneId, path: SummaryFieldPath, enabled: boolean) => void runAction(() => panes.setSummaryField(id, path, enabled)),
     refreshDirectories: panes.refreshDirectories,
     starting,

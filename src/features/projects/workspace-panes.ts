@@ -5,7 +5,7 @@ import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
 import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone, PaneLayout } from '@/features/logs/pane-layout'
 import type { LogReaders } from '@/features/logs/use-log-streams'
-import type { CloudLogRange, CloudPaneSelection, LogSettings, SavedWorkspace, Selection, ViewerChange, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
+import type { CloudLogRange, CloudPaneSelection, CloudProject, LogSettings, SavedWorkspace, Selection, ViewerChange, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
 
 import { sameSummaryField } from '@/features/logs/cloud-logging'
 import { firstPane, newLayoutId, removePane, replaceNode, splitPane, swapPanes } from '@/features/logs/pane-layout'
@@ -35,6 +35,26 @@ function hasRoot(project: Repository, root: string) {
   return project.worktrees.some((entry) => entry.root === root && canOpen(entry))
 }
 
+export function cloudSourceSettings(projects: CloudProject[], projectId: string, viewName: string | null) {
+  const project = projects.find((entry) => entry.projectId === projectId)
+  return viewName === null ? project : project?.views.find((view) => view.name === viewName)
+}
+
+export function resolveCloudTimelines(panes: View['cloudPanes'], projects: CloudProject[]): View['cloudPanes'] {
+  return panes && Object.fromEntries(Object.entries(panes).map(([id, source]) => {
+    const showTimeline = cloudSourceSettings(projects, source.projectId, source.viewName)?.showTimeline
+    return [id, showTimeline === undefined || showTimeline === source.viewer.showTimeline
+      ? source
+      : {
+        ...source,
+        viewer: {
+          ...source.viewer,
+          showTimeline
+        }
+      }]
+  }))
+}
+
 export function restorableView({ view, repositories, cloudProjects, selection, viewerDefaults }: InitialWorkspace): RestoredWorkspaceView {
   function available(pane?: Selection | null) {
     return pane && repositories.some((project) => project.commonDir === pane.commonDir
@@ -48,8 +68,7 @@ export function restorableView({ view, repositories, cloudProjects, selection, v
     const ids = paneIds(view.layout)
     const cloudPanes = view.cloudPanes && Object.fromEntries(ids.flatMap((id) => {
       const source = view.cloudPanes?.[id]
-      const project = cloudProjects.find((project) => project.projectId === source?.projectId)
-      const settings = source?.viewName === null ? project : project?.views.find((view) => view.name === source?.viewName)
+      const settings = source && cloudSourceSettings(cloudProjects, source.projectId, source.viewName)
       return source && settings
         ? [[id, {
           ...source,
@@ -279,7 +298,6 @@ export function createWorkspacePanes(readers: LogReaders) {
 
     selections.delete(pane)
     deferred.delete(pane)
-
     await Promise.all([
       readers.stop(pane),
       save({
@@ -476,7 +494,7 @@ export function createWorkspacePanes(readers: LogReaders) {
     }))
   }
 
-  function setCloudViewer(pane: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' }>) {
+  function setCloudViewer(pane: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' | 'showTimeline' }>) {
     return updateCloudPane(pane, (source) => {
       const viewer = { ...source.viewer }
 
@@ -493,12 +511,13 @@ export function createWorkspacePanes(readers: LogReaders) {
     })
   }
 
-  async function changeCloudView(projectId: string, oldName: string, viewName: string | null) {
+  async function changeCloudView(projectId: string, oldName: string, viewName: string | null, projectViewer = viewerDefaults) {
     const current = view.getSnapshot()
     const cloudPanes = Object.fromEntries(Object.entries(current.cloudPanes ?? {}).map(([pane, source]) => [pane, source.projectId === projectId && source.viewName === oldName
       ? {
         ...source,
-        viewName
+        viewName,
+        viewer: viewName === null ? projectViewer : source.viewer
       }
       : source]))
 
@@ -521,6 +540,7 @@ export function createWorkspacePanes(readers: LogReaders) {
     getSnapshot: view.getSnapshot,
     subscribe: view.subscribe,
     restore,
+    getViewerDefaults: () => viewerDefaults,
     saveViewerDefaults,
     restoreRemote,
     forgetRemote,

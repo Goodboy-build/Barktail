@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 
 import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
-import type { CachedCloudLogCursor, CachedCloudLogPage, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudProject, CloudProjectError, CloudProjectLog, CloudTailUpdate } from '@/lib/bindings'
+import type { CachedCloudLogCursor, CachedCloudLogPage, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudLogViewOptions, CloudProject, CloudProjectError, CloudProjectLog, CloudTailUpdate } from '@/lib/bindings'
 
 import { HISTORY_LIMIT } from '@/features/logs/log-history'
 import { parseLogTimestamp } from '@/features/logs/log-timestamp'
@@ -1016,13 +1016,14 @@ export function createCloudWorkspace() {
     }
   }
 
-  function saveView(projectId: string, oldName: string | null, name: string, filter: string) {
+  function saveView(projectId: string, oldName: string | null, name: string, filter: string, options?: CloudLogViewOptions) {
     return writeSettings(async () => {
       const view = await invoke<CloudLogView>('save_cloud_log_view', {
         projectId,
         oldName,
         name,
-        filter
+        filter,
+        ...(options && { options })
       })
 
       updateProject(projectId, (project) => ({
@@ -1077,6 +1078,34 @@ export function createCloudWorkspace() {
           }
           : view)
       }))
+    })
+  }
+
+  function setTimelineVisibility(projectId: string, viewName: string | null, showTimeline: boolean) {
+    return writeSettings(async () => {
+      await invoke('set_cloud_viewer', {
+        projectId,
+        viewName,
+        change: {
+          kind: 'showTimeline',
+          enabled: showTimeline
+        }
+      })
+
+      updateProject(projectId, (project) => viewName === null
+        ? {
+          ...project,
+          showTimeline
+        }
+        : {
+          ...project,
+          views: project.views.map((view) => view.name === viewName
+            ? {
+              ...view,
+              showTimeline
+            }
+            : view)
+        })
     })
   }
 
@@ -1135,6 +1164,7 @@ export function createCloudWorkspace() {
     select,
     setSummaryField,
     setTimeline,
+    setTimelineVisibility,
     tailUpdate,
     toggleTraceGrouping,
     subscribe

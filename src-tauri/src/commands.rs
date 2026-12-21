@@ -7,7 +7,7 @@ use crate::cloud_logging::projects::{
     CloudLogTarget, CloudProjectError,
 };
 use crate::settings::{
-    cloud_projects::{CloudLogView, CloudProject},
+    cloud_projects::{CloudLogView, CloudLogViewOptions, CloudProject},
     LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, ViewerChange,
     ViewerDefaults, ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
     WorktreePreferencesByProject,
@@ -217,11 +217,18 @@ pub async fn save_cloud_log_view(
     old_name: Option<String>,
     name: String,
     filter: String,
+    options: Option<CloudLogViewOptions>,
     settings: State<'_, SettingsStore>,
 ) -> Result<CloudLogView, String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        store.save_cloud_log_view(&project_id, old_name.as_deref(), &name, filter)
+        store.save_cloud_log_view(
+            &project_id,
+            old_name.as_deref(),
+            &name,
+            filter,
+            options.unwrap_or_default(),
+        )
     })
     .await
     .map_err(|error| error.to_string())?
