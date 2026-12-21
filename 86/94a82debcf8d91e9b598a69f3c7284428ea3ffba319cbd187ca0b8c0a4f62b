@@ -1,0 +1,32 @@
+docs/usage.md
+  s_601c9fbb65e064::t_c32d07a831afe1 55
+src/features/sidebar/__tests__/cloud-projects-section.test.ts
+  s_601c9fbb65e064::t_c32d07a831afe1 16-18,46-52
+  s_8b125975fb541b::t_8908ffef73da54 53-54
+src/features/sidebar/cloud-projects-section.tsx
+  s_601c9fbb65e064::t_58bf61e1f32777 75,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8694a82debcf8d91e9b598a69f3c7284428ea3ffba319cbd187ca0b8c0a4f62b",
+  "prompts": {},
+  "sessions": {
+    "s_601c9fbb65e064": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a55-eefb-7600-b32d-63a26a1e7a16",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_8b125975fb541b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a14-075f-77d1-b814-2afe989a8bf3",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
