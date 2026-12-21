@@ -46,7 +46,6 @@ const logProps: Parameters<typeof CloudProjectLogs>[0] = {
   summaryFields: { onChange: vi.fn() },
   onRefreshLogs: vi.fn(),
   onRefreshTimeline: vi.fn(),
-  onChangeRange: vi.fn(),
   onChangeViewer: vi.fn(),
   onClear: vi.fn(),
   onLoadInterval: vi.fn(),

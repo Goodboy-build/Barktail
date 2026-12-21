@@ -1,7 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
 
 import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
-import type { CachedCloudLogCursor, CachedCloudLogPage, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudLogViewOptions, CloudProject, CloudProjectError, CloudProjectLog, CloudTailUpdate } from '@/lib/bindings'
+import type { CloudViewerChange } from '@/features/logs/log-types'
+import type { CachedCloudLogCursor, CachedCloudLogPage, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudLogViewOptions, CloudProject, CloudProjectError, CloudProjectLog, CloudSourcePreferences, CloudTailUpdate } from '@/lib/bindings'
 
 import { HISTORY_LIMIT } from '@/features/logs/log-history'
 import { parseLogTimestamp } from '@/features/logs/log-timestamp'
@@ -1081,28 +1082,25 @@ export function createCloudWorkspace() {
     })
   }
 
-  function setTimelineVisibility(projectId: string, viewName: string | null, showTimeline: boolean) {
+  function setViewer(projectId: string, viewName: string | null, change: CloudViewerChange) {
     return writeSettings(async () => {
-      await invoke('set_cloud_viewer', {
+      const preferences = await invoke<CloudSourcePreferences>('set_cloud_viewer', {
         projectId,
         viewName,
-        change: {
-          kind: 'showTimeline',
-          enabled: showTimeline
-        }
+        change
       })
 
       updateProject(projectId, (project) => viewName === null
         ? {
           ...project,
-          showTimeline
+          ...preferences
         }
         : {
           ...project,
           views: project.views.map((view) => view.name === viewName
             ? {
               ...view,
-              showTimeline
+              ...preferences
             }
             : view)
         })
@@ -1164,7 +1162,7 @@ export function createCloudWorkspace() {
     select,
     setSummaryField,
     setTimeline,
-    setTimelineVisibility,
+    setViewer,
     tailUpdate,
     toggleTraceGrouping,
     subscribe

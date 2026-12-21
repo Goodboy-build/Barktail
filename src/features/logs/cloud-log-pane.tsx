@@ -57,7 +57,6 @@ export function CloudLogPane({ workspace, pane, source, project, shortcutsEnable
       }}
       onRefreshLogs={() => cloud.refresh(pane)}
       onRefreshTimeline={() => cloud.refreshTimeline(pane)}
-      onChangeRange={(range) => workspace.setCloudRange(pane, range)}
       onChangeViewer={(change) => workspace.setCloudViewer(pane, change)}
       onClear={() => cloud.clear(pane)}
       onLoadInterval={(interval) => {

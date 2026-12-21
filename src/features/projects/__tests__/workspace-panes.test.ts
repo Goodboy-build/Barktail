@@ -1,12 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import type { CloudPaneSelection, SavedWorkspace, TailUpdate, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
+import type { CloudPaneSelection, SavedWorkspace, TailUpdate, TerminalDefaults, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
 
 import { updateLogFileSearch } from '@/features/logs/log-file-search'
 import { createLogReaders } from '@/features/logs/use-log-streams'
 
 import { createCloudWorkspace } from '../cloud-projects'
-import { createWorkspacePanes, resolveCloudTimelines, restorableView } from '../workspace-panes'
+import { createWorkspacePanes, resolveCloudPreferences, restorableView } from '../workspace-panes'
 
 type Receive = (update: TailUpdate) => void
 const invoke = vi.hoisted(() => vi.fn())
@@ -704,7 +704,10 @@ function workspace(view: WorkspaceView): SavedWorkspace {
   return {
     view,
     cloudProjects: [],
-    viewerDefaults: terminalDefaults,
+    viewerDefaults: {
+      ...terminalDefaults,
+      cloudRange: 'day'
+    },
     selection: null,
     worktreePreferences: {},
     repositories: [{
@@ -1155,7 +1158,7 @@ test('queues disk writes without blocking new layout actions or overwriting newe
   expect(saved.activePane).toBe('first')
 })
 
-test('restores a worktree beside Cloud splits with independent display settings', async () => {
+test('restores a worktree and its summary fields beside Cloud splits', async () => {
   const readers = createLogReaders()
   const panes = createWorkspacePanes(readers)
   const source: CloudPaneSelection = {
@@ -1172,16 +1175,6 @@ test('restores a worktree beside Cloud splits with independent display settings'
   const right = panes.getSnapshot().activePane
   await panes.splitCloud(source, 'stacked')
   const below = panes.getSnapshot().activePane
-  await panes.setCloudRange(right, 'month')
-  await panes.setCloudViewer(right, {
-    kind: 'wrapLines',
-    enabled: false
-  })
-
-  expect(saved.cloudPanes?.[right]).toMatchObject({
-    range: 'month',
-    viewer: { wrapLines: false }
-  })
 
   expect(saved.cloudPanes?.[below]).toEqual({
     ...source,
@@ -1214,10 +1207,10 @@ test('restores a worktree beside Cloud splits with independent display settings'
   expect(reopenedReaders.getSnapshot().first?.worktree.root).toBe('/one')
   await reopened.close(below)
   expect(saved.cloudPanes?.[below]).toBeUndefined()
-  expect(saved.cloudPanes?.[right]?.range).toBe('month')
+  expect(saved.cloudPanes?.[right]?.viewName).toBe('Errors')
 })
 
-test('remembers each Cloud log timeline across source switches, splits and workspace restore', async () => {
+test('remembers each Cloud range and display settings across source switches, splits and workspace restore', async () => {
   const cloud = createCloudWorkspace()
   const panes = createWorkspacePanes(createLogReaders())
   const errors: CloudPaneSelection = {
@@ -1250,38 +1243,76 @@ test('remembers each Cloud log timeline across source switches, splits and works
     ]
   }])
 
-  function timeline(pane: string) {
-    return resolveCloudTimelines(panes.getSnapshot().cloudPanes, cloud.getSnapshot().projects)?.[pane].viewer.showTimeline
+  function preferences(pane: string) {
+    return resolveCloudPreferences(panes.getSnapshot().cloudPanes, cloud.getSnapshot().projects)?.[pane]
   }
 
   await panes.selectCloud('first', errors)
   await panes.splitCloud(errors, 'side-by-side')
   const right = panes.getSnapshot().activePane
-  await cloud.setTimelineVisibility(errors.projectId, errors.viewName, true)
+  invoke.mockResolvedValueOnce({ range: 'fortnight' })
+  await cloud.setViewer(errors.projectId, errors.viewName, {
+    kind: 'range',
+    range: 'fortnight'
+  })
+
   expect(invoke).toHaveBeenCalledWith('set_cloud_viewer', {
     projectId: errors.projectId,
     viewName: 'Errors',
     change: {
-      kind: 'showTimeline',
-      enabled: true
+      kind: 'range',
+      range: 'fortnight'
     }
   })
 
-  expect(timeline('first')).toBe(true)
-  expect(timeline(right)).toBe(true)
+  const errorsPreferences = {
+    range: 'fortnight',
+    viewer: {
+      wrapLines: false,
+      follow: false,
+      showTimeline: true,
+      sourceDisplay: 'icon'
+    }
+  }
+
+  invoke.mockResolvedValueOnce({
+    ...errorsPreferences,
+    showTimeline: true
+  })
+
+  await cloud.setViewer(errors.projectId, errors.viewName, {
+    kind: 'showTimeline',
+    enabled: true
+  })
+
+  expect(preferences('first')).toMatchObject(errorsPreferences)
+  expect(preferences(right)).toMatchObject(errorsPreferences)
+
   await panes.selectCloud('first', alerts)
-  expect(timeline('first')).toBe(false)
+  expect(preferences('first')).toMatchObject({
+    range: 'day',
+    viewer: terminalDefaults
+  })
+
   await panes.selectCloud('first', allLogs)
-  expect(timeline('first')).toBe(false)
-  await cloud.setTimelineVisibility(errors.projectId, null, true)
-  expect(timeline('first')).toBe(true)
+  expect(preferences('first')).toMatchObject({
+    range: 'day',
+    viewer: terminalDefaults
+  })
+
+  invoke.mockResolvedValueOnce({ range: 'month' })
+  await cloud.setViewer(errors.projectId, null, {
+    kind: 'range',
+    range: 'month'
+  })
+
+  expect(preferences('first')?.range).toBe('month')
+  expect(preferences(right)).toMatchObject(errorsPreferences)
   await panes.select('first', '/one')
   await panes.selectCloud('first', errors)
-  expect(timeline('first')).toBe(true)
-  await cloud.setTimelineVisibility(errors.projectId, errors.viewName, false)
-  expect(timeline(right)).toBe(false)
+  expect(preferences('first')).toMatchObject(errorsPreferences)
   await panes.selectCloud('first', allLogs)
-  expect(timeline('first')).toBe(true)
+  expect(preferences('first')?.range).toBe('month')
 
   const reopened = createWorkspacePanes(createLogReaders())
   const projects = cloud.getSnapshot().projects
@@ -1290,17 +1321,20 @@ test('remembers each Cloud log timeline across source switches, splits and works
     cloudProjects: projects
   })
 
-  const restored = resolveCloudTimelines(reopened.getSnapshot().cloudPanes, projects)
-  expect(restored?.first.viewer.showTimeline).toBe(true)
-  expect(restored?.[right].viewer.showTimeline).toBe(false)
+  const restored = resolveCloudPreferences(reopened.getSnapshot().cloudPanes, projects)
+  expect(restored?.first).toMatchObject({
+    range: 'month',
+    viewer: terminalDefaults
+  })
+
+  expect(restored?.[right]).toMatchObject(errorsPreferences)
 })
 
 test('uses saved Terminal defaults for Cloud panes without display settings and for new splits', async () => {
   const panes = createWorkspacePanes(createLogReaders())
   const source: CloudPaneSelection = {
     projectId: 'sample-project',
-    viewName: null,
-    range: 'day'
+    viewName: null
   }
 
   const initial = workspace({
@@ -1318,33 +1352,56 @@ test('uses saved Terminal defaults for Cloud panes without display settings and 
     views: []
   }]
 
-  initial.viewerDefaults = {
+  const initialViewer: ViewerDefaults = {
     follow: false,
     wrapLines: false,
     showTimeline: true,
     sourceDisplay: 'icon'
   }
 
-  await panes.restore(initial)
-  expect(panes.getSnapshot().cloudPanes?.first.viewer).toEqual(initial.viewerDefaults)
+  initial.viewerDefaults = {
+    ...initialViewer,
+    cloudRange: 'week'
+  }
 
-  const newDefaults: ViewerDefaults = {
-    ...initial.viewerDefaults,
+  await panes.restore(initial)
+  expect(panes.getSnapshot().cloudPanes?.first).toMatchObject({
+    range: 'week',
+    viewer: initialViewer
+  })
+
+  const newViewer: ViewerDefaults = {
+    ...initialViewer,
     showTimeline: false,
     sourceDisplay: 'hidden'
+  }
+
+  const newDefaults: TerminalDefaults = {
+    ...newViewer,
+    cloudRange: 'month'
   }
 
   await panes.saveViewerDefaults(newDefaults)
   expect(invoke).toHaveBeenCalledWith('save_viewer_defaults', { defaults: newDefaults })
   await panes.splitCloud(source, 'side-by-side')
   const split = panes.getSnapshot().activePane
-  expect(saved.cloudPanes?.[split].viewer).toEqual(newDefaults)
-  expect(saved.cloudPanes?.first.viewer).toEqual(initial.viewerDefaults)
+  expect(saved.cloudPanes?.[split]).toMatchObject({
+    range: 'month',
+    viewer: newViewer
+  })
+
+  expect(saved.cloudPanes?.first).toMatchObject({
+    range: 'week',
+    viewer: initialViewer
+  })
 
   await panes.selectCloud(split, {
     ...source,
     viewName: 'Errors'
   })
 
-  expect(saved.cloudPanes?.[split].viewer).toEqual(newDefaults)
+  expect(saved.cloudPanes?.[split]).toMatchObject({
+    range: 'month',
+    viewer: newViewer
+  })
 })

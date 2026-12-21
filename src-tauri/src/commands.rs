@@ -7,9 +7,9 @@ use crate::cloud_logging::projects::{
     CloudLogTarget, CloudProjectError,
 };
 use crate::settings::{
-    cloud_projects::{CloudLogView, CloudLogViewOptions, CloudProject},
-    LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, ViewerChange,
-    ViewerDefaults, ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
+    cloud_projects::{CloudLogView, CloudLogViewOptions, CloudProject, CloudSourcePreferences},
+    LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, TerminalDefaults,
+    ViewerChange, ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
     WorktreePreferencesByProject,
 };
 use crate::{
@@ -45,7 +45,7 @@ pub(crate) struct Workspace {
     cloud_projects: Vec<CloudProject>,
     selection: Option<Selection>,
     view: Option<WorkspaceView>,
-    viewer_defaults: ViewerDefaults,
+    viewer_defaults: TerminalDefaults,
     worktree_preferences: WorktreePreferencesByProject,
 }
 
@@ -282,7 +282,7 @@ pub async fn set_cloud_viewer(
     view_name: Option<String>,
     change: ViewerChange,
     settings: State<'_, SettingsStore>,
-) -> Result<ViewerDefaults, String> {
+) -> Result<CloudSourcePreferences, String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         store.set_cloud_viewer(&project_id, view_name.as_deref(), change)
@@ -351,7 +351,7 @@ pub async fn remove_repository(
 #[tauri::command]
 pub async fn get_viewer_defaults(
     settings: State<'_, SettingsStore>,
-) -> Result<ViewerDefaults, String> {
+) -> Result<TerminalDefaults, String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || store.viewer_defaults())
         .await
@@ -360,7 +360,7 @@ pub async fn get_viewer_defaults(
 
 #[tauri::command]
 pub async fn save_viewer_defaults(
-    defaults: ViewerDefaults,
+    defaults: TerminalDefaults,
     settings: State<'_, SettingsStore>,
 ) -> Result<(), String> {
     let store = settings.inner().clone();

@@ -8,7 +8,7 @@ use crate::remote;
 use layout::deserialize_workspace_view;
 pub(crate) use layout::{Selection, WorkspaceView};
 use viewer::ViewerOverrides;
-pub(crate) use viewer::{ViewerChange, ViewerDefaults, ViewerSettings};
+pub(crate) use viewer::{TerminalDefaults, ViewerChange, ViewerSettings};
 
 use barktail_reader::repository::{WorktreeEntry, WorktreeList};
 use serde::{Deserialize, Serialize};
@@ -38,10 +38,11 @@ struct SettingsFile {
     cloud_projects: Vec<cloud_projects::CloudProject>,
     cloud_summary_fields_migrated: bool,
     cloud_timelines_migrated: bool,
+    cloud_viewer_preferences_migrated: bool,
     selection: Option<Selection>,
     #[serde(deserialize_with = "deserialize_workspace_view")]
     view: Option<WorkspaceView>,
-    viewer_defaults: ViewerDefaults,
+    viewer_defaults: TerminalDefaults,
     viewers: BTreeMap<PathBuf, BTreeMap<PathBuf, ViewerOverrides>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     worktree_preferences: WorktreePreferencesByProject,
@@ -75,7 +76,7 @@ impl SettingsFile {
             .and_then(|directories| directories.get(&log_directory))
             .cloned()
             .unwrap_or_default();
-        Ok((log_directory, viewer.resolve(self.viewer_defaults)))
+        Ok((log_directory, viewer.resolve(self.viewer_defaults.viewer)))
     }
 }
 
@@ -84,7 +85,7 @@ pub struct SavedWorkspace {
     pub cloud_projects: Vec<cloud_projects::CloudProject>,
     pub selection: Option<Selection>,
     pub view: Option<WorkspaceView>,
-    pub viewer_defaults: ViewerDefaults,
+    pub viewer_defaults: TerminalDefaults,
     pub worktree_preferences: WorktreePreferencesByProject,
 }
 
@@ -191,6 +192,7 @@ impl SettingsStore {
         settings.migrate_cloud_summary_fields();
         settings.migrate_cloud_trace_grouping();
         settings.migrate_cloud_timelines();
+        settings.migrate_cloud_viewer_preferences();
         Ok(settings)
     }
 

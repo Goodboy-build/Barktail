@@ -4,16 +4,16 @@ import { open } from '@tauri-apps/plugin-dialog'
 
 import type { Repository, WorktreePreferences, WorktreePreferencesByProject } from './project-types'
 import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
-import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
+import type { CloudViewerChange, LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone } from '@/features/logs/pane-layout'
-import type { CloudLogRange, CloudPaneSelection, SavedWorkspace, ViewerChange, WorktreeList, WorktreePreferenceChange } from '@/lib/bindings'
+import type { SavedWorkspace, WorktreeList, WorktreePreferenceChange } from '@/lib/bindings'
 
 import { useLogStreams } from '@/features/logs/use-log-streams'
 
 import { canOpen, canRefreshAutomatically, needsReconnect } from './project-types'
 import { remoteHost } from './remote-path'
 import { useCloudProjects } from './use-cloud-projects'
-import { cloudSourceSettings, createWorkspacePanes, resolveCloudTimelines } from './workspace-panes'
+import { cloudSourceSettings, createWorkspacePanes, resolveCloudPreferences } from './workspace-panes'
 
 async function refreshRepository(repository: Repository): Promise<Repository> {
   try {
@@ -44,7 +44,7 @@ export function useWorkspace(suspendRefresh: boolean) {
   const [worktreePreferences, setWorktreePreferences] = useState<WorktreePreferencesByProject>({})
   const [starting, setStarting] = useState(true)
   const cloud = useCloudProjects(suspendRefresh)
-  const cloudPanes = useMemo(() => resolveCloudTimelines(cloudSelections, cloud.projects), [cloudSelections, cloud.projects])
+  const cloudPanes = useMemo(() => resolveCloudPreferences(cloudSelections, cloud.projects), [cloudSelections, cloud.projects])
   const { restore: restoreCloudProjects, checkConnections: checkCloudConnections } = cloud
   const [dialogBusy, setDialogBusy] = useState(false)
   const [error, setError] = useState('')
@@ -175,10 +175,8 @@ export function useWorkspace(suspendRefresh: boolean) {
     if (settings) {
       return {
         projectId,
-        viewName,
-        range: 'day',
-        viewer: settings.viewer
-      } satisfies CloudPaneSelection
+        viewName
+      }
     }
   }
 
@@ -196,18 +194,13 @@ export function useWorkspace(suspendRefresh: boolean) {
     }
   }
 
-  function setCloudViewer(pane: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' }>) {
+  function setCloudViewer(pane: LogPaneId, change: CloudViewerChange) {
     void runAction(async () => {
-      if (change.kind !== 'showTimeline') {
-        await panes.setCloudViewer(pane, change)
-        return
-      }
-
       const source = panes.getSnapshot().cloudPanes?.[pane]
       if (source) {
         await Promise.all([
           panes.activate(pane),
-          cloud.setTimelineVisibility(source.projectId, source.viewName, change.enabled)
+          cloud.setViewer(source.projectId, source.viewName, change)
         ])
       }
     })
@@ -334,8 +327,7 @@ export function useWorkspace(suspendRefresh: boolean) {
     addRepository,
     dialogBusy,
     changePaneViewer: (id: LogPaneId, action: ViewerAction) => void runAction(() => panes.changeViewer(id, action)),
-    changeCloudView: (projectId: string, oldName: string, viewName: string | null) =>
-      panes.changeCloudView(projectId, oldName, viewName, viewName === null ? cloudSource(projectId, null)?.viewer : undefined),
+    changeCloudView: panes.changeCloudView,
     clearPane: readers.clear,
     clearError: () => setError(''),
     closePane: (id: LogPaneId) => void runAction(() => panes.close(id)),
@@ -359,7 +351,6 @@ export function useWorkspace(suspendRefresh: boolean) {
     saveWorktreePreferences,
     selectCloud,
     selectWorktree,
-    setCloudRange: (id: LogPaneId, range: CloudLogRange) => void runAction(() => panes.setCloudRange(id, range)),
     setCloudSummaryField: (projectId: string, viewName: string | null, path: SummaryFieldPath, enabled: boolean) => void runAction(() => cloud.setSummaryField(projectId, viewName, path, enabled)),
     toggleCloudTraceGrouping: (projectId: string, viewName: string) => void runAction(() => cloud.toggleTraceGrouping(projectId, viewName)),
     setCloudViewer,

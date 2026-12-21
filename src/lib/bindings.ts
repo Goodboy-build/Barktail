@@ -44,11 +44,13 @@ export type CloudLogTimeline = { interval: CloudLogInterval, timestamps: Array<n
 
 export type CloudTailUpdate = { 'kind': 'streaming' } | { 'kind': 'entries', entries: Array<CloudProjectLog> } | { 'kind': 'finished', error: CloudProjectError }
 
-export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, groupByTrace?: boolean, viewer?: ViewerDefaults, showTimeline?: boolean }
+export type CloudSourcePreferences = { range?: CloudLogRange, viewer?: ViewerPreferences, showTimeline?: boolean }
 
-export type CloudLogViewOptions = { showTimeline?: boolean, groupByTrace?: boolean }
+export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, groupByTrace?: boolean, range?: CloudLogRange, viewer?: ViewerPreferences, showTimeline?: boolean }
 
-export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults, showTimeline?: boolean }
+export type CloudLogViewOptions = { range?: CloudLogRange, showTimeline?: boolean, groupByTrace?: boolean }
+
+export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, range?: CloudLogRange, viewer?: ViewerPreferences, showTimeline?: boolean }
 
 export type LogPosition = { file: string, start: number, end: number, check: number }
 
@@ -60,7 +62,7 @@ export type TailStatus = { 'kind': 'waitingForDirectory' } | { 'kind': 'watching
 
 export type TailUpdate = { status: TailStatus, lines: Array<StreamedLogLine> }
 
-export type SavedWorkspace = { repositories: Array<Repository>, cloudProjects: Array<CloudProject>, selection: Selection | null, view: WorkspaceView | null, viewerDefaults: ViewerDefaults, worktreePreferences: { [key in string]: { [key in string]: WorktreePreferences } } }
+export type SavedWorkspace = { repositories: Array<Repository>, cloudProjects: Array<CloudProject>, selection: Selection | null, view: WorkspaceView | null, viewerDefaults: TerminalDefaults, worktreePreferences: { [key in string]: { [key in string]: WorktreePreferences } } }
 
 export type Worktree = { commonDir: string, root: string, logDirectory: string, viewer: ViewerSettings }
 
@@ -76,7 +78,7 @@ export type SettingsChanges = { defaultDirectory?: string, worktreeOverride?: Ov
 
 export type Selection = { commonDir: string, root: string, logDirectory?: string, viewer?: ViewerSettings }
 
-export type CloudPaneSelection = { projectId: string, viewName: string | null, range: CloudLogRange, viewer?: ViewerDefaults }
+export type CloudPaneSelection = { projectId: string, viewName: string | null, range?: CloudLogRange, viewer?: ViewerPreferences }
 
 export type SplitLayout = 'side-by-side' | 'stacked'
 
@@ -86,8 +88,12 @@ export type WorkspaceView = { layout: PaneLayout, activePane: string, panes: { [
 
 export type ViewerDefaults = { follow: boolean, wrapLines: boolean, showTimeline: boolean, sourceDisplay: LogSourceDisplay }
 
+export type TerminalDefaults = { cloudRange: CloudLogRange, follow: boolean, wrapLines: boolean, showTimeline: boolean, sourceDisplay: LogSourceDisplay }
+
+export type ViewerPreferences = { follow?: boolean, wrapLines?: boolean, showTimeline?: boolean, sourceDisplay?: LogSourceDisplay }
+
 export type LogSourceDisplay = 'text' | 'icon' | 'hidden'
 
 export type ViewerSettings = { follow: boolean, wrapLines: boolean, showTimeline: boolean, sourceDisplay: LogSourceDisplay, selectedFiles: Array<string> | null, disabledFiles: Array<string> }
 
-export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'showTimeline', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', selected: Array<string> | null, changed: Array<string> | null, available: Array<string> }
+export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'showTimeline', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'range', range: CloudLogRange } | { 'kind': 'files', selected: Array<string> | null, changed: Array<string> | null, available: Array<string> }

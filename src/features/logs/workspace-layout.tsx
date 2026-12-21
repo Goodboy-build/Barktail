@@ -1,5 +1,5 @@
 import type { Workspace } from '@/features/projects/use-workspace'
-import type { CloudPaneSelection } from '@/lib/bindings'
+import type { CloudPane } from '@/features/projects/workspace-panes'
 
 import { canOpen } from '@/features/projects/project-types'
 import { useCloudTail } from '@/features/projects/use-cloud-projects'
@@ -18,7 +18,7 @@ interface WorkspaceLayoutProps {
 interface CloudLogReaderProps {
   cloud: Workspace['cloud']
   pane: string
-  source: CloudPaneSelection
+  source: CloudPane
   filter?: string
 }
 

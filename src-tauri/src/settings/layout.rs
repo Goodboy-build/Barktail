@@ -1,4 +1,4 @@
-use super::{SettingsStore, ViewerDefaults, ViewerSettings};
+use super::{viewer::ViewerPreferences, SettingsStore, ViewerSettings};
 use crate::cloud_logging::{projects::history::CloudLogRange, CloudLogFieldPath};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
@@ -22,14 +22,15 @@ pub(crate) struct Selection {
 pub(crate) struct CloudPaneSelection {
     pub(super) project_id: String,
     pub(super) view_name: Option<String>,
-    #[serde(default)]
-    pub(super) range: CloudLogRange,
+    #[cfg_attr(test, ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) range: Option<CloudLogRange>,
     #[cfg_attr(test, ts(skip))]
     #[serde(rename = "groupByTrace", skip_serializing)]
     pub(super) legacy_group_by_trace: Option<bool>,
     #[cfg_attr(test, ts(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) viewer: Option<ViewerDefaults>,
+    pub(super) viewer: Option<ViewerPreferences>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

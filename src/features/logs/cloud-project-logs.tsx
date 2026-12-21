@@ -3,8 +3,9 @@ import { ChevronDown, Info, RefreshCw } from 'lucide-react'
 
 import type { LogSummaryFields } from './cloud-logging'
 import type { TraceGroupingControl } from './log-controls'
+import type { CloudViewerChange } from './log-types'
 import type { CloudConnection, CloudProjectSelection } from '@/features/projects/cloud-projects'
-import type { CloudLogInterval, CloudLogRange, ViewerChange, ViewerDefaults } from '@/lib/bindings'
+import type { CloudLogInterval, CloudLogRange, ViewerDefaults } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -15,14 +16,8 @@ import { cn } from '@/lib/utils'
 import { LogControls } from './log-controls'
 import { LogTimeline } from './log-timeline'
 import { parseLogTimestamp } from './log-timestamp'
+import { cloudLogRangeLabels } from './log-types'
 import { LogViewer } from './log-viewer'
-
-const rangeLabels = {
-  day: 'Last 24 hours',
-  week: 'Last 7 days',
-  fortnight: 'Last 14 days',
-  month: 'Last 30 days'
-} satisfies Record<CloudLogRange, string>
 
 const MAX_FILL_PAGES_WITHOUT_PROGRESS = 5
 
@@ -37,8 +32,7 @@ interface CloudProjectLogsProps {
   summaryFields: LogSummaryFields
   onRefreshLogs: () => void
   onRefreshTimeline: () => void
-  onChangeRange: (range: CloudLogRange) => void
-  onChangeViewer: (change: Exclude<ViewerChange, { kind: 'files' }>) => void
+  onChangeViewer: (change: CloudViewerChange) => void
   onClear: () => void
   onLoadInterval: (interval: CloudLogInterval) => void
   onLoadOlder: (fill?: boolean) => void
@@ -53,7 +47,7 @@ interface IntervalFillAttempt {
   pagesWithoutProgress: number
 }
 
-export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeRange, onChangeViewer, onClear, onLoadInterval, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
+export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeViewer, onClear, onLoadInterval, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
   const { projectId, viewName, range, loading, snapshot, mode, streaming, cached, liveMessage, history, loadingOlder, historyError, timeline } = selection
   const lines = history?.snapshot.entries ?? snapshot?.entries ?? []
   const [scrolledUp, setScrolledUp] = useState(false)
@@ -238,18 +232,25 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
                 />
               )}
               disabled={busy}
-              aria-label={'Cloud log time range, ' + rangeLabels[range]}
+              aria-label={'Cloud log time range, ' + cloudLogRangeLabels[range]}
             >
-              {rangeLabels[range]}
+              {cloudLogRangeLabels[range]}
               <ChevronDown aria-hidden='true' />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end'>
               <DropdownMenuRadioGroup value={range}>
-                {Object.entries(rangeLabels).map(([value, label]) => (
+                {Object.entries(cloudLogRangeLabels).map(([value, label]) => (
                   <DropdownMenuRadioItem
                     key={value}
                     value={value}
-                    onClick={() => onChangeRange(value as CloudLogRange)}
+                    onClick={() => {
+                      if (value !== range) {
+                        onChangeViewer({
+                          kind: 'range',
+                          range: value as CloudLogRange
+                        })
+                      }
+                    }}
                     closeOnClick
                   >{label}</DropdownMenuRadioItem>
                 ))}

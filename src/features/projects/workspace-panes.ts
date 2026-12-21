@@ -5,7 +5,7 @@ import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
 import type { LogPaneId, SplitLayout, ViewerAction } from '@/features/logs/log-types'
 import type { PaneDropZone, PaneLayout } from '@/features/logs/pane-layout'
 import type { LogReaders } from '@/features/logs/use-log-streams'
-import type { CloudLogRange, CloudPaneSelection, CloudProject, LogSettings, SavedWorkspace, Selection, ViewerChange, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
+import type { CloudLogRange, CloudPaneSelection, CloudProject, LogSettings, SavedWorkspace, Selection, TerminalDefaults, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
 
 import { sameSummaryField } from '@/features/logs/cloud-logging'
 import { firstPane, newLayoutId, removePane, replaceNode, splitPane, swapPanes } from '@/features/logs/pane-layout'
@@ -14,7 +14,8 @@ import { createStore } from '@/lib/store'
 
 import { canOpen } from './project-types'
 
-export type CloudPane = CloudPaneSelection & { viewer: ViewerDefaults }
+type CloudSource = Pick<CloudPaneSelection, 'projectId' | 'viewName'>
+export type CloudPane = CloudSource & { range: CloudLogRange, viewer: ViewerDefaults }
 type RestoredWorkspaceView = Omit<WorkspaceView, 'cloudPanes'> & { cloudPanes?: Record<LogPaneId, CloudPane> }
 type View = Pick<RestoredWorkspaceView, 'layout' | 'activePane' | 'summaryFields' | 'cloudPanes'>
 type InitialWorkspace = Omit<SavedWorkspace, 'repositories'> & { repositories: Repository[] }
@@ -40,18 +41,20 @@ export function cloudSourceSettings(projects: CloudProject[], projectId: string,
   return viewName === null ? project : project?.views.find((view) => view.name === viewName)
 }
 
-export function resolveCloudTimelines(panes: View['cloudPanes'], projects: CloudProject[]): View['cloudPanes'] {
+export function resolveCloudPreferences(panes: View['cloudPanes'], projects: CloudProject[]): View['cloudPanes'] {
   return panes && Object.fromEntries(Object.entries(panes).map(([id, source]) => {
-    const showTimeline = cloudSourceSettings(projects, source.projectId, source.viewName)?.showTimeline
-    return [id, showTimeline === undefined || showTimeline === source.viewer.showTimeline
-      ? source
-      : {
+    const settings = cloudSourceSettings(projects, source.projectId, source.viewName)
+    return [id, settings
+      ? {
         ...source,
+        range: settings.range ?? source.range,
         viewer: {
           ...source.viewer,
-          showTimeline
+          ...settings.viewer,
+          showTimeline: settings.showTimeline ?? settings.viewer?.showTimeline ?? source.viewer.showTimeline
         }
-      }]
+      }
+      : source]
   }))
 }
 
@@ -66,13 +69,18 @@ export function restorableView({ view, repositories, cloudProjects, selection, v
 
   if (view) {
     const ids = paneIds(view.layout)
+    const { cloudRange, ...viewer } = viewerDefaults
     const cloudPanes = view.cloudPanes && Object.fromEntries(ids.flatMap((id) => {
       const source = view.cloudPanes?.[id]
       const settings = source && cloudSourceSettings(cloudProjects, source.projectId, source.viewName)
       return source && settings
         ? [[id, {
           ...source,
-          viewer: source.viewer ?? settings.viewer ?? viewerDefaults
+          range: source.range ?? cloudRange,
+          viewer: {
+            ...viewer,
+            ...source.viewer
+          }
         }] as const]
         : []
     }))
@@ -104,11 +112,12 @@ export function createWorkspacePanes(readers: LogReaders) {
   // if a layout change or an edit in another pane saves the workspace first.
   const deferred = new Map<LogPaneId, Selection | null>()
   const selections = new Map<LogPaneId, symbol>()
-  let viewerDefaults: ViewerDefaults = {
+  let viewerDefaults: TerminalDefaults = {
     follow: true,
     wrapLines: true,
     showTimeline: false,
-    sourceDisplay: 'text'
+    sourceDisplay: 'text',
+    cloudRange: 'day'
   }
 
   let lastWrite = Promise.resolve()
@@ -168,7 +177,7 @@ export function createWorkspacePanes(readers: LogReaders) {
     }
   }
 
-  async function saveViewerDefaults(defaults: ViewerDefaults) {
+  async function saveViewerDefaults(defaults: TerminalDefaults) {
     await invoke<void>('save_viewer_defaults', { defaults })
     viewerDefaults = defaults
   }
@@ -288,7 +297,16 @@ export function createWorkspacePanes(readers: LogReaders) {
     }
   }
 
-  async function selectCloud(pane: LogPaneId, source: CloudPaneSelection) {
+  function newCloudPane(source: CloudSource): CloudPane {
+    const { cloudRange, ...viewer } = viewerDefaults
+    return {
+      ...source,
+      range: cloudRange,
+      viewer
+    }
+  }
+
+  async function selectCloud(pane: LogPaneId, source: CloudSource) {
     const current = view.getSnapshot()
     const previous = current.cloudPanes?.[pane]
     if (!paneIds(current.layout).includes(pane)
@@ -304,11 +322,7 @@ export function createWorkspacePanes(readers: LogReaders) {
         ...current,
         cloudPanes: {
           ...current.cloudPanes,
-          [pane]: {
-            ...source,
-            range: previous?.range ?? source.range,
-            viewer: source.viewer ?? viewerDefaults
-          }
+          [pane]: newCloudPane(source)
         }
       })
     ])
@@ -352,7 +366,7 @@ export function createWorkspacePanes(readers: LogReaders) {
     })
   }
 
-  function splitCloud(source: CloudPaneSelection, direction: SplitLayout) {
+  function splitCloud(source: CloudSource, direction: SplitLayout) {
     const current = view.getSnapshot()
     const pane = newLayoutId()
 
@@ -362,10 +376,7 @@ export function createWorkspacePanes(readers: LogReaders) {
       activePane: pane,
       cloudPanes: {
         ...current.cloudPanes,
-        [pane]: {
-          ...source,
-          viewer: source.viewer ?? viewerDefaults
-        }
+        [pane]: newCloudPane(source)
       }
     })
   }
@@ -472,54 +483,23 @@ export function createWorkspacePanes(readers: LogReaders) {
     })
   }
 
-  async function updateCloudPane(pane: LogPaneId, change: (source: CloudPane) => CloudPane) {
+  async function changeCloudView(projectId: string, oldName: string, viewName: string | null) {
     const current = view.getSnapshot()
-    const source = current.cloudPanes?.[pane]
-    if (source) {
-      await save({
-        ...current,
-        activePane: pane,
-        cloudPanes: {
-          ...current.cloudPanes,
-          [pane]: change(source)
-        }
-      })
-    }
-  }
+    const cloudPanes = Object.fromEntries(Object.entries(current.cloudPanes ?? {}).map(([pane, source]) => {
+      if (source.projectId !== projectId || source.viewName !== oldName) {
+        return [pane, source]
+      }
 
-  function setCloudRange(pane: LogPaneId, range: CloudLogRange) {
-    return updateCloudPane(pane, (source) => ({
-      ...source,
-      range
+      return [pane, viewName === null
+        ? newCloudPane({
+          projectId,
+          viewName
+        })
+        : {
+          ...source,
+          viewName
+        }]
     }))
-  }
-
-  function setCloudViewer(pane: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' | 'showTimeline' }>) {
-    return updateCloudPane(pane, (source) => {
-      const viewer = { ...source.viewer }
-
-      if (change.kind === 'sourceDisplay') {
-        viewer.sourceDisplay = change.display
-      } else {
-        viewer[change.kind] = change.enabled
-      }
-
-      return {
-        ...source,
-        viewer
-      }
-    })
-  }
-
-  async function changeCloudView(projectId: string, oldName: string, viewName: string | null, projectViewer = viewerDefaults) {
-    const current = view.getSnapshot()
-    const cloudPanes = Object.fromEntries(Object.entries(current.cloudPanes ?? {}).map(([pane, source]) => [pane, source.projectId === projectId && source.viewName === oldName
-      ? {
-        ...source,
-        viewName,
-        viewer: viewName === null ? projectViewer : source.viewer
-      }
-      : source]))
 
     await save({
       ...current,
@@ -556,8 +536,6 @@ export function createWorkspacePanes(readers: LogReaders) {
     resize,
     changeViewer,
     setSummaryField,
-    setCloudRange,
-    setCloudViewer,
     changeCloudView,
     forgetCloud
   }

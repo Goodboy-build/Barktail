@@ -10,7 +10,7 @@ const MAX_SAME_TIMESTAMP: usize = 3_000;
 const MAX_RANGE_DAYS: i64 = 30;
 
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Copy, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum CloudLogRange {
     #[default]

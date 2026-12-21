@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, ChartNoAxesColumnIncreasing, FileText, TextWrap } from 'lucide-react'
 
+import type { TerminalDefaults } from '@/lib/bindings'
+
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { logSourceDisplays, type ViewerDefaults } from '@/features/logs/log-types'
+import { CloudLogRangeField } from '@/features/logs/cloud-log-range-field'
+import { logSourceDisplays } from '@/features/logs/log-types'
 
 interface TerminalDefaultsDialogProps {
-  defaults: ViewerDefaults
+  defaults: TerminalDefaults
   busy: boolean
   error: string
   onClose: () => void
-  onSave: (defaults: ViewerDefaults) => void
+  onSave: (defaults: TerminalDefaults) => void
 }
 
 const toggles = [
@@ -38,6 +41,7 @@ export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave 
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(defaults)
   const changed = draft.sourceDisplay !== defaults.sourceDisplay
+    || draft.cloudRange !== defaults.cloudRange
     || toggles.some(({ key }) => draft[key] !== defaults[key])
 
   useEffect(() => {
@@ -146,6 +150,14 @@ export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave 
               />
             </label>
           ))}
+          <CloudLogRangeField
+            value={draft.cloudRange}
+            disabled={busy}
+            onChange={(cloudRange) => setDraft({
+              ...draft,
+              cloudRange
+            })}
+          />
         </div>
         {error && <p
           className='notice'

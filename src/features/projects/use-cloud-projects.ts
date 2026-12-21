@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Channel, invoke } from '@tauri-apps/api/core'
 
-import type { CloudPaneSelection, CloudTailUpdate } from '@/lib/bindings'
+import type { CloudPane } from './workspace-panes'
+import type { CloudTailUpdate } from '@/lib/bindings'
 
 import { createCloudWorkspace } from './cloud-projects'
 
@@ -25,7 +26,7 @@ export function useCloudProjects(suspendRefresh: boolean) {
   }
 }
 
-export function useCloudSelection(workspace: ReturnType<typeof useCloudProjects>, pane: string, config: CloudPaneSelection) {
+export function useCloudSelection(workspace: ReturnType<typeof useCloudProjects>, pane: string, config: CloudPane) {
   const { getSnapshot, subscribe } = workspace
   const current = useSyncExternalStore(subscribe, () => getSnapshot().selections[pane])
   return current?.projectId === config.projectId && current.viewName === config.viewName && current.range === config.range
@@ -33,10 +34,10 @@ export function useCloudSelection(workspace: ReturnType<typeof useCloudProjects>
     : undefined
 }
 
-export function useCloudTail(workspace: ReturnType<typeof useCloudProjects>, pane: string, config: CloudPaneSelection, filter?: string) {
+export function useCloudTail(workspace: ReturnType<typeof useCloudProjects>, pane: string, config: CloudPane, filter?: string) {
   const { select, close, refresh, setTimeline, tailUpdate } = workspace
   const { projectId, viewName, range } = config
-  const showTimeline = config.viewer?.showTimeline ?? false
+  const { showTimeline } = config.viewer
   const selection = useCloudSelection(workspace, pane, config)
   const selectionId = selection?.id
   const tailId = selection?.mode === 'tail' ? selection.id : undefined

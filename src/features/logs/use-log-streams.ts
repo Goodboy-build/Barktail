@@ -14,7 +14,9 @@ import {
 
 const ANIMATED_LINES_PER_UPDATE = 12
 
-function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { status, lines }: Feed): ViewerChange {
+type WorktreeViewerChange = Exclude<ViewerChange, { kind: 'range' }>
+
+function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { status, lines }: Feed): WorktreeViewerChange {
   switch (action.kind) {
     case 'toggle':
       return {
@@ -39,7 +41,7 @@ function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { sta
   }
 }
 
-function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): ViewerSettings {
+function applyViewerChange(viewer: ViewerSettings, change: WorktreeViewerChange): ViewerSettings {
   switch (change.kind) {
     case 'follow':
     case 'wrapLines':

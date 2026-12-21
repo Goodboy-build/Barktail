@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { ViewerDefaults } from '@/features/logs/log-types'
 import type { CloudProjectDialogTarget } from '@/features/projects/cloud-project-dialog'
 import type { Repository, WorktreeEntry } from '@/features/projects/project-types'
-import type { CloudLogViewOptions } from '@/lib/bindings'
+import type { CloudLogViewOptions, TerminalDefaults } from '@/lib/bindings'
 
 import { WorkspaceLayout } from '@/features/logs/workspace-layout'
 import { CloudProjectDialog } from '@/features/projects/cloud-project-dialog'
@@ -24,7 +23,7 @@ const hasMacTitleBar = isTauri() && navigator.userAgent.includes('Macintosh')
 
 export function App() {
   const settings = useLogSettings()
-  const [viewerDefaults, setViewerDefaults] = useState<ViewerDefaults | null>(null)
+  const [viewerDefaults, setViewerDefaults] = useState<TerminalDefaults | null>(null)
   const [workspaceVisible, setWorkspaceVisible] = useState(false)
   const [sidebarLoaded, setSidebarLoaded] = useState(false)
   const [initialLogReadTimedOut, setInitialLogReadTimedOut] = useState(false)
@@ -73,12 +72,12 @@ export function App() {
   useSettingsShortcut(() => {
     if (workspaceVisible && !dialogOpen && !dialogBusy) {
       void runDialogAction(async () => {
-        setViewerDefaults(await invoke<ViewerDefaults>('get_viewer_defaults'))
+        setViewerDefaults(await invoke<TerminalDefaults>('get_viewer_defaults'))
       })
     }
   })
 
-  function saveViewerDefaults(defaults: ViewerDefaults) {
+  function saveViewerDefaults(defaults: TerminalDefaults) {
     void runDialogAction(async () => {
       await workspace.saveViewerDefaults(defaults)
       setViewerDefaults(null)
@@ -189,7 +188,7 @@ export function App() {
             target={cloudDialog}
             busy={dialogBusy}
             error={workspace.error}
-            defaultTimeline={workspace.getViewerDefaults().showTimeline}
+            defaults={workspace.getViewerDefaults()}
             onClose={() => {
               setCloudDialog(null)
               workspace.clearError()

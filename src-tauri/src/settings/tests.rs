@@ -1,8 +1,9 @@
 use super::*;
 use super::{
     layout::{PaneLayout, SplitLayout},
-    viewer::LogSourceDisplay,
+    viewer::{LogSourceDisplay, ViewerDefaults},
 };
+use crate::cloud_logging::projects::history::CloudLogRange;
 use std::collections::BTreeSet;
 use tempfile::tempdir;
 
@@ -495,15 +496,19 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     assert_eq!(
         serde_json::to_value(store.viewer_defaults().unwrap()).unwrap(),
         serde_json::json!({
-            "follow": true, "wrapLines": true, "showTimeline": false, "sourceDisplay": "text"
+            "follow": true, "wrapLines": true, "showTimeline": false, "sourceDisplay": "text",
+            "cloudRange": "day"
         })
     );
 
-    let defaults = ViewerDefaults {
-        follow: false,
-        wrap_lines: false,
-        show_timeline: true,
-        source_display: LogSourceDisplay::Hidden,
+    let defaults = TerminalDefaults {
+        viewer: ViewerDefaults {
+            follow: false,
+            wrap_lines: false,
+            show_timeline: true,
+            source_display: LogSourceDisplay::Hidden,
+        },
+        cloud_range: CloudLogRange::Week,
     };
     store.save_viewer_defaults(defaults).unwrap();
     let reopened = SettingsStore::new(temp.path().to_owned());
@@ -546,7 +551,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
         )
         .unwrap();
     reopened
-        .save_viewer_defaults(ViewerDefaults::default())
+        .save_viewer_defaults(TerminalDefaults::default())
         .unwrap();
 
     let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
@@ -591,11 +596,14 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
     });
     fs::write(temp.path().join(CONFIG_NAME), saved.to_string()).unwrap();
     store
-        .save_viewer_defaults(ViewerDefaults {
-            follow: false,
-            wrap_lines: true,
-            show_timeline: true,
-            source_display: LogSourceDisplay::Hidden,
+        .save_viewer_defaults(TerminalDefaults {
+            viewer: ViewerDefaults {
+                follow: false,
+                wrap_lines: true,
+                show_timeline: true,
+                source_display: LogSourceDisplay::Hidden,
+            },
+            cloud_range: CloudLogRange::default(),
         })
         .unwrap();
 
