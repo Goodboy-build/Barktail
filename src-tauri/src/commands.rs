@@ -1,4 +1,11 @@
+use crate::cloud_logging::projects::{
+    self as cloud_projects,
+    history::{CloudLogCursor, CloudLogPage, CloudLogRange},
+    stream::{CloudTailUpdate, CloudTails},
+    CloudLogTarget, CloudProjectError, CloudProjectLog,
+};
 use crate::settings::{
+    cloud_projects::{CloudLogView, CloudProject},
     LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, ViewerChange,
     ViewerDefaults, ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
     WorktreePreferencesByProject,
@@ -33,8 +40,10 @@ pub(crate) struct Worktree {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Workspace {
     repositories: Vec<repository::Repository>,
+    cloud_projects: Vec<CloudProject>,
     selection: Option<Selection>,
     view: Option<WorkspaceView>,
+    viewer_defaults: ViewerDefaults,
     worktree_preferences: WorktreePreferencesByProject,
 }
 
@@ -58,17 +67,184 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
     tauri::async_runtime::spawn_blocking(move || {
         let SavedWorkspace {
             projects,
+            cloud_projects,
             selection,
             view,
+            viewer_defaults,
             worktree_preferences,
         } = store.workspace()?;
         let repositories = repository::parallel_map(projects, repository::restore);
         Ok(Workspace {
             repositories,
+            cloud_projects,
             selection,
             view,
+            viewer_defaults,
             worktree_preferences,
         })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn add_cloud_project(
+    project_id: String,
+    settings: State<'_, SettingsStore>,
+) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        cloud_projects::connect(&store, &project_id, |id| {
+            cloud_projects::read_recent(id, None)
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn read_cloud_project(
+    project_id: String,
+    view_name: Option<String>,
+    range: CloudLogRange,
+    before: Option<CloudLogCursor>,
+    settings: State<'_, SettingsStore>,
+) -> Result<CloudLogPage, CloudProjectError> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
+        cloud_projects::history::read(&store, &target, range, before.as_ref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn read_cached_cloud_logs(
+    project_id: String,
+    view_name: Option<String>,
+    range: CloudLogRange,
+    settings: State<'_, SettingsStore>,
+) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
+        Ok(cloud_projects::history::cached(&store, &target, range))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn start_cloud_tail(
+    pane: String,
+    id: String,
+    project_id: String,
+    view_name: Option<String>,
+    on_update: Channel<CloudTailUpdate>,
+    settings: State<'_, SettingsStore>,
+    tails: State<'_, CloudTails>,
+) -> Result<(), CloudProjectError> {
+    let target = CloudLogTarget::resolve(&settings, project_id, view_name)?;
+    tails.start(pane, id, target, settings.inner().clone(), on_update)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn stop_cloud_tail(
+    pane: String,
+    id: String,
+    tails: State<'_, CloudTails>,
+) -> Result<(), String> {
+    tails.stop(&pane, &id)
+}
+
+#[tauri::command]
+pub async fn check_cloud_project(
+    project_id: String,
+    settings: State<'_, SettingsStore>,
+) -> Result<(), CloudProjectError> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        cloud_projects::validate_project_id(&project_id)?;
+        store.cloud_project(&project_id)?;
+        cloud_projects::check_access(&project_id)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn remove_cloud_project(
+    project_id: String,
+    settings: State<'_, SettingsStore>,
+) -> Result<(), String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.remove_cloud_project(&project_id)?;
+        if let Err(error) = cloud_projects::cache::remove_project(&store, &project_id) {
+            eprintln!("Could not remove cached Google Cloud logs ({error}).");
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn save_cloud_log_view(
+    project_id: String,
+    old_name: Option<String>,
+    name: String,
+    filter: String,
+    settings: State<'_, SettingsStore>,
+) -> Result<CloudLogView, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.save_cloud_log_view(&project_id, old_name.as_deref(), &name, filter)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn remove_cloud_log_view(
+    project_id: String,
+    name: String,
+    settings: State<'_, SettingsStore>,
+) -> Result<(), String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || store.remove_cloud_log_view(&project_id, &name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn set_cloud_summary_field(
+    project_id: String,
+    view_name: Option<String>,
+    path: cloud_logging::CloudLogFieldPath,
+    enabled: bool,
+    settings: State<'_, SettingsStore>,
+) -> Result<Vec<cloud_logging::CloudLogFieldPath>, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.set_cloud_summary_field(&project_id, view_name.as_deref(), path, enabled)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn set_cloud_viewer(
+    project_id: String,
+    view_name: Option<String>,
+    change: ViewerChange,
+    settings: State<'_, SettingsStore>,
+) -> Result<ViewerDefaults, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.set_cloud_viewer(&project_id, view_name.as_deref(), change)
     })
     .await
     .map_err(|error| error.to_string())?

@@ -1,10 +1,10 @@
 # Using Barktail
 
-Barktail follows log files for Git worktrees on your Mac and on remote devices over SSH.
+Barktail follows log files for Git worktrees on your Mac and on remote devices over SSH. It also opens recent log entries from Google Cloud Logging projects.
 
 ## Open a project or worktree
 
-Click **Add repository…** and choose any Git checkout. The sidebar button defaults to **Local folder**. Use the arrow beside it to switch between **Local folder** and **Remote via SSH**, then click the main button to open the selected picker. Barktail restores saved projects and reopens the last selected worktree when it is available.
+Click **Add repository…** and choose any Git checkout. The sidebar button defaults to **Local folder**. Use the arrow beside it to choose **Local folder**, **Remote via SSH**, or **Google Cloud Logging**, then click the main button. Barktail restores saved projects and reopens the last selected worktree when it is available.
 
 When you switch back to Barktail, the sidebar refreshes worktrees and activity. To pick up a new worktree while Barktail stays in front, choose **Refresh worktrees** from the project menu. Live log streams keep updating between sidebar refreshes.
 
@@ -46,19 +46,39 @@ If an SSH worktree or activity check fails, Barktail skips that project when you
 
 If you see **No route to host** for a nearby device, check the network or VPN connection. macOS can [allow Terminal to connect independently of Barktail](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy). Check **System Settings → Privacy & Security → Local Network** for Barktail, then retry **Browse**.
 
+## Open a Google Cloud Logging project
+
+1. Install the Google Cloud CLI on your Mac and sign in from Terminal with `gcloud auth login`. Confirm that `gcloud auth list` shows the account you want to use as active. [Install the Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk) · [gcloud auth login](https://docs.cloud.google.com/sdk/gcloud/reference/auth/login)
+2. Click **Add Cloud project…** on the empty screen. In the sidebar, choose **Google Cloud Logging** from the arrow menu, then click **Add Cloud project…**. Enter the project ID and choose **Connect**. Barktail checks whether the active account can list logs and saves the project even if there are no recent entries. The account needs `logging.logEntries.list` on the project, included in the Logs Viewer role (`roles/logging.viewer`). [Cloud Logging access control](https://docs.cloud.google.com/logging/docs/access-control)
+3. Select the project to open up to 50 recent entries from the last 24 hours and begin following new entries. The newest entries are at the bottom. Choose **Refresh Cloud logs** to fetch again or retry live tailing. Click an entry to expand its JSON, or use its clipboard control to copy it.
+
+Hover over a Cloud Logging project to reveal the **…** menu inside the right edge of its row and choose **Add log view…** to save a name and a filter. Paste or type a Cloud Logging query, for example `severity >= ERROR`, and choose **Save view**. Saved views appear beneath their project and use the same row spacing and menu placement as worktrees. Queries can contain multiple lines and timestamp conditions. The project entry opens all logs within the selected time range and each saved view applies its filter within that range. Use the saved view’s **…** menu to edit or remove it. You can also reach the menus with Tab. [Cloud Logging query language](https://docs.cloud.google.com/logging/docs/view/logging-query-language)
+
+Use the time range to the left of the log controls to choose **Last 24 hours**, **Last 7 days**, **Last 14 days**, or **Last 30 days**. Scroll all the way to the top to find **Load older logs** in the log list. Choose it or keep scrolling up to fetch more entries within that range. If the entries fit in the pane, scroll up or press **Home** in the log output to reveal the action. Choose **Follow latest** to return to the newest entries while browsing history. Barktail keeps the range for each pane when you reopen the app.
+
+Barktail checks access to saved projects when you open the app or switch back to it. The cloud icon turns green when access succeeds and red when a connection fails. Hover over the icon for details. For an expired login, run `gcloud auth login` and choose **Retry Cloud logs**. If access is denied, verify the project ID and active account and ask an administrator for access.
+
+Barktail looks for `gcloud` on PATH and in common Homebrew and Google Cloud SDK installation directories. On macOS, it also checks your interactive login shell’s PATH for a custom installation. You can also start the app from a Terminal where `gcloud version` works, for example `/Applications/Barktail.app/Contents/MacOS/barktail`, to use that Terminal’s PATH directly.
+
+Barktail uses your existing CLI sign-in and `gcloud beta logging tail` to stream new entries while the panel is open. If live tail is unavailable, Barktail checks for new entries every five seconds with `gcloud logging read`. The tail command needs the beta component and Python’s `grpcio` package. A direct API client using `entries.tail` could use Application Default Credentials independently of the CLI sign-in. [gcloud beta logging tail](https://docs.cloud.google.com/sdk/gcloud/reference/beta/logging/tail) · [Cloud Logging live tail setup](https://docs.cloud.google.com/logging/docs/view/streaming-live-tailing) · [Application Default Credentials](https://docs.cloud.google.com/docs/authentication/application-default-credentials)
+
+Cloud panels have the same **Log filenames**, **Follow latest**, **Wrap lines**, and **Clear logs** controls as worktree panes. Barktail saves display settings for each pane. **Clear logs** clears the current panel without deleting its offline cache.
+
+Barktail stores recent entries on this Mac in `~/.barktail/cloud-logs` and opens them even when the network or sign-in is unavailable. Each query keeps up to 3,000 entries or 8 MiB, and the cache keeps up to 64 MiB total. **Remove from sidebar** removes the project, its views, and its cached entries.
+
 ## Split the log view
 
-Open the **…** menu next to a worktree and choose **Add right** or **Add below** to split the selected pane and open the worktree in the new space. Click inside a pane or on its title to target it for the next sidebar selection or split. The active pane has a blue outline and the other panes dim to 60% opacity.
+Open the **…** menu next to a worktree, Cloud project, or saved Cloud view and choose **Add right** or **Add below** to split the selected pane and open that source in the new space. Click inside a pane or on its title to target it for the next sidebar selection or split. The active pane has a blue outline and the other panes dim to 60% opacity.
 
 Click the text of a structured log entry in a dimmed pane to select the pane without expanding or collapsing the entry. Click the text again to toggle details. The chevron, copy button and links work on the first click.
 
-Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its title or grip and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, and each pane’s worktree and viewer settings when it reopens.
+Drag any divider to resize the panes on either side. With a divider focused, use the arrow keys to resize. Drag a pane by its title or grip and drop it on another pane’s edge to move it above, below, left, or right. Drop it in the center to swap the two panes. Use a pane’s close button to close it and give its space to the adjacent panes. Barktail restores the layout, divider positions, log sources, and viewer settings when it reopens.
 
 ## Set terminal defaults
 
-Press **⌘,** or choose **Barktail → Settings…** to set **Log filenames** (Text, Icon, or Hidden), **Follow latest**, and **Wrap lines**. Choose **Save settings** to use these defaults the next time you open a worktree or add a split.
+Press **⌘,** or choose **Barktail → Settings…** to set **Log filenames** (Text, Icon, or Hidden), **Follow latest**, and **Wrap lines**. Choose **Save settings** to use these defaults the next time you open a worktree, Cloud project, or saved Cloud view.
 
-Open panes keep their current settings, including when Barktail restores them at launch. A choice you make in a pane’s toolbar takes precedence over the corresponding default for that worktree and log directory. File selections stay local to the directory.
+Open panes keep their current settings, including when Barktail restores them at launch. A choice you make in a worktree pane’s toolbar takes precedence over the corresponding default for that worktree and log directory. Barktail saves Cloud display settings for each pane. File selections stay local to the directory.
 
 ## Configure log directories
 
@@ -104,6 +124,10 @@ An expanded entry stays open when you filter it out and show it again, even if t
 
 Click a recognized Google Cloud JSON log row to open its JSON tree and bring its summary into view. You can keep several entries open at once. The summary row and JSON controls stay visible as you scroll through an entry. Use the icons at the top right of the JSON viewer to expand or collapse all nested fields or copy the full original JSON. Click a branch’s chevron to toggle it, or click a value and choose **Copy value**. The row shows the local time with milliseconds when a timestamp is available. Hover over the formatted time to see the original timestamp. [Google Cloud structured logging](https://docs.cloud.google.com/logging/docs/structured-logging) · [Cloud Logging LogEntry](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/LogEntry)
 
+Click a JSON value and choose **Add field to summary line** to show its value in a badge after the log level. Hover over the badge to see the field path. To undo it, choose **Remove field from summary line** from the value menu. Barktail saves these choices for each pane.
+
+For HTTP entries, the summary shows the timestamp, log level, selected field values, colored method badge, status, user agent, and URL in that order. User agents are shortened to 39 characters. Hover over a shortened value to see it in full. Expand the entry to see its full JSON.
+
 ## Local settings
 
-Barktail stores projects, worktree display names and pins, log directory settings, terminal defaults, and each stream’s display preferences in `~/.barktail/config.json`. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
+Barktail stores projects, saved Cloud Logging filters, worktree display names and pins, log directory settings, terminal defaults, and each stream’s display preferences in `~/.barktail/config.json`. Cloud Logging credentials stay with the Google Cloud CLI. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.

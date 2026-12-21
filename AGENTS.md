@@ -2,6 +2,16 @@
 
 Barktail is a macOS desktop log viewer for Git worktrees. Run commands from the repository root.
 
+## Index
+
+- [Local development](#local-development)
+- [Where to make changes](#where-to-make-changes)
+- [Behavior to preserve](#behavior-to-preserve)
+- [Sidebar rows](#sidebar-rows)
+- [Log panes](#log-panes)
+- [Structured log summaries](#structured-log-summaries)
+- [Style and tests](#style-and-tests)
+
 ## Local development
 
 Use Git, Node.js 24, pnpm 12.15.0, rustup, and the Xcode command line tools. Rustup reads the toolchain pin from `rust-toolchain.toml`.
@@ -24,6 +34,25 @@ pnpm tauri dev
 - Identify projects by the canonical Git common directory. Resolve relative log directories against each worktree root. A worktree override takes precedence over the repository default.
 - Keep readers independent per pane. In `use-log-streams.ts`, handle batches that arrive before `start_tail` resolves and ignore updates from replaced readers. Keep history bounded and rows virtualized.
 - Follow log rotation and truncation, skip symlinks, and preserve the original JSON for copying structured entries. Clearing a pane only clears its in-memory history.
+
+## Sidebar rows
+
+- Use [SidebarRow](src/features/sidebar/sidebar-row.tsx) and the shared `sidebar-row-list` layout for selectable sidebar items. Keep the 32-pixel row height, 1-pixel gap, and shared icon and label alignment across Git worktrees, Cloud projects, and saved views. Keep saved views indented under their project with the same gap to the first view.
+- Use the shared [sidebar row actions](src/features/sidebar/sidebar-row-actions.tsx) for worktrees, Cloud projects, and saved Cloud views. Give the selection control the full row width and place its ellipsis at the trailing edge inside the row highlight. Keep row geometry steady on hover. On desktop, reveal the ellipsis on hover or keyboard focus and keep it visible while the menu is open.
+- Keep cached SSH worktrees listed and disabled while their connection is unavailable. Keep Cloud projects, saved views, and cached logs accessible when sign-in expires. Put the Cloud connection color and tooltip on the cloud icon itself. Use green for online and red for unavailable.
+
+## Log panes
+
+- Open worktrees, Cloud projects, and saved Cloud views in the same split layout. Use the shared pane header and log controls for file names, follow, wrapping, and clearing. Keep each pane's stream running when another pane is added or moved.
+- Display logs oldest to newest. Stream Cloud logs when live tail is available, fall back to polling, and show cached history when offline.
+- Put the Cloud time range immediately to the left of the log controls. Offer the last 24 hours, 7 days, 14 days, and 30 days. Save the choice per pane and load older pages within that range.
+- Reveal the Cloud older-logs action as the first scrollable log row when the user reaches the top. Use Terminal defaults for new worktree and Cloud panes unless the source has saved display settings. Preserve open pane settings when the defaults change.
+
+## Structured log summaries
+
+- Save selected summary fields per pane. Put the field values in badges immediately after the log level. Show the field path on hover.
+- For HTTP summaries, use timestamp, level, selected field badges, colored method badge, status code, user agent, and URL in that order. Keep the full JSON available for inspection and copying.
+- Cap the user-agent preview at 39 characters and show the full value in a tooltip when shortened.
 
 ## Style and tests
 

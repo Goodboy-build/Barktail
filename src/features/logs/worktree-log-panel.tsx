@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useSyncExternalStore } from 'react'
-import { useHotkeys } from 'react-hotkeys-hook'
-import { ArrowDownToLine, Eraser, Info, TextWrap, X } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 
+import type { LogSummaryFields } from './cloud-logging'
 import type { LogHistory } from './log-history'
 import type { FileAction, TailStatus, ViewerAction } from './log-types'
 import type { Stream } from './use-log-streams'
@@ -10,20 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { remoteHost } from '@/features/projects/remote-path'
 
+import { LogControls } from './log-controls'
 import { createLogFileMatcher, includeSearchMatches, updateLogFileSearch } from './log-file-search'
-import { LogSourceDisplayMenu } from './log-source-display-menu'
 import { LogSourcePicker } from './log-source-picker'
 import { LogViewer } from './log-viewer'
-
-const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
-  ? {
-    label: '⌘K',
-    keys: 'Meta+K'
-  }
-  : {
-    label: 'Ctrl+K',
-    keys: 'Control+K'
-  }
 
 function statusLabel(status: TailStatus | null, root: string) {
   switch (status?.kind) {
@@ -66,11 +56,12 @@ interface WorktreeLogPanelProps {
   stream: Stream
   busy: boolean
   clearShortcutEnabled: boolean
+  summaryFields?: LogSummaryFields
   onChangeViewer: (action: ViewerAction) => void
   onClear: () => void
 }
 
-export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeViewer, onClear }: WorktreeLogPanelProps) {
+export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, summaryFields, onChangeViewer, onClear }: WorktreeLogPanelProps) {
   const { worktree, feed, setFilter } = stream
   const { status, lines, filter, filterError, selection, history, scrolledUp, followRequest } = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot)
   const browsing = history && !history.live ? history : null
@@ -133,53 +124,19 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
   const canClear = lines.length > 0 || history !== null
   const canLoadOlder = visibleFileCount > 0 && (!history || !!history.error)
 
-  useHotkeys('mod+k', onClear, {
-    enabled: clearShortcutEnabled && canClear,
-    enableOnFormTags: true,
-    ignoreEventWhen: (event) => event.defaultPrevented || event.isComposing || event.repeat,
-    preventDefault: true,
-    useKey: true,
-  })
-
-  const controls = [
-    {
-      label: 'Follow latest',
-      tooltip: paused ? 'Scroll to latest and follow' : undefined,
-      Icon: ArrowDownToLine,
-      pressed: following,
-      disabled: busy,
-      activate: () => {
-        if (paused || !worktree.viewer.follow) {
-          stream.returnToLive()
-          if (worktree.viewer.follow) {
-            return
-          }
-        }
-
-        onChangeViewer({
-          kind: 'toggle',
-          control: 'follow'
-        })
+  function toggleFollow() {
+    if (paused || !worktree.viewer.follow) {
+      stream.returnToLive()
+      if (worktree.viewer.follow) {
+        return
       }
-    },
-    {
-      label: 'Wrap lines',
-      Icon: TextWrap,
-      pressed: worktree.viewer.wrapLines,
-      disabled: busy,
-      activate: () => onChangeViewer({
-        kind: 'toggle',
-        control: 'wrapLines'
-      })
-    },
-    {
-      label: 'Clear logs',
-      Icon: Eraser,
-      disabled: !canClear,
-      shortcut: clearShortcutEnabled ? clearLogsShortcut : undefined,
-      activate: onClear,
-    },
-  ]
+    }
+
+    onChangeViewer({
+      kind: 'toggle',
+      control: 'follow'
+    })
+  }
 
   return (
     <section
@@ -271,45 +228,25 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
             </Button>
           )}
         </div>
-        <div
-          className='ml-auto flex items-center gap-1 @max-[14rem]/log-viewer:[&>button]:size-6'
-          role='group'
-          aria-label='Log controls'
-        >
-          <LogSourceDisplayMenu
-            value={worktree.viewer.sourceDisplay}
-            disabled={busy}
-            onChange={(display) => onChangeViewer({
-              kind: 'sourceDisplay',
-              display
-            })}
-          />
-          {controls.map(({ label, tooltip, Icon, pressed, disabled, shortcut, activate }) => (
-            <Tooltip key={label}>
-              <TooltipTrigger
-                render={(
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    disabled={disabled}
-                    focusableWhenDisabled
-                  />
-                )}
-                aria-label={label}
-                aria-keyshortcuts={shortcut?.keys}
-                aria-pressed={pressed}
-                className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:opacity-50'
-                onClick={activate}
-              >
-                <Icon aria-hidden='true' />
-              </TooltipTrigger>
-              <TooltipContent sideOffset={6}>
-                {tooltip ?? label}
-                {shortcut && <kbd className='rounded-sm bg-background/15 px-1 font-mono'>{shortcut.label}</kbd>}
-              </TooltipContent>
-            </Tooltip>
-          ))}
-        </div>
+        <LogControls
+          following={following}
+          paused={paused}
+          wrapLines={worktree.viewer.wrapLines}
+          sourceDisplay={worktree.viewer.sourceDisplay}
+          busy={busy}
+          canClear={canClear}
+          clearShortcutEnabled={clearShortcutEnabled}
+          onFollow={toggleFollow}
+          onWrap={() => onChangeViewer({
+            kind: 'toggle',
+            control: 'wrapLines'
+          })}
+          onSourceDisplay={(display) => onChangeViewer({
+            kind: 'sourceDisplay',
+            display
+          })}
+          onClear={onClear}
+        />
       </div>
       {warning && <p
         className='notice m-2 max-h-32 overflow-auto whitespace-pre-line'
@@ -327,6 +264,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, onChangeV
           following={following}
           wrapLines={worktree.viewer.wrapLines}
           sourceDisplay={worktree.viewer.sourceDisplay}
+          summaryFields={summaryFields}
         />
       )}
       {visibleLines.length === 0 && status?.kind === 'watching' && (

@@ -14,10 +14,12 @@ export type ViewerAction =
   | { kind: 'toggle', control: 'follow' | 'wrapLines' }
   | FileAction
 
-export type LogLine = StreamedLogLine & {
+export type LogEntry = Omit<StreamedLogLine, 'position'> & {
   id: number
   receivedAt?: number
 }
+
+export type LogLine = LogEntry & Pick<StreamedLogLine, 'position'>
 
 export const logSourceDisplays = [
   {

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
 import type { ViewerDefaults } from '@/features/logs/log-types'
+import type { CloudProjectDialogTarget } from '@/features/projects/cloud-project-dialog'
 import type { Repository, WorktreeEntry } from '@/features/projects/project-types'
 
 import { WorkspaceLayout } from '@/features/logs/workspace-layout'
+import { CloudProjectDialog } from '@/features/projects/cloud-project-dialog'
 import { RemoteRepositoryDialog } from '@/features/projects/remote-repository-dialog'
 import { RenameWorktreeDialog } from '@/features/projects/rename-worktree-dialog'
 import { useWorkspace } from '@/features/projects/use-workspace'
@@ -26,15 +28,18 @@ export function App() {
   const [sidebarLoaded, setSidebarLoaded] = useState(false)
   const [initialLogReadTimedOut, setInitialLogReadTimedOut] = useState(false)
   const [remoteDialogOpen, setRemoteDialogOpen] = useState(false)
+  const [cloudDialog, setCloudDialog] = useState<CloudProjectDialogTarget | null>(null)
   const [renameTarget, setRenameTarget] = useState<{ commonDir: string
     entry: WorktreeEntry } | null>(null)
 
-  const dialogOpen = settings.dialog !== null || renameTarget !== null || viewerDefaults !== null || remoteDialogOpen
+  const dialogOpen = settings.dialog !== null || renameTarget !== null || viewerDefaults !== null || remoteDialogOpen || cloudDialog !== null
   const workspace = useWorkspace(!workspaceVisible || dialogOpen)
-  const { activeStream, dialogBusy, repositories, runDialogAction, starting, streams } = workspace
+  const { activeStream, cloud, dialogBusy, repositories, runDialogAction, starting, streams } = workspace
+  const cloudSelection = workspace.cloudPanes?.[workspace.activePane] ?? null
+  const hasProjects = repositories.length > 0 || cloud.projects.length > 0
   const initialLogsPending = Object.values(streams).some((stream) => stream && !stream.ready)
   const readyToReveal = !starting
-    && (repositories.length === 0 || sidebarLoaded)
+    && (!hasProjects || sidebarLoaded)
     && (!initialLogsPending || initialLogReadTimedOut)
 
   useEffect(() => {
@@ -74,7 +79,7 @@ export function App() {
 
   function saveViewerDefaults(defaults: ViewerDefaults) {
     void runDialogAction(async () => {
-      await invoke('save_viewer_defaults', { defaults })
+      await workspace.saveViewerDefaults(defaults)
       setViewerDefaults(null)
     })
   }
@@ -82,6 +87,35 @@ export function App() {
   function showRemoteRepository() {
     workspace.clearError()
     setRemoteDialogOpen(true)
+  }
+
+  function showCloudDialog(target: CloudProjectDialogTarget) {
+    workspace.clearError()
+    setCloudDialog(target)
+  }
+
+  function saveCloudDialog(name: string, filter: string) {
+    if (!cloudDialog) {
+      return
+    }
+
+    void runDialogAction(async () => {
+      if (cloudDialog.kind === 'connect') {
+        await cloud.connect(name)
+        await workspace.selectCloud(name, null)
+      } else {
+        const { projectId } = cloudDialog
+        const oldName = cloudDialog.view?.name ?? null
+        const view = await cloud.saveView(projectId, oldName, name, filter)
+        if (oldName === null) {
+          await workspace.selectCloud(projectId, view.name)
+        } else if (oldName !== view.name) {
+          await workspace.changeCloudView(projectId, oldName, view.name)
+        }
+      }
+
+      setCloudDialog(null)
+    })
   }
 
   function openLogSettings(project: Repository, worktreeRoot: string | null = null) {
@@ -128,7 +162,7 @@ export function App() {
 
   return (
     <div className='fixed inset-0 flex flex-col bg-frame'>
-      {hasMacTitleBar && (!workspaceVisible || repositories.length === 0) && (
+      {hasMacTitleBar && (!workspaceVisible || !hasProjects) && (
         <div
           className='absolute inset-x-0 top-0 box-content h-titlebar pt-2 select-none'
           data-tauri-drag-region=''
@@ -147,6 +181,18 @@ export function App() {
               setRemoteDialogOpen(false)
               workspace.addRemoteRepository(repository)
             }}
+          />
+        )}
+        {cloudDialog && (
+          <CloudProjectDialog
+            target={cloudDialog}
+            busy={dialogBusy}
+            error={workspace.error}
+            onClose={() => {
+              setCloudDialog(null)
+              workspace.clearError()
+            }}
+            onSave={saveCloudDialog}
           />
         )}
         {viewerDefaults && (
@@ -190,7 +236,7 @@ export function App() {
             onSave={renameWorktree}
           />
         )}
-        {repositories.length > 0
+        {hasProjects
           ? (
             <div
               className='flex min-h-0 flex-1 pt-2'
@@ -200,12 +246,37 @@ export function App() {
                 hasMacTitleBar={hasMacTitleBar}
                 repositories={repositories}
                 worktreePreferences={workspace.worktreePreferences}
-                activeRepositoryId={activeStream?.worktree?.commonDir ?? null}
-                selectedRoot={activeStream?.worktree?.root}
+                activeRepositoryId={cloudSelection ? null : activeStream?.worktree?.commonDir ?? null}
+                selectedRoot={cloudSelection ? undefined : activeStream?.worktree?.root}
                 busy={starting || dialogBusy}
+                cloud={{
+                  projects: cloud.projects,
+                  selection: cloudSelection,
+                  onSelect: (projectId, viewName) => void runDialogAction(() => workspace.selectCloud(projectId, viewName)),
+                  onSplit: workspace.openCloudSplit,
+                  onAddView: (projectId) => showCloudDialog({
+                    kind: 'view',
+                    projectId,
+                    view: null
+                  }),
+                  onEditView: (projectId, view) => showCloudDialog({
+                    kind: 'view',
+                    projectId,
+                    view
+                  }),
+                  onRemoveView: (projectId, viewName) => void runDialogAction(async () => {
+                    await cloud.removeView(projectId, viewName)
+                    await workspace.changeCloudView(projectId, viewName, null)
+                  }),
+                  onRemoveProject: (projectId) => void runDialogAction(async () => {
+                    await cloud.removeProject(projectId)
+                    await workspace.forgetCloud(projectId)
+                  })
+                }}
                 onActivityLoadedChange={setSidebarLoaded}
                 onAdd={workspace.addRepository}
                 onAddRemote={showRemoteRepository}
+                onAddCloud={() => showCloudDialog({ kind: 'connect' })}
                 onSelect={workspace.selectWorktree}
                 onRename={showRenameWorktree}
                 onPin={workspace.pinWorktree}
@@ -230,6 +301,7 @@ export function App() {
               busy={dialogBusy}
               onAdd={workspace.addRepository}
               onAddRemote={showRemoteRepository}
+              onAddCloud={() => showCloudDialog({ kind: 'connect' })}
             />
           )}
         {!dialogOpen && workspace.error && (

@@ -221,6 +221,10 @@
     overflow-wrap: anywhere;
   }
 
+  .log-badge {
+    @apply inline-block max-w-full rounded-full px-2 align-baseline text-[0.6875rem] leading-4;
+  }
+
   /* In narrow splits, give wrapped messages the full width below the filename. */
   @container logs (width < 18rem) {
     .log-viewport[data-wrap-lines='true'][data-source-display='text'] .log-row {

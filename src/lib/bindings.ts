@@ -14,11 +14,31 @@ export type WorktreeActivity = { root: string, git: GitState | null, logsChanged
 
 export type CloudLogValue = { 'kind': 'null' } | { 'kind': 'boolean', 'value': boolean } | { 'kind': 'number', 'value': string } | { 'kind': 'string', 'value': string } | { 'kind': 'array', 'value': Array<CloudLogValue> } | { 'kind': 'object', 'value': Array<[string, CloudLogValue]> }
 
+export type CloudLogPathSegment = string | number
+
 export type CloudLogSeverity = 'DEFAULT' | 'DEBUG' | 'INFO' | 'NOTICE' | 'WARNING' | 'ERROR' | 'CRITICAL' | 'ALERT' | 'EMERGENCY'
 
-export type CloudLogSummary = { message: string, severity?: CloudLogSeverity, timestamp?: string }
+export type CloudHttpRequest = { method?: string, status?: number, userAgent?: string, url?: string }
+
+export type CloudLogSummary = { message: string, severity?: CloudLogSeverity, timestamp?: string, httpRequest?: CloudHttpRequest }
 
 export type CloudLogDetail = { message: string, timestamp: string | null, logName: string | null, resource: string | null, trace: string | null, json: CloudLogValue }
+
+export type CloudProjectLog = { key: string, source: string, text: string, cloudEntry: CloudLogSummary }
+
+export type CloudProjectError = { 'kind': 'connection', message: string } | { 'kind': 'filter', message: string } | { 'kind': 'request', message: string }
+
+export type CloudLogRange = 'day' | 'week' | 'fortnight' | 'month'
+
+export type CloudLogCursor = { timestamp: string, count: number }
+
+export type CloudLogPage = { entries: Array<CloudProjectLog>, older: CloudLogCursor | null }
+
+export type CloudTailUpdate = { 'kind': 'streaming' } | { 'kind': 'entries', entries: Array<CloudProjectLog> } | { 'kind': 'finished', error: CloudProjectError }
+
+export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults }
+
+export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults }
 
 export type LogPosition = { file: string, start: number, end: number, check: number }
 
@@ -30,7 +50,7 @@ export type TailStatus = { 'kind': 'waitingForDirectory' } | { 'kind': 'watching
 
 export type TailUpdate = { status: TailStatus, lines: Array<StreamedLogLine> }
 
-export type SavedWorkspace = { repositories: Array<Repository>, selection: Selection | null, view: WorkspaceView | null, worktreePreferences: { [key in string]: { [key in string]: WorktreePreferences } } }
+export type SavedWorkspace = { repositories: Array<Repository>, cloudProjects: Array<CloudProject>, selection: Selection | null, view: WorkspaceView | null, viewerDefaults: ViewerDefaults, worktreePreferences: { [key in string]: { [key in string]: WorktreePreferences } } }
 
 export type Worktree = { commonDir: string, root: string, logDirectory: string, viewer: ViewerSettings }
 
@@ -46,11 +66,13 @@ export type SettingsChanges = { defaultDirectory?: string, worktreeOverride?: Ov
 
 export type Selection = { commonDir: string, root: string, logDirectory?: string, viewer?: ViewerSettings }
 
+export type CloudPaneSelection = { projectId: string, viewName: string | null, range: CloudLogRange, viewer?: ViewerDefaults }
+
 export type SplitLayout = 'side-by-side' | 'stacked'
 
 export type PaneLayout = { 'kind': 'pane', id: string } | { 'kind': 'split', id: string, direction: SplitLayout, percent: number, first: PaneLayout, second: PaneLayout }
 
-export type WorkspaceView = { layout: PaneLayout, activePane: string, panes: { [key in string]: Selection | null } }
+export type WorkspaceView = { layout: PaneLayout, activePane: string, panes: { [key in string]: Selection | null }, summaryFields?: { [key in string]: Array<Array<CloudLogPathSegment>> }, cloudPanes?: { [key in string]: CloudPaneSelection } }
 
 export type ViewerDefaults = { follow: boolean, wrapLines: boolean, sourceDisplay: LogSourceDisplay }
 

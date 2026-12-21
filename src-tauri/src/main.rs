@@ -10,6 +10,7 @@ mod settings;
 mod tail;
 mod updates;
 
+use cloud_logging::projects::stream::CloudTails;
 use readers::ActiveTails;
 use settings::{window_placement::WindowPlacementStore, SettingsStore};
 use tauri::Manager;
@@ -54,6 +55,7 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ActiveTails::default())
+        .manage(CloudTails::default())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_theme(Some(tauri::Theme::Dark));
@@ -94,6 +96,17 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::load_workspace,
+            commands::add_cloud_project,
+            commands::read_cloud_project,
+            commands::read_cached_cloud_logs,
+            commands::start_cloud_tail,
+            commands::stop_cloud_tail,
+            commands::check_cloud_project,
+            commands::remove_cloud_project,
+            commands::save_cloud_log_view,
+            commands::remove_cloud_log_view,
+            commands::set_cloud_summary_field,
+            commands::set_cloud_viewer,
             commands::open_repository,
             commands::browse_remote_directory,
             commands::open_remote_repository,
@@ -123,7 +136,10 @@ fn main() {
                         .save(&window.as_ref().window());
                 }
             }
-            tauri::RunEvent::Exit => app.state::<WindowPlacementStore>().save_last(),
+            tauri::RunEvent::Exit => {
+                app.state::<CloudTails>().shutdown();
+                app.state::<WindowPlacementStore>().save_last();
+            }
             _ => {}
         });
 }

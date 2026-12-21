@@ -1,32 +1,47 @@
 import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 
+import type { LogSummaryFields } from './cloud-logging'
 import type { HistoryDirection, LogHistory } from './log-history'
-import type { LogLine, LogSourceDisplay } from './log-types'
+import type { LogEntry, LogSourceDisplay } from './log-types'
 
 import { createTooltipHandle, Tooltip, TooltipContent } from '@/components/ui/tooltip'
 
 import { atLogBottom, type PendingLogReveal, revealInspectedLogs } from './log-reveal'
 import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
 
+const LOG_ROW_HEIGHT = 32
+
+interface OlderLogsAction {
+  label: string
+  disabled: boolean
+  onLoad: () => void
+}
+
 interface LogViewerProps {
-  lines: LogLine[]
-  retainedLines: LogLine[]
-  history: LogHistory | null
-  followRequest: number
-  scrolledUp: boolean
-  onScrolledUpChange: (scrolledUp: boolean) => void
-  onLoadHistory: (direction: HistoryDirection) => void
+  lines: LogEntry[]
+  retainedLines?: LogEntry[]
+  history?: LogHistory | null
+  followRequest?: number
+  scrolledUp?: boolean
+  onScrolledUpChange?: (scrolledUp: boolean) => void
+  onLoadHistory?: (direction: HistoryDirection) => void
+  olderAction?: OlderLogsAction
+  emptyMessage?: string
   following: boolean
   wrapLines: boolean
   sourceDisplay: LogSourceDisplay
+  summaryFields?: LogSummaryFields
 }
 
 export function LogViewer({
-  lines, retainedLines, history, followRequest, scrolledUp, onScrolledUpChange, onLoadHistory, following, wrapLines, sourceDisplay
+  lines, retainedLines = lines, history = null, followRequest = 0, scrolledUp = false, onScrolledUpChange, onLoadHistory, olderAction, emptyMessage,
+  following, wrapLines, sourceDisplay, summaryFields
 }: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
   const [expanded, setExpanded] = useState(() => new Map<number, ExpandedLog>())
+  const [olderReveal, setOlderReveal] = useState<number>()
+  const olderRow = olderReveal === followRequest ? olderAction : undefined
   // Keep the expansion state of filtered-out lines until they age out of the log history.
   if (expanded.size) {
     const retained = new Set(retainedLines.map((line) => line.id))
@@ -84,7 +99,8 @@ export function LogViewer({
   const list = useVirtualizer<HTMLDivElement, HTMLElement>({
     count: lines.length,
     getScrollElement: () => viewport.current,
-    estimateSize: () => 32,
+    estimateSize: () => LOG_ROW_HEIGHT,
+    paddingStart: olderRow ? LOG_ROW_HEIGHT : 0,
     overscan: 12,
     getItemKey,
     anchorTo: 'end',
@@ -166,9 +182,26 @@ export function LogViewer({
     if (browsing || !element) {
       intent.current = null
     }
-  }, [following, followRequest, lines, wrapLines, sourceDisplay, scrolledUp, browsing, list])
+  }, [following, followRequest, lines, wrapLines, sourceDisplay, summaryFields?.paths, scrolledUp, browsing, list])
 
-  function navigate(element: HTMLDivElement, direction: HistoryDirection) {
+  function navigate(element: HTMLDivElement, direction: HistoryDirection, newScroll = false) {
+    if (direction === 'older' && olderAction) {
+      if (element.scrollTop <= 1) {
+        if (newScroll && olderRow && !olderRow.disabled) {
+          onLoadHistory?.('older')
+        } else {
+          setOlderReveal(followRequest)
+          onScrolledUpChange?.(true)
+        }
+      }
+
+      return
+    }
+
+    if (!onLoadHistory) {
+      return
+    }
+
     const remaining = element.scrollHeight - element.clientHeight - element.scrollTop
     const threshold = Math.min(256, element.clientHeight / 3)
     if (direction === 'older') {
@@ -200,7 +233,7 @@ export function LogViewer({
       })
 
       if (!atLogBottom(element)) {
-        onScrolledUpChange(true)
+        onScrolledUpChange?.(true)
       }
     }
   }
@@ -210,7 +243,7 @@ export function LogViewer({
     intent.current = direction
     // Block a live append between the first wheel/key event and the actual scroll.
     movingUp.current = direction === 'older' && element.scrollHeight > element.clientHeight
-    navigate(element, direction)
+    navigate(element, direction, true)
   }
 
   useLayoutEffect(() => {
@@ -218,13 +251,14 @@ export function LogViewer({
   }, [expanded])
 
   // A filter can hide every row temporarily. Keep inspection state alive.
-  if (lines.length === 0) {
-    return null
+  const empty = !hasLines && emptyMessage ? <p className='log-empty'>{emptyMessage}</p> : null
+  if (!hasLines && !olderAction) {
+    return empty
   }
 
   return (
     <div
-      className='log-viewport'
+      className={hasLines ? 'log-viewport' : 'log-viewport flex flex-col'}
       data-wrap-lines={wrapLines}
       data-source-display={sourceDisplay}
       ref={viewport}
@@ -247,10 +281,10 @@ export function LogViewer({
         const direction = element.scrollTop < previous ? 'older' : 'newer'
         const away = !atLogBottom(element)
         if (!browsing && away !== scrolledUp && (!away || direction === 'older')) {
-          onScrolledUpChange(away)
+          onScrolledUpChange?.(away)
         }
 
-        if (intent.current === direction || intent.current === 'drag') {
+        if ((direction === 'older' && olderAction) || intent.current === direction || intent.current === 'drag') {
           navigate(element, direction)
         }
       }}
@@ -276,9 +310,19 @@ export function LogViewer({
       }}
     >
       <div
-        className='log-rows'
+        className='log-rows shrink-0'
         style={{ height: list.getTotalSize() }}
       >
+        {olderRow && (
+          <button
+            type='button'
+            className='log-row absolute inset-x-0 top-0 h-8 cursor-pointer text-left text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default'
+            disabled={olderRow.disabled}
+            onClick={olderRow.onLoad}
+          >
+            <span className='col-span-full truncate'>{olderRow.label}</span>
+          </button>
+        )}
         {list.getVirtualItems().map((row) => {
           const line = lines[row.index]
           return (
@@ -291,12 +335,14 @@ export function LogViewer({
               sourceDisplay={sourceDisplay}
               sourceTooltip={sourceTooltip}
               details={expanded.get(line.id)}
+              summaryFields={summaryFields}
               onOpenDetails={openDetails}
               onUpdateDetails={updateDetails}
             />
           )
         })}
       </div>
+      {empty}
       {sourceDisplay === 'icon' && (
         <Tooltip handle={sourceTooltip}>
           {({ payload }) => (

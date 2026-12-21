@@ -1,0 +1,109 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, test, vi } from 'vitest'
+
+import type { CloudLogSummary, SummaryFieldPath } from '../cloud-logging'
+
+import { createTooltipHandle } from '@/components/ui/tooltip'
+
+import { previewSummaryFields } from '../cloud-logging'
+import { LogRow } from '../log-row'
+
+test('finds the same field across entries with different ordering and keeps numeric values exact', () => {
+  const paths = [['payload', 'request.id'], ['items', 0, 'active'], ['status'], ['missing']]
+  const first = '{"status":null,"items":[{"active":false}],"payload":{"request.id":18446744073709551616}}'
+  const second = '{"items":[{"active":true}],"payload":{"extra":0,"request.id":2}}'
+
+  expect(previewSummaryFields(first, paths).map(({ label, value }) => [label, value])).toEqual([
+    ['payload["request.id"]', '18446744073709551616'],
+    ['items[0].active', 'false'],
+    ['status', 'null']
+  ])
+
+  expect(previewSummaryFields(second, paths).map(({ value }) => value)).toEqual(['2', 'true'])
+})
+
+test('uses the last duplicate key like the JSON inspector and bounds long previews', () => {
+  const longValue = 'x'.repeat(1000)
+  const text = `{"wrapper":{"code":1},"wrapper":{"code":2,"body":"${longValue}"}}`
+  const [code, body] = previewSummaryFields(text, [['wrapper', 'code'], ['wrapper', 'body']])
+  expect(code.value).toBe('2')
+  expect(body.value).toMatch(/^x+…$/)
+  expect(body.value.length).toBeLessThan(longValue.length)
+  expect(previewSummaryFields('{"message":', [['message']])).toEqual([])
+})
+
+function renderLog(text: string, cloudEntry: CloudLogSummary, paths: SummaryFieldPath[] = []) {
+  return renderToStaticMarkup(createElement(LogRow, {
+    line: {
+      id: 1,
+      source: 'app.log',
+      text,
+      cloudEntry
+    },
+    index: 0,
+    offset: 0,
+    measure: vi.fn(),
+    sourceDisplay: 'hidden',
+    sourceTooltip: createTooltipHandle<string>(),
+    summaryFields: {
+      paths,
+      onChange: vi.fn()
+    },
+    onOpenDetails: vi.fn(),
+    onUpdateDetails: vi.fn()
+  }))
+}
+
+test('shows value-only badges between the log level and the message', () => {
+  const text = JSON.stringify({
+    message: 'Request blocked',
+    rejection: { reason: 'graphql:csrf-blocked' }
+  })
+
+  const html = renderLog(text, {
+    message: 'Request blocked',
+    severity: 'WARNING',
+    timestamp: '2026-12-21T15:28:49.716Z'
+  }, [['rejection', 'reason']])
+
+  expect(html).toMatch(/<time .+<\/time> <span class="level-warning">WARNING <\/span><span class="log-badge [^"]+" title="rejection.reason">graphql:csrf-blocked<\/span> Request blocked/)
+  expect(html).toContain('aria-label="Copy log line"')
+})
+
+test('shows the method badge, status, user agent and URL after the selected values', () => {
+  const html = renderLog('{"context":{"remoteIp":"192.0.2.1"},"request":{"attempt":0}}', {
+    message: 'POST https://example.test/requests',
+    severity: 'ERROR',
+    timestamp: '2026-12-21T15:28:49.716Z',
+    httpRequest: {
+      method: 'POST',
+      status: 403,
+      userAgent: 'BarktailFixture/1.0',
+      url: 'https://example.test/requests'
+    }
+  }, [['context', 'remoteIp'], ['request', 'attempt']])
+
+  expect(html).toMatch(/<\/time> <span class="level-error">ERROR <\/span><span class="log-badge [^"]+" title="context.remoteIp">192\.0\.2\.1<\/span> <span class="log-badge [^"]+" title="request.attempt">0<\/span> <span class="log-badge [^"]+">POST<\/span> <span class="text-\(--warning\)">403<\/span> <span class="text-muted-foreground">BarktailFixture\/1\.0 <\/span><a class="log-link" href="https:\/\/example\.test\/requests"/)
+  expect(html).not.toContain('POST https://example.test/requests')
+})
+
+test('caps the user agent at 39 characters and enables its tooltip only when shortened', () => {
+  const prefix = 'notifications-00294-p4z - Auth API SDK'
+  const short = renderLog('{}', {
+    message: '',
+    httpRequest: { userAgent: prefix + '🪵' }
+  })
+
+  expect(short).toContain(prefix + '🪵')
+  expect(short).not.toContain('data-slot="tooltip-trigger"')
+
+  const long = renderLog('{}', {
+    message: '',
+    httpRequest: { userAgent: prefix + '🪵/1.0' }
+  })
+
+  expect(long).toContain(prefix + '…')
+  expect(long).toContain('data-slot="tooltip-trigger"')
+  expect(long).not.toContain('🪵/1.0')
+})

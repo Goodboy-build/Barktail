@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, Server } from 'lucide-react'
+import { ChevronDown, Cloud, Server } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -30,10 +30,20 @@ interface AddRepositoryButtonsProps {
   busy: boolean
   onAdd: () => void
   onAddRemote?: () => void
+  onAddCloud?: () => void
   className?: string
 }
 
-export function AddRepositoryButtons({ busy, onAdd, onAddRemote, className }: AddRepositoryButtonsProps) {
+function CloudProjectLabel() {
+  return (
+    <>
+      <Cloud aria-hidden='true' />
+      <span className='truncate'>Add Cloud project…</span>
+    </>
+  )
+}
+
+export function AddRepositoryButtons({ busy, onAdd, onAddRemote, onAddCloud, className }: AddRepositoryButtonsProps) {
   return (
     <div className={cn('flex gap-2', className)}>
       <Button
@@ -55,6 +65,17 @@ export function AddRepositoryButtons({ busy, onAdd, onAddRemote, className }: Ad
           Add via SSH…
         </Button>
       )}
+      {onAddCloud && (
+        <Button
+          variant='ghost'
+          className='border border-border'
+          aria-haspopup='dialog'
+          disabled={busy}
+          onClick={onAddCloud}
+        >
+          <CloudProjectLabel />
+        </Button>
+      )}
     </div>
   )
 }
@@ -63,36 +84,45 @@ interface AddRepositorySplitButtonProps {
   busy: boolean
   onAdd: () => void
   onAddRemote: () => void
+  onAddCloud: () => void
 }
 
-export function AddRepositorySplitButton({ busy, onAdd, onAddRemote }: AddRepositorySplitButtonProps) {
-  const [remote, setRemote] = useState(false)
+export function AddRepositorySplitButton({ busy, onAdd, onAddRemote, onAddCloud }: AddRepositorySplitButtonProps) {
+  const [source, setSource] = useState('folder')
+  let label = <LocalRepositoryLabel />
+  let onActivate = onAdd
+  if (source === 'ssh') {
+    label = (
+      <>
+        <Server aria-hidden='true' />
+        Add via SSH…
+      </>
+    )
+
+    onActivate = onAddRemote
+  } else if (source === 'cloud') {
+    label = <CloudProjectLabel />
+    onActivate = onAddCloud
+  }
 
   return (
     <div
       role='group'
-      aria-label='Add repository'
+      aria-label='Add project'
       className='flex'
     >
       <Button
         variant='gold'
         className='min-w-0 flex-1 rounded-r-none px-1 focus-visible:z-10 max-md:gap-1 max-md:text-xs'
         disabled={busy}
-        aria-haspopup={remote ? 'dialog' : undefined}
-        onClick={remote ? onAddRemote : onAdd}
+        aria-haspopup={source === 'folder' ? undefined : 'dialog'}
+        onClick={onActivate}
       >
-        {remote
-          ? (
-            <>
-              <Server aria-hidden='true' />
-              Add via SSH…
-            </>
-          )
-          : <LocalRepositoryLabel />}
+        {label}
       </Button>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          aria-label='Choose how to add a repository'
+          aria-label='Choose how to add a project'
           disabled={busy}
           render={(
             <Button
@@ -111,8 +141,8 @@ export function AddRepositorySplitButton({ busy, onAdd, onAddRemote }: AddReposi
         >
           <DropdownMenuRadioGroup
             className='divide-y divide-border'
-            value={remote ? 'ssh' : 'folder'}
-            onValueChange={(value) => setRemote(value === 'ssh')}
+            value={source}
+            onValueChange={setSource}
           >
             <DropdownMenuRadioItem
               value='folder'
@@ -130,6 +160,15 @@ export function AddRepositorySplitButton({ busy, onAdd, onAddRemote }: AddReposi
               <span>
                 <span className='block text-sm font-medium'>Remote via SSH</span>
                 <span className='text-muted-foreground'>Browse a checkout on another device.</span>
+              </span>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem
+              value='cloud'
+              closeOnClick
+            >
+              <span>
+                <span className='block text-sm font-medium'>Google Cloud Logging</span>
+                <span className='text-muted-foreground'>Open logs from a Google Cloud project.</span>
               </span>
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>

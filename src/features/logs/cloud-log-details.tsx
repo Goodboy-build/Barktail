@@ -1,30 +1,29 @@
 import { useState } from 'react'
 
-import type { LogLine } from './log-types'
-
 import { createDropdownMenuHandle, DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 
 import { CloudLogActions } from './cloud-log-actions'
 import { CloudLogTree } from './cloud-log-tree'
-import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue, formatCloudLogValue } from './cloud-logging'
+import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValueAction, formatCloudLogValue, type LogSummaryFields, sameSummaryField } from './cloud-logging'
 import { LogText } from './log-text'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 interface CloudLogDetailsProps {
   id: string
-  line: LogLine
+  text: string
   details: CloudLogDetailsState
+  summaryFields?: LogSummaryFields
   onChangeFields: (change: CloudLogFieldChange) => void
 }
 
-export function CloudLogDetails({ id, line, details, onChangeFields }: CloudLogDetailsProps) {
+export function CloudLogDetails({ id, text, details, summaryFields, onChangeFields }: CloudLogDetailsProps) {
   const { copy, status: copyStatus } = useClipboardCopy(2000)
-  const [valueMenu] = useState(() => createDropdownMenuHandle<CloudLogValue>())
+  const [valueMenu] = useState(() => createDropdownMenuHandle<CloudLogValueAction>())
   const { inspection } = details
   const detail = inspection && 'detail' in inspection ? inspection.detail : null
   const continuation = detail?.message.trim().split('\n').slice(1).join('\n')
   const actions = <CloudLogActions
-    text={line.text}
+    text={text}
     value={detail?.json}
     expansion={details}
     onChangeFields={onChangeFields}
@@ -65,14 +64,28 @@ export function CloudLogDetails({ id, line, details, onChangeFields }: CloudLogD
               handle={valueMenu}
               modal={false}
             >
-              {({ payload }) => payload && (
-                <DropdownMenuContent className='w-max'>
-                  <DropdownMenuItem
-                    disabled={copyStatus === 'copying'}
-                    onClick={() => void copy(payload.kind === 'string' ? payload.value : formatCloudLogValue(payload))}
-                  >Copy value</DropdownMenuItem>
-                </DropdownMenuContent>
-              )}
+              {({ payload }) => {
+                if (!payload) {
+                  return null
+                }
+
+                const { value, path } = payload
+                const included = summaryFields?.paths?.some((field) => sameSummaryField(field, path))
+                return (
+                  <DropdownMenuContent className='w-max'>
+                    <DropdownMenuItem
+                      disabled={copyStatus === 'copying'}
+                      onClick={() => void copy(value.kind === 'string' ? value.value : formatCloudLogValue(value))}
+                    >Copy value</DropdownMenuItem>
+                    {summaryFields && path.length > 0 && (
+                      <DropdownMenuItem
+                        disabled={summaryFields.disabled}
+                        onClick={() => summaryFields.onChange(path, !included)}
+                      >{included ? 'Remove field from summary line' : 'Add field to summary line'}</DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                )
+              }}
             </DropdownMenu>
           </>
         )

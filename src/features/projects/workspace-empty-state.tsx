@@ -8,10 +8,11 @@ interface WorkspaceEmptyStateProps {
   busy?: boolean
   onAdd?: () => void
   onAddRemote?: () => void
+  onAddCloud?: () => void
 }
 
-export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, onAdd, onAddRemote }: WorkspaceEmptyStateProps) {
-  const title = hasProjects ? 'Select a worktree' : 'Live logs for Git worktrees'
+export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, onAdd, onAddRemote, onAddCloud }: WorkspaceEmptyStateProps) {
+  const title = hasProjects ? 'Select a worktree' : 'Logs for Git and Google Cloud'
   const projectMessage = hasWorktrees ? 'Choose a checkout from the sidebar.' : 'The saved projects have no available checkouts.'
 
   return (
@@ -21,7 +22,7 @@ export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, o
       <p className='text-sm text-muted-foreground'>
         {hasProjects
           ? projectMessage
-          : <>Add any checkout in a repository to follow its logs from <code>tmp/logs</code>.</>}
+          : <>Follow a Git checkout’s logs in <code>tmp/logs</code> or connect a Google Cloud project.</>}
       </p>
       {!hasProjects && onAdd && (
         <AddRepositoryButtons
@@ -29,6 +30,7 @@ export function WorkspaceEmptyState({ hasProjects, hasWorktrees, busy = false, o
           busy={busy}
           onAdd={onAdd}
           onAddRemote={onAddRemote}
+          onAddCloud={onAddCloud}
         />
       )}
     </section>

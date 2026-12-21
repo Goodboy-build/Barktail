@@ -55,10 +55,31 @@ fn recognizes_structured_stdout_and_http_requests() {
 
     let request = r#"{"logName":"folders/123/logs/requests",
         "receiveTimestamp":"2026-01-01T10:00:01Z",
-        "httpRequest":{"requestMethod":"GET","requestUrl":"/health"}}"#;
+        "httpRequest":{"requestMethod":"GET","status":200,"userAgent":"Probe/1.0","requestUrl":"/health"}}"#;
     let summary = summarize(request).unwrap();
     assert_eq!(summary.message, "GET /health");
     assert_eq!(summary.timestamp.as_deref(), Some("2026-01-01T10:00:01Z"));
+    assert_eq!(
+        serde_json::to_value(summary.http_request).unwrap(),
+        serde_json::json!({ "method": "GET", "status": 200, "userAgent": "Probe/1.0", "url": "/health" })
+    );
+}
+
+#[test]
+fn summarizes_partial_http_requests_and_retains_payload_messages_for_inspection() {
+    let request = r#"{"severity":"INFO","httpRequest":{"status":"204","userAgent":"Probe/1.0"}}"#;
+    let summary = summarize(request).unwrap();
+    assert_eq!(
+        serde_json::to_value(summary.http_request).unwrap(),
+        serde_json::json!({ "status": 204, "userAgent": "Probe/1.0" })
+    );
+
+    let request =
+        r#"{"severity":"WARNING","message":"Rejected","httpRequest":{"requestMethod":"POST"}}"#;
+    assert_eq!(inspect(request).unwrap().message, "Rejected");
+
+    let request = r#"{"severity":"INFO","message":"Ready","httpRequest":{"status":null}}"#;
+    assert!(summarize(request).unwrap().http_request.is_none());
 }
 
 #[test]

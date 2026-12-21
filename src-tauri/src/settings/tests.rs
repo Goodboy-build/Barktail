@@ -505,6 +505,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     store.save_viewer_defaults(defaults).unwrap();
     let reopened = SettingsStore::new(temp.path().to_owned());
     assert_eq!(reopened.viewer_defaults().unwrap(), defaults);
+    assert_eq!(reopened.workspace().unwrap().viewer_defaults, defaults);
 
     let root = temp.path().join("project");
     let repo = root.join(".git");
@@ -564,6 +565,7 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
         "view": {
             "layout": {"kind": "pane", "id": "first"},
             "activePane": "first",
+            "summaryFields": {"first": [["jsonPayload", "request.id"], ["items", 0, "status"]]},
             "panes": {"first": {
                 "commonDir": repo, "root": root, "logDirectory": logs,
                 "viewer": {"follow": true, "wrapLines": true, "sourceDisplay": "text"}
@@ -594,6 +596,17 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
     assert!(pane.follow);
     assert!(pane.wrap_lines);
     assert_eq!(pane.source_display, LogSourceDisplay::Text);
+
+    store.save_workspace_view(view).unwrap();
+    let restored = SettingsStore::new(temp.path().to_owned())
+        .workspace()
+        .unwrap()
+        .view
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(restored).unwrap()["summaryFields"],
+        saved["view"]["summaryFields"]
+    );
 }
 
 #[test]

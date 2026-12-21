@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import type { SavedWorkspace, TailUpdate, WorkspaceView, Worktree } from '@/lib/bindings'
+import type { CloudPaneSelection, SavedWorkspace, TailUpdate, ViewerDefaults, WorkspaceView, Worktree } from '@/lib/bindings'
 
 import { updateLogFileSearch } from '@/features/logs/log-file-search'
 import { createLogReaders } from '@/features/logs/use-log-streams'
@@ -18,6 +18,11 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 
 const commonDir = '/demo/.git'
+const terminalDefaults: ViewerDefaults = {
+  follow: true,
+  wrapLines: true,
+  sourceDisplay: 'text'
+}
 
 function checkout(root: string, directory = 'tmp/logs'): Worktree {
   return {
@@ -102,6 +107,7 @@ beforeEach(() => {
         return
       case 'get_log_settings':
         return { effectiveDirectory: args.worktree + '/' + directory }
+      case 'save_viewer_defaults':
       case 'stop_tail':
       case 'set_tail_files':
       case 'update_viewer_settings':
@@ -625,6 +631,8 @@ test.each(['clear', 'search', 'replace', 'live'])('ignores a pending history pag
 function workspace(view: WorkspaceView): SavedWorkspace {
   return {
     view,
+    cloudProjects: [],
+    viewerDefaults: terminalDefaults,
     selection: null,
     worktreePreferences: {},
     repositories: [{
@@ -800,6 +808,33 @@ test('restores valid panes and leaves unavailable selections empty', async () =>
   expect(restorableView(input).panes.first).toBeNull()
 })
 
+test('saves summary fields for each pane independently, even when both open the same worktree', async () => {
+  const panes = createWorkspacePanes(createLogReaders())
+  await panes.select('first', '/one')
+  const requestId = ['jsonPayload', 'request.id']
+  await panes.setSummaryField('first', requestId, true)
+  await panes.split('/one', 'side-by-side')
+  const right = saved.activePane
+  expect(saved.summaryFields).toEqual({ first: [requestId] })
+
+  const attempt = ['items', 0, 'attempt']
+  await panes.setSummaryField(right, attempt, true)
+  await panes.move(right, 'first', 'center')
+  const reopened = createWorkspacePanes(createLogReaders())
+  await reopened.restore(workspace(saved))
+  expect(reopened.getSnapshot().summaryFields).toEqual({
+    first: [requestId],
+    [right]: [attempt]
+  })
+
+  await reopened.select('first', '/two')
+  expect(saved.summaryFields?.first).toEqual([requestId])
+  await reopened.setSummaryField('first', requestId, false)
+  expect(saved.summaryFields).toEqual({ [right]: [attempt] })
+  await reopened.close(right)
+  expect(saved.summaryFields).toEqual({})
+})
+
 function savedSplit() {
   const remote = {
     ...checkout('ssh://devbox/src/demo'),
@@ -932,8 +967,9 @@ test('a failed SSH start keeps the saved selection through a layout save and rec
   expect(invoke).not.toHaveBeenCalled()
 })
 
-test('opens local panes first and preserves pending SSH selections across layout saves', async () => {
+test('opens local panes first even when pending SSH worktrees are cached', async () => {
   const { input, project, remote } = savedSplit()
+  input.repositories[1].worktrees = project.worktrees
   const readers = createLogReaders()
   const panes = createWorkspacePanes(readers)
   await panes.restore(input)
@@ -1037,4 +1073,118 @@ test('queues disk writes without blocking new layout actions or overwriting newe
   await Promise.all([first, second, third])
   expect(saved.layout).toMatchObject({ percent: 65 })
   expect(saved.activePane).toBe('first')
+})
+
+test('restores a worktree beside Cloud splits with independent display settings', async () => {
+  const readers = createLogReaders()
+  const panes = createWorkspacePanes(readers)
+  const source: CloudPaneSelection = {
+    projectId: 'sample-project',
+    viewName: 'Errors',
+    range: 'day'
+  }
+
+  await panes.select('first', '/one')
+  const local = readers.getSnapshot().first
+  await panes.splitCloud(source, 'side-by-side')
+  const right = panes.getSnapshot().activePane
+  await panes.splitCloud(source, 'stacked')
+  const below = panes.getSnapshot().activePane
+  const requestId = ['jsonPayload', 'requestId']
+  await panes.setSummaryField(right, requestId, true)
+  await panes.setCloudRange(right, 'month')
+  await panes.setCloudViewer(right, {
+    kind: 'wrapLines',
+    enabled: false
+  })
+
+  expect(saved.cloudPanes?.[right]).toMatchObject({
+    range: 'month',
+    viewer: { wrapLines: false }
+  })
+
+  expect(saved.cloudPanes?.[below]).toEqual({
+    ...source,
+    viewer: terminalDefaults
+  })
+
+  expect(saved.summaryFields).toEqual({ [right]: [requestId] })
+  expect(readers.getSnapshot().first).toBe(local)
+  expect(readers.getSnapshot()[right]).toBeUndefined()
+  expect(saved.panes).toMatchObject({
+    first: { root: '/one' },
+    [right]: null,
+    [below]: null
+  })
+
+  const reopenedReaders = createLogReaders()
+  const reopened = createWorkspacePanes(reopenedReaders)
+  const input = workspace(saved)
+  input.cloudProjects = [{
+    projectId: source.projectId,
+    views: [{
+      name: 'Errors',
+      filter: 'severity >= ERROR'
+    }]
+  }]
+
+  await reopened.restore(input)
+  expect(reopened.getSnapshot().cloudPanes).toEqual(saved.cloudPanes)
+  expect(reopened.getSnapshot().summaryFields).toEqual({ [right]: [requestId] })
+  expect(reopenedReaders.getSnapshot().first?.worktree.root).toBe('/one')
+  await reopened.close(below)
+  expect(saved.cloudPanes?.[below]).toBeUndefined()
+  expect(saved.cloudPanes?.[right]?.range).toBe('month')
+})
+
+test('uses saved Terminal defaults for Cloud panes without display settings and for new splits', async () => {
+  const panes = createWorkspacePanes(createLogReaders())
+  const source: CloudPaneSelection = {
+    projectId: 'sample-project',
+    viewName: null,
+    range: 'day'
+  }
+
+  const initial = workspace({
+    layout: {
+      kind: 'pane',
+      id: 'first'
+    },
+    activePane: 'first',
+    panes: { first: null },
+    cloudPanes: { first: source }
+  })
+
+  initial.cloudProjects = [{
+    projectId: source.projectId,
+    views: []
+  }]
+
+  initial.viewerDefaults = {
+    follow: false,
+    wrapLines: false,
+    sourceDisplay: 'icon'
+  }
+
+  await panes.restore(initial)
+  expect(panes.getSnapshot().cloudPanes?.first.viewer).toEqual(initial.viewerDefaults)
+
+  const newDefaults: ViewerDefaults = {
+    ...initial.viewerDefaults,
+    sourceDisplay: 'hidden'
+  }
+
+  await panes.saveViewerDefaults(newDefaults)
+  expect(invoke).toHaveBeenCalledWith('save_viewer_defaults', { defaults: newDefaults })
+  await panes.splitCloud(source, 'side-by-side')
+  const split = panes.getSnapshot().activePane
+  expect(saved.cloudPanes?.[split].viewer).toEqual(newDefaults)
+  expect(saved.cloudPanes?.first.viewer).toEqual(initial.viewerDefaults)
+
+  await panes.selectCloud(split, {
+    ...source,
+    viewName: 'Errors'
+  })
+
+  expect(saved.cloudPanes?.[split].viewer).toEqual(newDefaults)
 })

@@ -4,12 +4,12 @@ import type { ReactNode } from 'react'
 
 import { type DropdownMenuHandle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue, formatCloudLogValue } from './cloud-logging'
+import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue, type CloudLogValueAction, formatCloudLogValue, type SummaryFieldPath } from './cloud-logging'
 
 interface CloudLogTreeProps {
   value: CloudLogValue
   expansion: Pick<CloudLogDetailsState, 'expandAll' | 'toggledFields'>
-  menu: DropdownMenuHandle<CloudLogValue>
+  menu: DropdownMenuHandle<CloudLogValueAction>
   onChangeFields: (change: CloudLogFieldChange) => void
   actions: ReactNode
 }
@@ -18,9 +18,10 @@ interface CloudLogNodeProps extends Omit<CloudLogTreeProps, 'actions'> {
   depth: number
   field?: string | number
   path: string
+  fieldPath: SummaryFieldPath
 }
 
-function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, path }: CloudLogNodeProps) {
+function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, path, fieldPath }: CloudLogNodeProps) {
   const container = value.kind === 'array' || value.kind === 'object' ? value : null
   const hasChildren = Boolean(container?.value.length)
   const open = hasChildren && (depth === 0 || expansion.expandAll !== expansion.toggledFields.has(path))
@@ -67,7 +68,10 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
             aria-label={container ? 'Value actions for ' + (field ?? 'entry') : undefined}
             className='log-value text-(--debug)'
             handle={menu}
-            payload={value}
+            payload={{
+              value,
+              path: fieldPath
+            }}
           >{label}</DropdownMenuTrigger>
         </div>
       </div>
@@ -84,6 +88,7 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
                 depth={depth + 1}
                 field={key}
                 path={path + '/' + index}
+                fieldPath={[...fieldPath, key]}
               />
             ))}
           </ul>
@@ -106,6 +111,7 @@ export function CloudLogTree({ actions, ...props }: CloudLogTreeProps) {
           {...props}
           depth={0}
           path=''
+          fieldPath={[]}
         />
       </ul>
     </div>

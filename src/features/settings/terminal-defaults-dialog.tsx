@@ -71,7 +71,7 @@ export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave 
           <p
             className='mt-1 text-sm text-muted-foreground'
             id='terminal-defaults-description'
-          >New panes use these defaults unless the worktree has saved settings. Open panes won’t change.</p>
+          >New panes use these defaults unless the log source has saved settings. Open panes keep their current settings.</p>
         </div>
         <div className='divide-y divide-border rounded-lg border border-border bg-background px-3 text-sm'>
           <div className='flex items-center justify-between gap-3 py-3'>

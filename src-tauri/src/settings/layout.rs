@@ -1,4 +1,5 @@
-use super::{SettingsStore, ViewerSettings};
+use super::{SettingsStore, ViewerDefaults, ViewerSettings};
+use crate::cloud_logging::{projects::history::CloudLogRange, CloudLogFieldPath};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -13,6 +14,19 @@ pub(crate) struct Selection {
     pub(super) log_directory: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) viewer: Option<ViewerSettings>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CloudPaneSelection {
+    pub(super) project_id: String,
+    pub(super) view_name: Option<String>,
+    #[serde(default)]
+    pub(super) range: CloudLogRange,
+    #[cfg_attr(test, ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) viewer: Option<ViewerDefaults>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -60,12 +74,17 @@ impl PaneLayout {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkspaceView {
     pub(super) layout: PaneLayout,
     pub(super) active_pane: String,
     pub(super) panes: BTreeMap<String, Option<Selection>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) summary_fields: Option<BTreeMap<String, Vec<CloudLogFieldPath>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) cloud_panes: Option<BTreeMap<String, CloudPaneSelection>>,
 }
 
 #[derive(Deserialize)]
@@ -130,6 +149,8 @@ pub(super) fn deserialize_workspace_view<'de, D: serde::Deserializer<'de>>(
                     layout,
                     active_pane: view.active_pane,
                     panes,
+                    summary_fields: None,
+                    cloud_panes: None,
                 }
             }
         }),
@@ -145,6 +166,21 @@ impl SettingsStore {
                     .is_some_and(|selection| !settings.has_project(&selection.common_dir))
                 {
                     *pane = None;
+                }
+            }
+            if let Some(cloud_panes) = &mut view.cloud_panes {
+                cloud_panes.retain(|pane, selection| {
+                    view.panes.contains_key(pane)
+                        && settings.cloud_projects.iter().any(|project| {
+                            project.project_id == selection.project_id
+                                && selection
+                                    .view_name
+                                    .as_deref()
+                                    .is_none_or(|name| project.filter(name).is_ok())
+                        })
+                });
+                for pane in cloud_panes.keys() {
+                    view.panes.insert(pane.clone(), None);
                 }
             }
             view.layout.clamp_dividers();

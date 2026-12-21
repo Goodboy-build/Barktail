@@ -1,3 +1,4 @@
+pub(super) mod cloud_projects;
 pub(super) mod layout;
 mod migration;
 pub(super) mod viewer;
@@ -33,6 +34,8 @@ pub struct SettingsStore {
 struct SettingsFile {
     repositories: BTreeMap<PathBuf, RepositorySettings>,
     projects: Vec<SavedProject>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cloud_projects: Vec<cloud_projects::CloudProject>,
     selection: Option<Selection>,
     #[serde(deserialize_with = "deserialize_workspace_view")]
     view: Option<WorkspaceView>,
@@ -76,8 +79,10 @@ impl SettingsFile {
 
 pub struct SavedWorkspace {
     pub projects: Vec<SavedProject>,
+    pub cloud_projects: Vec<cloud_projects::CloudProject>,
     pub selection: Option<Selection>,
     pub view: Option<WorkspaceView>,
+    pub viewer_defaults: ViewerDefaults,
     pub worktree_preferences: WorktreePreferencesByProject,
 }
 
@@ -150,6 +155,10 @@ pub(crate) struct OverrideChange {
 }
 
 impl SettingsStore {
+    pub(crate) fn cloud_log_cache(&self) -> PathBuf {
+        self.directory.join("cloud-logs")
+    }
+
     pub fn new(directory: PathBuf) -> Self {
         Self {
             directory,
@@ -222,8 +231,10 @@ impl SettingsStore {
         let settings = self.load()?;
         Ok(SavedWorkspace {
             projects: settings.projects,
+            cloud_projects: settings.cloud_projects,
             selection: settings.selection,
             view: settings.view,
+            viewer_defaults: settings.viewer_defaults,
             worktree_preferences: settings.worktree_preferences,
         })
     }

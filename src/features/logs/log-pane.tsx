@@ -6,6 +6,7 @@ import { worktreePaneLabel } from '@/features/projects/remote-path'
 import { WorkspaceEmptyState } from '@/features/projects/workspace-empty-state'
 import { cn } from '@/lib/utils'
 
+import { CloudLogPane } from './cloud-log-pane'
 import { PaneHeader } from './pane-header'
 import { WorktreeLogPanel } from './worktree-log-panel'
 
@@ -56,8 +57,10 @@ interface LogPaneProps {
 }
 
 export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, clearShortcutEnabled, paneDrag }: LogPaneProps) {
-  const { activePane, layout, repositories, starting, streams } = workspace
+  const { activePane, cloud, cloudPanes, layout, repositories, starting, streams } = workspace
   const split = layout.kind === 'split'
+  const cloudSource = cloudPanes?.[pane]
+  const cloudProject = cloud.projects.find(({ projectId }) => projectId === cloudSource?.projectId)
   const stream = streams[pane]
   const worktree = stream?.worktree
   const repository = repositories.find((entry) => entry.commonDir === worktree?.commonDir)
@@ -67,17 +70,35 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
     ? repository.name + ' · ' + (customName ?? gitWorktreeLabel(entry))
     : undefined
 
-  const paneName = worktree ? worktreePaneLabel(worktree.root, label, repository?.sshUser) : 'Empty log pane'
+  let paneName = worktree ? worktreePaneLabel(worktree.root, label, repository?.sshUser) : 'Empty log pane'
+  if (cloudSource && cloudProject) {
+    paneName = [cloudSource.projectId, cloudSource.viewName].filter(Boolean).join(' · ')
+  }
+
   const dropZone = paneDrag.target?.pane === pane ? paneDrag.target.zone : null
 
   let content
-  if (stream && repository) {
+  if (cloudSource && cloudProject) {
+    content = (
+      <CloudLogPane
+        workspace={workspace}
+        pane={pane}
+        source={cloudSource}
+        project={cloudProject}
+        clearShortcutEnabled={clearShortcutEnabled && pane === activePane}
+      />
+    )
+  } else if (stream && repository) {
     content = (
       <WorktreeLogPanel
         key={JSON.stringify([stream.worktree.root, stream.worktree.logDirectory])}
         stream={stream}
         busy={starting}
         clearShortcutEnabled={clearShortcutEnabled && pane === activePane}
+        summaryFields={{
+          paths: workspace.summaryFields?.[pane],
+          onChange: (path, enabled) => workspace.setSummaryField(pane, path, enabled)
+        }}
         onChangeViewer={(change) => workspace.changePaneViewer(pane, change)}
         onClear={() => workspace.clearPane(pane)}
       />
@@ -91,12 +112,13 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
         >Connecting to saved SSH projects…</p>
       </div>
     )
-  } else if (split) {
+  } else if (cloud.projects.length || split) {
+    const emptyWorktree = hasWorktrees ? 'Choose a worktree from the sidebar.' : 'No worktrees available.'
+    const empty = cloud.projects.length ? 'Choose a log source from the sidebar.' : emptyWorktree
+
     content = (
       <div className='viewer'>
-        <p className='log-empty'>
-          {hasWorktrees ? 'Choose a worktree from the sidebar.' : 'No worktrees available.'}
-        </p>
+        <p className='log-empty'>{empty}</p>
       </div>
     )
   } else {
