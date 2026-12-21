@@ -1,0 +1,62 @@
+src/features/logs/log-row.tsx
+  s_1c6f9160c52cee::t_5c3bebe428f7cf 16,232-236
+src/features/logs/__tests__/log-row-search.test.ts
+  s_1c6f9160c52cee::t_cd9ef9750ea4a4 7-8,11,28,81,85,88-155
+src/features/logs/__tests__/cloud-project-logs.test.ts
+  s_1c6f9160c52cee::t_a8467b5311c041 138,143-154,156-167,169
+  s_1c6f9160c52cee::t_24dfd202c6f2d6 139-142,155,168
+src/features/logs/log-trace-row.tsx
+  s_1c6f9160c52cee::t_5c3bebe428f7cf 13,16,50-53,57
+src-tauri/src/cloud_logging/projects/cache.rs
+  s_1c6f9160c52cee::t_e60d29fcc92b71 54,56-58,60,62-70
+src-tauri/src/cloud_logging/projects/cache/legacy.rs
+  s_1c6f9160c52cee::t_150a0f9aa39ace 1,11-13,31-34,39
+src/features/logs/__tests__/log-trace-groups.test.ts
+  s_1c6f9160c52cee::t_cd9ef9750ea4a4 168-174
+src-tauri/src/cloud_logging/projects/cache/tests.rs
+  s_1c6f9160c52cee::t_1f7bbdbe390c09 2,19-30,148-166
+  s_1c6f9160c52cee::t_ee6cd8a03ba275 167
+src/features/projects/__tests__/cloud-projects.test.ts
+  s_1c6f9160c52cee::t_bbe4efcec9e6e0 150-156,267-327,329-357,359-360
+  s_1c6f9160c52cee::t_02c8d9701fa78b 177-209
+  s_1c6f9160c52cee::t_d11bbcb3b7a83e 220,328,358,361-367
+src/features/logs/log-row-summary.tsx
+  s_1c6f9160c52cee::t_317b3f77f9e0db 259-268
+  s_1c6f9160c52cee::t_5c3bebe428f7cf 1,5,11,47,49,53-73,238-239,251-253,256-258
+src/features/logs/log-trace-groups.ts
+  s_1c6f9160c52cee::t_5c3bebe428f7cf 20-27,55,60
+src/features/logs/log-viewer.tsx
+  s_1c6f9160c52cee::t_5d112e502d7f33 121
+  s_1c6f9160c52cee::t_98f45f1437a156 18,22,109,113-114,122-130,132-134,182-186,188-191,199,391-397,401,409,414-418,421-434,437,447,466,584,587,607
+src/features/logs/cloud-project-logs.tsx
+  s_1c6f9160c52cee::t_46442704910743 55,59-74,100,183,290,296
+  s_1c6f9160c52cee::t_85b439f481783f 56,84,271,275
+docs/usage.md
+  s_1c6f9160c52cee::t_cd9ef9750ea4a4 71
+  s_1c6f9160c52cee::t_284092944f36c2 57
+  s_1c6f9160c52cee::t_0a54e5c26a2b03 137
+src/features/logs/log-row-search.ts
+  s_1c6f9160c52cee::t_98f45f1437a156 116,118-135
+  s_1c6f9160c52cee::t_5d112e502d7f33 93,102-103,105
+  s_1c6f9160c52cee::t_1895961b7b2634 2,7,15-21,23,29-34,38-42,48-53,57-61,64-65,68-73,76,78,82-90,92,94-101,104,106-115,117
+src/features/projects/cloud-projects.ts
+  s_1c6f9160c52cee::t_d6138048ad4f82 694-697
+  s_1c6f9160c52cee::t_f331942139ba36 571,578,588-589,599,603-608,933
+  s_1c6f9160c52cee::t_c265d91d5f667d 41,573-575,577,579-582,584-587,590-592,595,598,609-610,618-625,633-635,643,646-647,671-674,690,698-699,705,709,711-712,778-784,807
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "970db1b61ae949a87a718d475a3b0f6d1890ca82308390a0630523458c13680a",
+  "prompts": {},
+  "sessions": {
+    "s_1c6f9160c52cee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e2-3ce9-7292-b7ef-ee191bb0a48c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
