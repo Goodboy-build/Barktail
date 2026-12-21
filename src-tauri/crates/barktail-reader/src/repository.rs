@@ -54,7 +54,7 @@ pub struct WorktreeList {
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeEntry {
     pub root: PathBuf,

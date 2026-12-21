@@ -63,7 +63,9 @@ fn large_panes_leave_descriptors_for_settings_and_ssh() {
     }
 
     let store = crate::settings::SettingsStore::new(root.join("settings"));
-    store.add_project(&root.join(".git"), "demo", None).unwrap();
+    store
+        .add_project(&root.join(".git"), "demo", None, None)
+        .unwrap();
     assert_eq!(store.workspace().unwrap().projects.len(), 1);
     let listing: RemoteDirectory = remote::ssh::local_request(&Request::Browse {
         folder: root.clone(),

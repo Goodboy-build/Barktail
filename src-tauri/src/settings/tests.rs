@@ -17,8 +17,14 @@ fn remembers_the_last_resolved_account_per_alias_across_restarts() {
     fs::write(temp.path().join(CONFIG_NAME), config.to_string()).unwrap();
     assert!(store.workspace().unwrap().projects[0].ssh_user.is_none());
 
-    store.remember_ssh_user(dev, "alice").unwrap();
-    store.add_project(build, "demo", Some("builder")).unwrap();
+    let login = |user: &str| WorktreeList {
+        ssh_user: Some(user.into()),
+        ..WorktreeList::default()
+    };
+    store.cache_ssh_listing(dev, &login("alice")).unwrap();
+    store
+        .add_project(build, "demo", Some("builder"), None)
+        .unwrap();
     let reopened = SettingsStore::new(temp.path().to_owned());
     let projects = reopened.workspace().unwrap().projects;
     assert_eq!(projects[0].common_dir, dev);
@@ -26,15 +32,62 @@ fn remembers_the_last_resolved_account_per_alias_across_restarts() {
     assert_eq!(projects[1].common_dir, build);
     assert_eq!(projects[1].ssh_user.as_deref(), Some("builder"));
 
-    reopened.remember_ssh_user(dev, "bob").unwrap();
-    reopened.add_project(dev, "demo", None).unwrap();
+    reopened.cache_ssh_listing(dev, &login("bob")).unwrap();
+    reopened.add_project(dev, "demo", None, None).unwrap();
     reopened.remove_project(build).unwrap();
-    reopened.remember_ssh_user(build, "late").unwrap();
+    reopened.cache_ssh_listing(build, &login("late")).unwrap();
     let mut projects = store.workspace().unwrap().projects;
     assert_eq!(projects.len(), 1);
     let offline = crate::repository::restore(projects.remove(0));
     assert_eq!(offline.common_dir, dev);
     assert_eq!(offline.ssh_user.as_deref(), Some("bob"));
+}
+
+#[test]
+fn restores_cached_ssh_worktrees_and_replaces_them_with_each_successful_listing() {
+    let temp = tempdir().unwrap();
+    let store = SettingsStore::new(temp.path().to_owned());
+    let repository = Path::new("ssh://dev/src/demo/.git");
+    let worktree = |root: &str, branch: &str| -> WorktreeEntry {
+        serde_json::from_value(serde_json::json!({
+            "root": root,
+            "branch": branch,
+            "detached": false,
+            "bare": false,
+            "locked": false,
+            "missing": false,
+            "prunable": false
+        }))
+        .unwrap()
+    };
+    let main = worktree("ssh://dev/src/demo", "main");
+    let linked = worktree("ssh://dev/src/linked checkout", "feature/linked");
+    let original = [main.clone(), linked];
+    store
+        .add_project(repository, "demo", Some("builder"), Some(&original))
+        .unwrap();
+
+    let restore = || {
+        let reopened = SettingsStore::new(temp.path().to_owned());
+        crate::repository::restore(reopened.workspace().unwrap().projects.remove(0))
+    };
+    let offline = restore();
+    assert_eq!(offline.worktrees, original);
+    // Cached rows must not become the startup pane's fallback before SSH answers.
+    assert!(offline.initial_root.is_none());
+
+    let listing = WorktreeList {
+        worktrees: vec![main],
+        ssh_user: None,
+    };
+    store.cache_ssh_listing(repository, &listing).unwrap();
+    let offline = restore();
+    assert_eq!(offline.worktrees, listing.worktrees);
+    assert_eq!(offline.ssh_user.as_deref(), Some("builder"));
+
+    store.remove_project(repository).unwrap();
+    store.cache_ssh_listing(repository, &listing).unwrap();
+    assert!(store.workspace().unwrap().projects.is_empty());
 }
 
 #[test]
@@ -45,7 +98,9 @@ fn isolates_identical_checkouts_and_absolute_log_overrides_by_device() {
     let primary = remote::qualify("dev@build", local).unwrap();
     let other = remote::qualify("other", local).unwrap();
     for root in [local, &primary, &other] {
-        store.add_project(&root.join(".git"), "app", None).unwrap();
+        store
+            .add_project(&root.join(".git"), "app", None, None)
+            .unwrap();
     }
 
     let repo = primary.join(".git");
@@ -255,8 +310,8 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
     let workspace = store.workspace().unwrap();
     assert_eq!(workspace.projects[0].common_dir, repo);
     assert!(workspace.worktree_preferences.is_empty());
-    store.add_project(&other_repo, "Other", None).unwrap();
-    store.add_project(&repo, "Main", None).unwrap();
+    store.add_project(&other_repo, "Other", None, None).unwrap();
+    store.add_project(&repo, "Main", None, None).unwrap();
     let (directory, viewer) = store.worktree_settings(&repo, &main).unwrap();
     assert_eq!(directory, logs);
     assert!(viewer.follow);
@@ -384,7 +439,9 @@ fn oversized_merged_ssh_selection_is_not_persisted() {
     let store = SettingsStore::new(temp.path().to_owned());
     let repo = Path::new("ssh://devbox/project/.git");
     let root = Path::new("ssh://devbox/project");
-    store.add_project(repo, "project", Some("dev")).unwrap();
+    store
+        .add_project(repo, "project", Some("dev"), None)
+        .unwrap();
     let (logs, _) = store.worktree_settings(repo, root).unwrap();
     let save = |name: &str| {
         let files = BTreeSet::from([name.repeat(barktail_reader::protocol::MAX_REQUEST_BYTES / 2)]);
@@ -451,7 +508,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
 
     let root = temp.path().join("project");
     let repo = root.join(".git");
-    reopened.add_project(&repo, "Project", None).unwrap();
+    reopened.add_project(&repo, "Project", None, None).unwrap();
     let (logs, viewer) = reopened.worktree_settings(&repo, &root).unwrap();
     assert!(!viewer.follow);
     assert!(!viewer.wrap_lines);
@@ -551,8 +608,10 @@ fn removes_saved_projects_and_only_clears_their_own_selection() {
     let log = root.join("api.log");
     fs::write(&log, "keep this log\n").unwrap();
 
-    store.add_project(&common_dir, "Project", None).unwrap();
-    store.add_project(&other, "Other", None).unwrap();
+    store
+        .add_project(&common_dir, "Project", None, None)
+        .unwrap();
+    store.add_project(&other, "Other", None, None).unwrap();
     store
         .save(
             &common_dir,
@@ -631,7 +690,9 @@ fn removes_saved_projects_and_only_clears_their_own_selection() {
     assert!(common_dir.is_dir());
     assert_eq!(fs::read_to_string(&log).unwrap(), "keep this log\n");
 
-    reopened.add_project(&common_dir, "Project", None).unwrap();
+    reopened
+        .add_project(&common_dir, "Project", None, None)
+        .unwrap();
     let (directory, _) = reopened.worktree_settings(&common_dir, &root).unwrap();
     assert_eq!(directory, root.join("logs"));
 }
@@ -643,7 +704,9 @@ fn saves_names_and_pins_independently_for_each_worktree() {
     let root = temp.path().join("project");
     let linked = temp.path().join("linked");
     let common_dir = root.join(".git");
-    store.add_project(&common_dir, "Project", None).unwrap();
+    store
+        .add_project(&common_dir, "Project", None, None)
+        .unwrap();
 
     store
         .save_worktree_preferences(

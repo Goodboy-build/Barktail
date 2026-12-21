@@ -82,7 +82,7 @@ pub async fn open_repository(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let project = repository::open(&folder)?;
-        store.add_project(&project.common_dir, &project.name, None)?;
+        store.add_project(&project.common_dir, &project.name, None, None)?;
         Ok(project)
     })
     .await
@@ -112,6 +112,7 @@ pub async fn open_remote_repository(
             &project.common_dir,
             &project.name,
             project.ssh_user.as_deref(),
+            Some(&project.worktrees),
         )?;
         Ok(project)
     })
@@ -171,11 +172,12 @@ pub async fn list_worktrees(
 ) -> Result<repository::WorktreeList, String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let listing = repository::list(&common_dir)?;
-        if let Some(user) = &listing.ssh_user {
-            if let Err(error) = store.remember_ssh_user(&common_dir, user) {
-                eprintln!("Could not remember the SSH account ({error}).");
-            }
+        let Some((host, path)) = remote::split(&common_dir)? else {
+            return repository::list(&common_dir);
+        };
+        let listing = remote::git::list(host, path)?;
+        if let Err(error) = store.cache_ssh_listing(&common_dir, &listing) {
+            eprintln!("Could not cache the SSH worktrees ({error}).");
         }
         Ok(listing)
     })

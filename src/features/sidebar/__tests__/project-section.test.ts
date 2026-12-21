@@ -68,6 +68,35 @@ test('the reconnect icon stays disabled while connecting', () => {
   expect(html).not.toContain('>Connecting…<')
 })
 
+test.each([
+  ['connecting', { restoring: true }, true],
+  ['offline', { unavailable: 'Offline' }, true],
+  ['after a failed activity check', { activityError: 'Offline' }, true],
+  ['online', {}, false],
+] as const)('shows SSH worktrees while %s', (_status, overrides, disabled) => {
+  const html = sidebar({
+    worktrees: [{
+      root: 'ssh://build-box/srv/lenders',
+      branch: 'Lenders',
+      head: null,
+      bare: false,
+      detached: false,
+      locked: false,
+      missing: false,
+      prunable: false
+    }],
+    ...overrides
+  })
+
+  const buttons = html.match(/<button\b.*?<\/button>/g)
+  const row = buttons?.find((button) => button.includes('>Lenders</span>'))
+  const actions = buttons?.find((button) => button.includes('aria-label="Worktree actions for Lenders"'))
+  expect(row).toBeDefined()
+  expect(actions).toBeDefined()
+  expect(row?.includes('aria-disabled="true"')).toBe(disabled)
+  expect(actions?.includes(' disabled=""')).toBe(disabled)
+})
+
 test('online SSH projects and offline local repositories have no Reconnect action', () => {
   expect(sidebar({})).not.toContain('Reconnect')
   const local = sidebar({

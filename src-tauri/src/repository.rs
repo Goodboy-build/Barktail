@@ -1,30 +1,29 @@
 use crate::{remote, settings::SavedProject};
 pub(crate) use barktail_reader::repository::{
-    open, parallel_map, resolve, Repository, WorktreeList,
+    list, open, parallel_map, resolve, Repository, WorktreeList,
 };
-use std::path::Path;
-
-pub fn list(common_dir: &Path) -> Result<WorktreeList, String> {
-    match remote::split(common_dir)? {
-        Some((host, path)) => remote::git::list(host, path),
-        None => barktail_reader::repository::list(common_dir),
-    }
-}
 
 pub fn restore(project: SavedProject) -> Repository {
     let SavedProject {
         common_dir,
         name,
         ssh_user,
+        cached_worktrees,
     } = project;
     // The UI lists saved SSH projects independently once local panes are usable.
     // An unreachable host must not occupy a Git worker or hold up load_workspace.
     let restored = match remote::split(&common_dir) {
-        Ok(Some(_)) => Ok(WorktreeList {
-            ssh_user,
-            ..WorktreeList::default()
-        }),
-        Ok(None) => barktail_reader::repository::list(&common_dir),
+        Ok(Some(_)) => {
+            return Repository {
+                common_dir,
+                name,
+                worktrees: cached_worktrees,
+                ssh_user,
+                initial_root: None,
+                unavailable: None,
+            };
+        }
+        Ok(None) => list(&common_dir),
         Err(error) => Err(error),
     };
     let (listing, unavailable) = match restored {

@@ -66,6 +66,7 @@ impl SettingsStore {
                     common_dir: common_dir.clone(),
                     name,
                     ssh_user: None,
+                    cached_worktrees: Vec::new(),
                 }
             })
             .collect();

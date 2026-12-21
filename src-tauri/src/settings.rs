@@ -9,6 +9,7 @@ pub(crate) use layout::{Selection, WorkspaceView};
 use viewer::ViewerOverrides;
 pub(crate) use viewer::{ViewerChange, ViewerDefaults, ViewerSettings};
 
+use barktail_reader::repository::{WorktreeEntry, WorktreeList};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -87,6 +88,8 @@ pub struct SavedProject {
     // Display metadata only. The destination in common_dir remains the SSH identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh_user: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cached_worktrees: Vec<WorktreeEntry>,
 }
 
 pub type WorktreePreferencesByProject = BTreeMap<PathBuf, BTreeMap<PathBuf, WorktreePreferences>>;
@@ -230,6 +233,7 @@ impl SettingsStore {
         common_dir: &Path,
         name: &str,
         ssh_user: Option<&str>,
+        cached_worktrees: Option<&[WorktreeEntry]>,
     ) -> Result<(), String> {
         self.update(|settings| {
             if let Some(project) = settings
@@ -241,21 +245,34 @@ impl SettingsStore {
                 if let Some(user) = ssh_user {
                     project.ssh_user = Some(user.to_owned());
                 }
+                if let Some(worktrees) = cached_worktrees {
+                    project.cached_worktrees = worktrees.to_vec();
+                }
             } else {
                 settings.projects.push(SavedProject {
                     common_dir: common_dir.to_owned(),
                     name: name.to_owned(),
                     ssh_user: ssh_user.map(str::to_owned),
+                    cached_worktrees: cached_worktrees.unwrap_or_default().to_vec(),
                 });
             }
             Ok(())
         })
     }
 
-    pub fn remember_ssh_user(&self, common_dir: &Path, user: &str) -> Result<(), String> {
+    pub fn cache_ssh_listing(
+        &self,
+        common_dir: &Path,
+        listing: &WorktreeList,
+    ) -> Result<(), String> {
         // Avoid rewriting the configuration on every focus refresh.
         if !self.load()?.projects.iter().any(|project| {
-            project.common_dir == common_dir && project.ssh_user.as_deref() != Some(user)
+            project.common_dir == common_dir
+                && (project.cached_worktrees != listing.worktrees
+                    || listing
+                        .ssh_user
+                        .as_ref()
+                        .is_some_and(|user| project.ssh_user.as_ref() != Some(user)))
         }) {
             return Ok(());
         }
@@ -267,7 +284,10 @@ impl SettingsStore {
                 .iter_mut()
                 .find(|project| project.common_dir == common_dir)
             {
-                project.ssh_user = Some(user.to_owned());
+                project.cached_worktrees.clone_from(&listing.worktrees);
+                if let Some(user) = &listing.ssh_user {
+                    project.ssh_user = Some(user.clone());
+                }
             }
             Ok(())
         })

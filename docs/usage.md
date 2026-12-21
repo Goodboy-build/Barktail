@@ -40,7 +40,7 @@ Hover over the dot beside a remote project’s name or focus it with Tab to see 
 
 Use the same SSH destination each time. Barktail saves projects, log paths and preferences separately for each destination, even if two aliases point to the same machine. For an alias, Barktail remembers the last known account for display while the device is offline. It still uses your SSH configuration to connect.
 
-At launch, you can use local panes while Barktail reconnects to saved SSH projects. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
+At launch, you can use local panes while Barktail reconnects to saved SSH projects. Barktail keeps the last successfully listed SSH worktrees in the sidebar across restarts. Their rows are disabled while connecting or offline and become available again after reconnecting. Projects saved before this feature need one successful connection to populate the cache. If you select a different worktree in a pane while it connects, Barktail keeps your new selection.
 
 If an SSH worktree or activity check fails, Barktail skips that project when you switch back to the app. Focus the project’s status dot and use the up and down arrow keys to scroll through a long error. Click the **Reconnect** icon just left of the **…** menu to retry and restart disconnected panes for that project. You can also choose **Reconnect** in the menu. Reopening Barktail checks saved SSH projects again. If only a log stream disconnects, select its worktree again to restart it.
 
