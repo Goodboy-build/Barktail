@@ -1,12 +1,14 @@
 ![Barktail. Live logs for Git worktrees. A dog's tail trails into colored Git branches.](.github/banner/barktail.png)
 
-Barktail is a macOS desktop log viewer for Git worktrees. If two branches both write to `tmp/logs/api.log`, watch them side by side in separate panes. Barktail restores your layout when you reopen the app.
+Barktail is a macOS desktop log viewer for Git worktrees and Google Cloud Logging. Tail local and SSH worktrees alongside Cloud projects and saved log views. Each pane follows its own source, and Barktail restores your layout when you reopen the app.
 
 [Run from source](#run-from-source-on-macos) · [Try sample logs](DEVELOPMENT.md#try-sample-logs) · [Find a first contribution](up_next.md#first-contributions) · [Report a bug](https://github.com/TriPSs/Barktail/issues/new/choose)
 
-![Barktail showing pinned worktrees in the sidebar, two live log panes, and an expanded Cloud Logging entry.](.github/screenshots/barktail.jpg)
+![Barktail showing a Git worktree beside a saved Google Cloud log view with an activity timeline and an expanded request trace.](.github/screenshots/barktail.jpg)
 
-https://github.com/user-attachments/assets/98f56eb6-d3fb-4e49-9eb7-3df471d9a5c7
+https://github.com/user-attachments/assets/d861f1d4-b73a-4876-b7a3-16f88bb7707f
+
+The walkthrough uses sample logs.
 
 ## Run from source on macOS
 
@@ -30,13 +32,17 @@ pnpm tauri build --bundles app -- --locked
 open src-tauri/target/release/bundle/macos/Barktail.app
 ```
 
-## Watch logs
+## Watch worktree logs
 
 1. Click **Add repository…** to choose a local checkout. To [browse a remote device](docs/usage.md#open-a-repository-over-ssh), use **Add via SSH…** on the empty screen or select **Remote via SSH** from the sidebar button’s arrow menu.
 2. Select a worktree in the sidebar. Barktail follows the `*.log` files in that checkout’s `tmp/logs` directory by default.
 3. Use a worktree’s **…** menu to rename or pin it, open it in a split pane, or override its log directory. Use **Log directories…** in the project menu to set the repository default.
 
 Barktail shows the source file on each row by default and preserves ANSI colors. Search and filter files, toggle wrapping, open links, copy a line, or expand a structured Cloud Logging entry to inspect its fields and copy the original JSON.
+
+## Watch Google Cloud logs
+
+Sign in with the Google Cloud CLI, then choose **Add Cloud project…** and enter your project ID. Save Cloud Logging queries as named views and group request events by trace. Turn on **Timeline** and click a bar to browse logs from that interval. Previously loaded Cloud logs stay available when the connection drops. [Google Cloud setup and usage](docs/usage.md#open-a-google-cloud-logging-project)
 
 ## Contributing
 
