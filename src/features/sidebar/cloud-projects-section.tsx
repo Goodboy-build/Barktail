@@ -72,6 +72,7 @@ export function CloudProjectsSection({ projects, selection, busy, onSelect, onSp
       <ul className='sidebar-row-list'>
         {projects.map(({ projectId, views, connection }) => {
           const currentView = selection?.projectId === projectId ? selection.viewName : undefined
+          const sortedViews = [...views].sort((first, second) => first.name.localeCompare(second.name))
           return (
             <SidebarRow
               key={projectId}
@@ -102,7 +103,7 @@ export function CloudProjectsSection({ projects, selection, busy, onSelect, onSp
                   className='sidebar-row-list pt-px pl-4'
                   aria-label={'Saved views for ' + projectId}
                 >
-                  {views.map((view) => (
+                  {sortedViews.map((view) => (
                     <SidebarRow
                       key={view.name}
                       label={view.name}

@@ -11,11 +11,11 @@ function renderSidebar(connection: CloudConnection) {
     projects: [{
       projectId: 'sample-project',
       views: [{
-        name: 'Application errors',
-        filter: 'severity >= ERROR'
-      }, {
         name: 'Security',
         filter: 'log_id("requests")'
+      }, {
+        name: 'Application errors',
+        filter: 'severity >= ERROR'
       }],
       connection
     }],
@@ -41,6 +41,15 @@ test.each([
   const html = renderSidebar({ kind })
 
   expect(html).toContain(`aria-label="All logs for sample-project, ${status}"`)
+})
+
+test('lists saved Cloud views alphabetically', () => {
+  const html = renderSidebar({ kind: 'connected' })
+
+  expect(html.match(/title="(?:Application errors|Security)"/g)).toEqual([
+    'title="Application errors"',
+    'title="Security"'
+  ])
 })
 
 test('an offline Cloud Logging project colors its cloud icon and keeps its views selectable', () => {
