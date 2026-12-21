@@ -1,0 +1,19 @@
+src/features/logs/log-viewer.tsx
+  s_1c6f9160c52cee::t_3672bf84bdd38e 423-428
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3cea4dfa4e694cef6711b9053e0f82e06da0bef94d241bb9855f147484db1517",
+  "prompts": {},
+  "sessions": {
+    "s_1c6f9160c52cee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e2-3ce9-7292-b7ef-ee191bb0a48c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
