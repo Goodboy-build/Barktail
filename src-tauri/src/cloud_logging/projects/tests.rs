@@ -104,18 +104,14 @@ fn saves_an_empty_success_and_rejects_an_error_with_empty_stdout() {
         fixture.path(),
         "printf '[]\\n'\nprintf 'UNAUTHENTICATED fixture-secret\\n' >&2\nexit 1",
     );
-    let error = connect(&settings, PROJECT, |id| read_fixture(&cli, id)).unwrap_err();
+    let error = connect(&settings, PROJECT, |id| read_fixture(&cli, id).map(drop)).unwrap_err();
     assert!(matches!(error, CloudProjectError::Connection { message } if message == AUTH_REQUIRED));
     assert!(settings.workspace().unwrap().cloud_projects.is_empty());
 
     let cli = fake_gcloud(fixture.path(), "printf '[]\\n'");
-    assert!(connect(&settings, PROJECT, |id| read_fixture(&cli, id))
-        .unwrap()
-        .is_empty());
+    connect(&settings, PROJECT, |id| read_fixture(&cli, id).map(drop)).unwrap();
     let cli = fake_gcloud(fixture.path(), "exit 0");
-    assert!(connect(&settings, PROJECT, |id| read_fixture(&cli, id))
-        .unwrap()
-        .is_empty());
+    connect(&settings, PROJECT, |id| read_fixture(&cli, id).map(drop)).unwrap();
     assert_eq!(
         settings.workspace().unwrap().cloud_projects[0].project_id,
         PROJECT

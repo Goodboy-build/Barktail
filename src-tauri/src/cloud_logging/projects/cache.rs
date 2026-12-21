@@ -1,167 +1,266 @@
-use super::{digest_hex, parse_log, validate_project_id, CloudLogTarget, CloudProjectLog};
-use crate::settings::SettingsStore;
-use serde_json::value::RawValue;
-use std::{
-    collections::{hash_map::Entry, HashMap},
-    fs::{self, DirBuilder, File, OpenOptions},
-    io::{self, Read, Write},
-    os::unix::fs::DirBuilderExt,
-    path::{Path, PathBuf},
+use super::{
+    digest_hex, history::timestamp, parse_log, purge_project_json_cache, timeline, CloudLogTarget,
+    CloudProjectLog, RECENT_LIMIT,
 };
-use tempfile::NamedTempFile;
-use time::{format_description::well_known::Rfc3339, OffsetDateTime};
+use crate::settings::SettingsStore;
+use rusqlite::{named_params, params, Connection, OpenFlags, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{self, DirBuilder, File, OpenOptions},
+    io::ErrorKind,
+    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    path::Path,
+    time::Duration,
+};
+use time::OffsetDateTime;
 
-const MAX_CACHE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_ENTRIES: usize = 3_000;
+mod legacy;
 
-fn cache_path(directory: &Path, target: &CloudLogTarget) -> PathBuf {
-    // Sharing a query between views is safe. Changes to the query use a fresh cache.
-    let query = target.filter.as_deref().unwrap_or_default();
-    directory.join(format!("{}-{}.json", target.project_id, digest_hex(query)))
+const DATABASE_FILE: &str = "logs.sqlite3";
+// Version 1 has the current schema and can have legacy files left to import.
+const MIGRATION_PENDING: i64 = 1;
+const MIGRATION_COMPLETE: i64 = 2;
+const MAX_DATABASE_BYTES: i64 = 512 * 1024 * 1024;
+pub(super) const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
+const UNDATED: (i64, u32) = (i64::MIN, 0);
+
+type CacheResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Deserialize, Serialize)]
+pub(crate) struct CachedCloudLogCursor {
+    timestamp: Option<String>,
+    // Omit the key when starting from a timestamp in a pane fed by live logs.
+    key: Option<String>,
 }
 
-fn read(path: &Path) -> Vec<CloudProjectLog> {
-    let mut bytes = Vec::new();
-    let Ok(file) = File::open(path) else {
-        return Vec::new();
-    };
-    if file
-        .take(MAX_CACHE_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)
-        .is_err()
-        || bytes.len() > MAX_CACHE_BYTES
-    {
-        return Vec::new();
-    }
-
-    let Ok(entries) = serde_json::from_slice::<Vec<&RawValue>>(&bytes) else {
-        return Vec::new();
-    };
-    entries
-        .into_iter()
-        .filter_map(|entry| parse_log(entry.get()).ok())
-        .collect()
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Serialize)]
+pub(crate) struct CachedCloudLogPage {
+    entries: Vec<CloudProjectLog>,
+    older: Option<CachedCloudLogCursor>,
 }
 
-pub(crate) fn load(settings: &SettingsStore, target: &CloudLogTarget) -> Vec<CloudProjectLog> {
-    read(&cache_path(&settings.cloud_log_cache(), target))
+fn query_key(target: &CloudLogTarget) -> String {
+    digest_hex(target.filter.as_deref().unwrap_or_default())
 }
 
-fn lock(directory: &Path) -> io::Result<File> {
-    let lock = OpenOptions::new()
+fn open(directory: &Path) -> CacheResult<Connection> {
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(directory)?;
+    // macOS paths such as /var can contain system symlinks. Resolve the
+    // directory before opening the database itself with NOFOLLOW.
+    let path = directory.canonicalize()?.join(DATABASE_FILE);
+    OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
-        .open(directory.join("cache.lock"))?;
-    lock.lock()?;
-    Ok(lock)
-}
-
-fn files(directory: &Path) -> impl Iterator<Item = (PathBuf, fs::Metadata)> {
-    fs::read_dir(directory)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let path = entry.path();
-            let (project, digest) = path.file_stem()?.to_str()?.rsplit_once('-')?;
-            if path.extension()? != "json"
-                || validate_project_id(project).is_err()
-                || digest.len() != 64
-                || !digest.bytes().all(|byte| byte.is_ascii_hexdigit())
-                || !entry.file_type().ok()?.is_file()
-            {
-                return None;
-            }
-            Some((path, entry.metadata().ok()?))
-        })
-}
-
-fn trim(directory: &Path, current: &Path) {
-    let mut files = files(directory).collect::<Vec<_>>();
-    files.sort_by_cached_key(|(path, metadata)| (path == current, metadata.modified().ok()));
-    let mut bytes = files
-        .iter()
-        .map(|(_, metadata)| metadata.len())
-        .sum::<u64>();
-    for (path, metadata) in files {
-        if bytes <= MAX_TOTAL_BYTES {
-            break;
+        .mode(0o600)
+        .open(&path)?;
+    let mut connection =
+        Connection::open_with_flags(path, OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    connection.busy_timeout(Duration::from_secs(5))?;
+    let page_size = pragma(&connection, "page_size")?;
+    connection.pragma_update(None, "max_page_count", MAX_DATABASE_BYTES / page_size)?;
+    connection.pragma_update(None, "secure_delete", true)?;
+    let version = pragma(&connection, "user_version")?;
+    if version < MIGRATION_COMPLETE {
+        if version == 0 {
+            connection.pragma_update(None, "auto_vacuum", "FULL")?;
         }
-        if fs::remove_file(path).is_ok() {
-            bytes -= metadata.len();
+        initialize(&mut connection, directory)?;
+    }
+    Ok(connection)
+}
+
+fn initialize(connection: &mut Connection, directory: &Path) -> CacheResult<()> {
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let version = pragma(&tx, "user_version")?;
+    if version >= MIGRATION_COMPLETE {
+        return Ok(());
+    }
+    if version == 0 {
+        tx.execute_batch(
+            "CREATE TABLE log_entries (
+                project TEXT NOT NULL,
+                query TEXT NOT NULL,
+                entry_key TEXT NOT NULL,
+                seconds INTEGER NOT NULL,
+                nanos INTEGER NOT NULL,
+                payload TEXT NOT NULL,
+                UNIQUE (project, query, entry_key)
+            );
+            CREATE INDEX log_entries_by_query_time
+                ON log_entries (project, query, seconds, nanos, entry_key);
+            CREATE INDEX log_entries_by_time ON log_entries (seconds, nanos);",
+        )?;
+    }
+    let (paths, pending) = legacy::import(&tx, directory)?;
+    let version = if pending {
+        MIGRATION_PENDING
+    } else {
+        MIGRATION_COMPLETE
+    };
+    tx.pragma_update(None, "user_version", version)?;
+    tx.commit()?;
+    for path in paths {
+        let Err(error) = fs::remove_file(path) else {
+            continue;
+        };
+        if error.kind() != ErrorKind::NotFound {
+            eprintln!("Could not remove a migrated Google Cloud cache file ({error}).");
         }
     }
+    Ok(())
+}
+
+fn pragma(connection: &Connection, name: &str) -> rusqlite::Result<i64> {
+    connection.pragma_query_value(None, name, |row| row.get(0))
+}
+
+fn retention_pages(connection: &Connection) -> rusqlite::Result<i64> {
+    // Keep headroom for incoming records and index pages under the hard page limit.
+    Ok((MAX_DATABASE_BYTES - 4 * MAX_PAGE_BYTES as i64) / pragma(connection, "page_size")?)
+}
+
+fn trim(connection: &Connection, max_pages: i64) -> rusqlite::Result<()> {
+    while pragma(connection, "page_count")? - pragma(connection, "freelist_count")? > max_pages {
+        let removed = connection.execute(
+            "DELETE FROM log_entries WHERE rowid IN (
+                SELECT rowid FROM log_entries ORDER BY seconds, nanos LIMIT 128
+            )",
+            [],
+        )?;
+        if removed == 0 {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn time_key(time: OffsetDateTime) -> (i64, u32) {
+    (time.unix_timestamp(), time.nanosecond())
+}
+
+fn entry_time(timestamp_value: Option<&str>) -> (i64, u32) {
+    timestamp_value
+        .and_then(timestamp)
+        .map_or(UNDATED, time_key)
+}
+
+fn insert_logs(
+    connection: &Connection,
+    project: &str,
+    query: &str,
+    entries: &[CloudProjectLog],
+) -> rusqlite::Result<()> {
+    let max_pages = retention_pages(connection)?;
+    let mut insert = connection.prepare(
+        "INSERT INTO log_entries (project, query, entry_key, seconds, nanos, payload)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (project, query, entry_key) DO NOTHING",
+    )?;
+    for log in entries
+        .iter()
+        .filter(|log| log.text.len() <= MAX_PAGE_BYTES)
+    {
+        let (seconds, nanos) = entry_time(log.cloud_entry.timestamp.as_deref());
+        if insert.execute(params![project, query, log.key, seconds, nanos, log.text])? > 0 {
+            trim(connection, max_pages)?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn read(
+    settings: &SettingsStore,
+    target: &CloudLogTarget,
+    cutoff: OffsetDateTime,
+    until: Option<OffsetDateTime>,
+    before: Option<&CachedCloudLogCursor>,
+) -> CacheResult<CachedCloudLogPage> {
+    let connection = open(&settings.cloud_log_cache())?;
+    let (start_s, start_ns) = time_key(cutoff);
+    let (end_s, end_ns) = until.map_or((i64::MAX, 0), time_key);
+    let end = (end_s, end_ns, "");
+    // Use one upper bound on the full index key so SQLite can seek to the
+    // cursor, including within a group of rows with the same timestamp.
+    let upper = before
+        .map_or(end, |cursor| {
+            let (seconds, nanos) = entry_time(cursor.timestamp.as_deref());
+            match cursor.key.as_deref() {
+                Some(key) => (seconds, nanos, key),
+                // Advance the bound to include the cursor's whole timestamp.
+                None => (seconds, nanos + 1, ""),
+            }
+        })
+        .min(end);
+    // Undated entries are a separate index range below all dated entries.
+    let (undated_s, undated_ns, undated_key) = upper.min((UNDATED.0, UNDATED.1 + 1, ""));
+    let mut statement = connection.prepare(
+        "SELECT payload, seconds, nanos, entry_key FROM log_entries
+         WHERE project = :project AND query = :query
+           AND (seconds, nanos) >= (:start_s, :start_ns)
+           AND (seconds, nanos, entry_key) < (:upper_s, :upper_ns, :upper_key)
+         UNION ALL
+         SELECT payload, seconds, nanos, entry_key FROM log_entries
+         WHERE project = :project AND query = :query AND :undated
+           AND (seconds, nanos) >= (:missing_s, 0)
+           AND (seconds, nanos, entry_key) < (:undated_s, :undated_ns, :undated_key)
+         ORDER BY seconds DESC, nanos DESC, entry_key DESC LIMIT :limit",
+    )?;
+    let mut rows = statement.query(named_params! {
+        ":project": target.project_id,
+        ":query": query_key(target),
+        ":start_s": start_s,
+        ":start_ns": start_ns,
+        ":upper_s": upper.0,
+        ":upper_ns": upper.1,
+        ":upper_key": upper.2,
+        ":undated": until.is_none(),
+        ":missing_s": UNDATED.0,
+        ":undated_s": undated_s,
+        ":undated_ns": undated_ns,
+        ":undated_key": undated_key,
+        ":limit": (RECENT_LIMIT + 1) as i64,
+    })?;
+    let mut entries = Vec::<CloudProjectLog>::new();
+    let mut bytes = 0;
+    let mut older = None;
+    while let Some(row) = rows.next()? {
+        let payload = row.get_ref(0)?.as_str()?;
+        if entries.len() == RECENT_LIMIT || bytes + payload.len() > MAX_PAGE_BYTES {
+            older = entries.last().map(|log| CachedCloudLogCursor {
+                timestamp: log.cloud_entry.timestamp.clone(),
+                key: Some(log.key.clone()),
+            });
+            break;
+        }
+        if let Ok(log) = parse_log(payload) {
+            bytes += payload.len();
+            entries.push(log);
+        }
+    }
+    entries.reverse();
+    Ok(CachedCloudLogPage { entries, older })
 }
 
 fn write(
     settings: &SettingsStore,
     target: &CloudLogTarget,
-    incoming: &[CloudProjectLog],
-) -> io::Result<()> {
-    if incoming.is_empty() {
+    entries: &[CloudProjectLog],
+) -> CacheResult<()> {
+    if entries.is_empty() {
         return Ok(());
     }
-    let directory = settings.cloud_log_cache();
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&directory)?;
-    let _lock = lock(&directory)?;
-    // A read or stream can finish after the project or filter was removed.
-    if !target.is_saved(settings) {
-        return Ok(());
+    let mut connection = open(&settings.cloud_log_cache())?;
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    // Check inside the write transaction so project removal also clears any in-flight writes.
+    if target.is_saved(settings) {
+        insert_logs(&tx, &target.project_id, &query_key(target), entries)?;
     }
-    let path = cache_path(&directory, target);
-    let mut by_key: HashMap<_, _> = read(&path)
-        .into_iter()
-        .map(|log| (log.key.clone(), log))
-        .collect();
-    let mut changed = false;
-    for log in incoming {
-        if log.text.len() + 3 <= MAX_CACHE_BYTES {
-            if let Entry::Vacant(slot) = by_key.entry(log.key.clone()) {
-                slot.insert(log.clone());
-                changed = true;
-            }
-        }
-    }
-    if !changed {
-        return Ok(());
-    }
-    let mut entries: Vec<_> = by_key.into_values().collect();
-    entries.sort_by_cached_key(|log| {
-        (
-            log.cloud_entry
-                .timestamp
-                .as_deref()
-                .and_then(|value| OffsetDateTime::parse(value, &Rfc3339).ok()),
-            log.key.clone(),
-        )
-    });
-
-    let mut bytes = 2;
-    let newest: Vec<_> = entries
-        .iter()
-        .rev()
-        .take(MAX_ENTRIES)
-        .take_while(|log| {
-            bytes += log.text.len() + 1;
-            bytes <= MAX_CACHE_BYTES
-        })
-        .collect();
-    let mut file = NamedTempFile::new_in(&directory)?;
-    file.write_all(b"[")?;
-    for (index, log) in newest.into_iter().rev().enumerate() {
-        if index != 0 {
-            file.write_all(b",")?;
-        }
-        file.write_all(log.text.as_bytes())?;
-    }
-    file.write_all(b"]")?;
-    file.persist(&path).map_err(|error| error.error)?;
-    trim(&directory, &path);
+    tx.commit()?;
     Ok(())
 }
 
@@ -175,23 +274,25 @@ pub(crate) fn remember(
     }
 }
 
-pub(crate) fn remove_project(settings: &SettingsStore, project_id: &str) -> io::Result<()> {
+fn purge_project(settings: &SettingsStore, project_id: &str) -> CacheResult<(Connection, File)> {
     let directory = settings.cloud_log_cache();
-    if !directory.is_dir() {
-        return Ok(());
-    }
-    let _lock = lock(&directory)?;
-    for (path, _) in files(&directory) {
-        if path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .and_then(|name| name.rsplit_once('-'))
-            .is_some_and(|(project, _)| project == project_id)
-        {
-            fs::remove_file(path)?;
-        }
-    }
-    Ok(())
+    let mut connection = open(&directory)?;
+    // Keep cache writers blocked after the purge commits and until the settings change.
+    connection.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Exclusive)?;
+    tx.execute("DELETE FROM log_entries WHERE project = ?1", [project_id])?;
+    let timeline_lock = timeline::purge_project(settings, project_id)?;
+    purge_project_json_cache(&directory, project_id)?;
+    tx.commit()?;
+    Ok((connection, timeline_lock))
+}
+
+pub(crate) fn remove_project(settings: &SettingsStore, project_id: &str) -> Result<(), String> {
+    let _locks = purge_project(settings, project_id).map_err(|error| {
+        eprintln!("Could not remove cached Google Cloud data ({error}).");
+        "Could not remove cached Google Cloud data. Try again.".to_owned()
+    })?;
+    settings.remove_cloud_project(project_id)
 }
 
 #[cfg(test)]

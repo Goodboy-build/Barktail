@@ -1,20 +1,36 @@
-import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { RefreshCw, X } from 'lucide-react'
 
-import type { LogSummaryFields } from './cloud-logging'
+import type { LogSummaryFields, SummaryFieldPreview } from './cloud-logging'
 import type { HistoryDirection, LogHistory } from './log-history'
 import type { LogEntry, LogSourceDisplay } from './log-types'
 
+import { Button } from '@/components/ui/button'
+import { createDropdownMenuHandle, DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { createTooltipHandle, Tooltip, TooltipContent } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
-import { atLogBottom, type PendingLogReveal, revealInspectedLogs } from './log-reveal'
+import { formatLogFieldPath } from './cloud-logging'
+import { atLogBottom, getLogHeaderScrollOffset, getLogMatchScrollOffset, type PendingLogReveal, revealInspectedLogs, viewedLogTime } from './log-reveal'
 import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
+import { createLogRowMatcher } from './log-row-search'
+import { LogSearchBar } from './log-search-bar'
+import { createLogSearchPattern, LogSearchPattern } from './log-search-text'
+import { LogTimeline } from './log-timeline'
+import { expandTraceGroups, groupTraceEntries } from './log-trace-groups'
+import { LogTraceRow } from './log-trace-row'
+import { createLogValueMatcher, type LogValueFilter } from './log-value-filter'
+import { LogValueFilterItems } from './log-value-filter-items'
 
 const LOG_ROW_HEIGHT = 32
+const findShortcut = navigator.userAgent.includes('Macintosh') ? 'Meta+F' : 'Control+F'
 
 interface OlderLogsAction {
   label: string
   disabled: boolean
+  loading: boolean
   onLoad: () => void
 }
 
@@ -25,34 +41,60 @@ interface LogViewerProps {
   followRequest?: number
   scrolledUp?: boolean
   onScrolledUpChange?: (scrolledUp: boolean) => void
+  onViewedTimeChange?: (viewedTime: number | null) => void
   onLoadHistory?: (direction: HistoryDirection) => void
   olderAction?: OlderLogsAction
   emptyMessage?: string
   following: boolean
+  shortcutsEnabled: boolean
   wrapLines: boolean
+  showTimeline: boolean
+  groupByTrace?: boolean
   sourceDisplay: LogSourceDisplay
   summaryFields?: LogSummaryFields
 }
 
 export function LogViewer({
-  lines, retainedLines = lines, history = null, followRequest = 0, scrolledUp = false, onScrolledUpChange, onLoadHistory, olderAction, emptyMessage,
-  following, wrapLines, sourceDisplay, summaryFields
+  lines: sourceLines, retainedLines = sourceLines, history = null, followRequest = 0, scrolledUp = false, onScrolledUpChange, onViewedTimeChange, onLoadHistory, olderAction, emptyMessage,
+  following, shortcutsEnabled, wrapLines, showTimeline, groupByTrace, sourceDisplay, summaryFields
 }: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
+  const [summaryMenu] = useState(() => createDropdownMenuHandle<SummaryFieldPreview>())
+  const [valueFilter, setValueFilter] = useState<LogValueFilter>()
+  const matchesValue = useMemo(() => valueFilter && createLogValueMatcher(valueFilter), [valueFilter])
+  const lines = useMemo(() => matchesValue ? sourceLines.filter(matchesValue) : sourceLines, [matchesValue, sourceLines])
+  const hasLines = lines.length > 0
+  const filteredOut = valueFilter !== undefined && !hasLines && sourceLines.length > 0
   const [expanded, setExpanded] = useState(() => new Map<number, ExpandedLog>())
+  const [expandedTraces, setExpandedTraces] = useState(() => new Set<number>())
   const [olderReveal, setOlderReveal] = useState<number>()
-  const olderRow = olderReveal === followRequest ? olderAction : undefined
+  const [keepHistoryStart, setKeepHistoryStart] = useState<number>()
+  const olderRow = filteredOut || olderReveal === followRequest ? olderAction : undefined
+  const showOutput = hasLines || filteredOut || olderAction !== undefined
+  const showingHistoryStart = keepHistoryStart === followRequest
   // Keep the expansion state of filtered-out lines until they age out of the log history.
-  if (expanded.size) {
+  if (expanded.size || expandedTraces.size) {
     const retained = new Set(retainedLines.map((line) => line.id))
-    for (const line of lines) {
+    for (const line of sourceLines) {
       retained.add(line.id)
     }
 
     if ([...expanded.keys()].some((id) => !retained.has(id))) {
       setExpanded(new Map([...expanded].filter(([id]) => retained.has(id))))
     }
+
+    if ([...expandedTraces].some((id) => !retained.has(id))) {
+      setExpandedTraces(new Set([...expandedTraces].filter((id) => retained.has(id))))
+    }
   }
+
+  const groupedRows = useMemo(() => groupByTrace ? groupTraceEntries(lines) : lines, [groupByTrace, lines])
+  const { rows, children } = useMemo(() => groupByTrace && expandedTraces.size
+    ? expandTraceGroups(groupedRows, expandedTraces)
+    : {
+      rows: groupedRows,
+      children: undefined
+    }, [groupByTrace, groupedRows, expandedTraces])
 
   const viewport = useRef<HTMLDivElement>(null)
   const previousTop = useRef(0)
@@ -65,7 +107,88 @@ export function LogViewer({
   const pendingReveals = useRef(new Map<number, PendingLogReveal>())
 
   const measuredWrapLines = useRef(wrapLines)
-  const getItemKey = useCallback((index: number) => lines[index].id, [lines])
+  const getItemKey = useCallback((index: number) => {
+    const row = rows[index]
+    return 'trace' in row ? `trace-${row.id}` : row.id
+  }, [rows])
+
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchTarget, setSearchTarget] = useState<{ key: string | number } | null>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
+  const revealedSearchMatch = useRef<{ target: NonNullable<typeof searchTarget>, source: HTMLElement | null }>(null)
+  const pattern = useMemo(() => searchOpen ? createLogSearchPattern(searchQuery) : undefined, [searchOpen, searchQuery])
+  const summaryPaths = summaryFields?.paths
+  const matchesSearch = useMemo(() => pattern
+    ? createLogRowMatcher(pattern, {
+      showSource: sourceDisplay === 'text',
+      showDate: groupByTrace,
+      summaryPaths
+    })
+    : undefined, [groupByTrace, pattern, sourceDisplay, summaryPaths])
+
+  const matches = useMemo(() => matchesSearch
+    ? rows.flatMap((row, index) => matchesSearch(row) ? [index] : [])
+    : [], [matchesSearch, rows])
+
+  const currentMatch = matches.findIndex((index) => getItemKey(index) === searchTarget?.key)
+
+  function closeSearch() {
+    setSearchOpen(false)
+    setSearchTarget(null)
+    const target = previousFocus.current?.isConnected ? previousFocus.current : viewport.current
+    target?.focus({ preventScroll: true })
+  }
+
+  const shortcutOptions = {
+    enableOnFormTags: true,
+    ignoreEventWhen: (event: KeyboardEvent) => event.defaultPrevented || event.isComposing || event.repeat,
+    preventDefault: true,
+    useKey: true
+  }
+
+  useHotkeys('mod+f', () => {
+    if (searchOpen) {
+      searchInput.current?.focus({ preventScroll: true })
+      searchInput.current?.select()
+    } else {
+      const focused = document.activeElement
+      previousFocus.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
+      setSearchOpen(true)
+    }
+  }, {
+    ...shortcutOptions,
+    enabled: shortcutsEnabled
+  })
+
+  useHotkeys('escape', closeSearch, {
+    ...shortcutOptions,
+    enabled: shortcutsEnabled && searchOpen
+  })
+
+  useLayoutEffect(() => {
+    if (searchOpen) {
+      searchInput.current?.focus({ preventScroll: true })
+      searchInput.current?.select()
+    }
+  }, [searchOpen])
+
+  const changeSearch = (query: string) => {
+    setSearchQuery(query)
+    setSearchTarget(null)
+  }
+
+  const toggleTrace = useCallback((id: number) => {
+    setExpandedTraces((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) {
+        next.add(id)
+      }
+
+      return next
+    })
+  }, [])
 
   const updateDetails = useCallback((lineId: number, update: LogDetailsUpdate) => {
     setExpanded((current) => {
@@ -97,18 +220,22 @@ export function LogViewer({
 
   // eslint-disable-next-line react-hooks/incompatible-library -- The virtualizer stays local to this component and Vite uses the standard React transform.
   const list = useVirtualizer<HTMLDivElement, HTMLElement>({
-    count: lines.length,
+    count: rows.length,
     getScrollElement: () => viewport.current,
     estimateSize: () => LOG_ROW_HEIGHT,
     paddingStart: olderRow ? LOG_ROW_HEIGHT : 0,
     overscan: 12,
     getItemKey,
-    anchorTo: 'end',
+    anchorTo: showingHistoryStart ? 'start' : 'end',
     // Measure expanding JSON rows outside WebKit's current resize delivery.
     useAnimationFrameWithResizeObserver: true,
   })
 
   const isScrolling = list.isScrolling
+  const virtualRows = list.getVirtualItems()
+  const reportViewedTime = useCallback(() => {
+    onViewedTimeChange?.(viewedLogTime(viewport.current))
+  }, [onViewedTimeChange])
 
   // Follow the same state as the toolbar. Expanded entries can stay open
   // offscreen, and the virtualizer owns the target during a smooth scroll.
@@ -119,18 +246,21 @@ export function LogViewer({
     }
   })
 
-  const hasLines = lines.length > 0
   useLayoutEffect(() => {
     const element = viewport.current
-    if (!element || !following) {
+    if (!element || (!following && !onViewedTimeChange)) {
       return
     }
 
     // Resizing a split can move the bottom without changing the visible row range.
-    const observer = new ResizeObserver(() => followLatest())
+    const observer = new ResizeObserver(() => {
+      followLatest()
+      reportViewedTime()
+    })
+
     observer.observe(element)
     return () => observer.disconnect()
-  }, [following, hasLines])
+  }, [following, onViewedTimeChange, reportViewedTime, showOutput])
 
   useLayoutEffect(() => {
     // WebKit can finish a smooth scroll at the old end after a live append.
@@ -182,13 +312,17 @@ export function LogViewer({
     if (browsing || !element) {
       intent.current = null
     }
-  }, [following, followRequest, lines, wrapLines, sourceDisplay, summaryFields?.paths, scrolledUp, browsing, list])
+  }, [following, followRequest, rows, wrapLines, sourceDisplay, summaryFields?.paths, scrolledUp, browsing, list])
+
+  // A prepend or filter change can replace the visible rows without a scroll event.
+  useLayoutEffect(reportViewedTime, [reportViewedTime, rows, virtualRows])
 
   function navigate(element: HTMLDivElement, direction: HistoryDirection, newScroll = false) {
     if (direction === 'older' && olderAction) {
       if (element.scrollTop <= 1) {
-        if (newScroll && olderRow && !olderRow.disabled) {
-          onLoadHistory?.('older')
+        if (newScroll && olderRow && !olderRow.disabled && onLoadHistory) {
+          setKeepHistoryStart(undefined)
+          onLoadHistory('older')
         } else {
           setOlderReveal(followRequest)
           onScrolledUpChange?.(true)
@@ -246,17 +380,84 @@ export function LogViewer({
     navigate(element, direction, true)
   }
 
+  function jumpToEntry(index: number) {
+    const element = viewport.current
+    if (element) {
+      interruptFollowScroll(element)
+      intent.current = null
+      setKeepHistoryStart(undefined)
+      onScrolledUpChange?.(true)
+      list.scrollToIndex(index, { align: 'start' })
+      previousTop.current = element.scrollTop
+    }
+  }
+
+  function moveSearch(direction: -1 | 1) {
+    const element = viewport.current
+    if (!matches.length || !element) {
+      return
+    }
+
+    const top = list.getVirtualItemForOffset(element.scrollTop)?.index ?? 0
+    const start = Math.max(0, matches.findIndex((index) => index >= top))
+    const next = currentMatch >= 0 ? currentMatch + direction : start + Math.min(direction, 0)
+    const index = matches[(next + matches.length) % matches.length]
+    setSearchTarget({ key: getItemKey(index) })
+    jumpToEntry(index)
+  }
+
+  useLayoutEffect(() => {
+    const revealed = revealedSearchMatch.current
+    if (searchTarget === (revealed?.target ?? null)) {
+      return
+    }
+
+    if (revealed?.source) {
+      revealed.source.scrollLeft = 0
+    }
+
+    revealedSearchMatch.current = null
+    const element = viewport.current
+    if (!element || !searchTarget) {
+      return
+    }
+
+    // The target may mount after the virtualizer scrolls to its row.
+    const match = element.querySelector<HTMLElement>('.log-item[data-current-search-match] .log-search-match')
+    let bounds = match?.getClientRects()[0]
+    if (!match || !bounds) {
+      return
+    }
+
+    const source = match.closest<HTMLElement>('.log-source')
+    if (source) {
+      const { left, width } = source.getBoundingClientRect()
+      source.scrollLeft += getLogMatchScrollOffset(bounds, left, width)
+      bounds = match.getClientRects()[0] ?? bounds
+    }
+
+    revealedSearchMatch.current = {
+      target: searchTarget,
+      source
+    }
+
+    const visible = element.getBoundingClientRect()
+    element.scrollLeft += getLogMatchScrollOffset(bounds, visible.left, element.clientWidth)
+    const top = getLogHeaderScrollOffset(bounds, visible)
+    if (top) {
+      list.scrollBy(top)
+      previousTop.current = element.scrollTop
+    }
+  })
+
   useLayoutEffect(() => {
     revealInspectedLogs(pendingReveals.current, expanded)
   }, [expanded])
 
   // A filter can hide every row temporarily. Keep inspection state alive.
-  const empty = !hasLines && emptyMessage ? <p className='log-empty'>{emptyMessage}</p> : null
-  if (!hasLines && !olderAction) {
-    return empty
-  }
-
-  return (
+  const emptyText = filteredOut ? 'No loaded entries to show with this filter.' : emptyMessage
+  const empty = !hasLines && emptyText ? <p className='log-empty'>{emptyText}</p> : null
+  const output = showOutput && (
     <div
       className={hasLines ? 'log-viewport' : 'log-viewport flex flex-col'}
       data-wrap-lines={wrapLines}
@@ -264,11 +465,17 @@ export function LogViewer({
       ref={viewport}
       tabIndex={0}
       aria-label='Log output'
+      aria-keyshortcuts={shortcutsEnabled ? findShortcut : undefined}
       onScroll={(event) => {
+        reportViewedTime()
         const element = event.currentTarget
         const previous = previousTop.current
         previousTop.current = element.scrollTop
         movingUp.current = false
+        if (showingHistoryStart && element.scrollTop > LOG_ROW_HEIGHT) {
+          setKeepHistoryStart(undefined)
+        }
+
         if (scrollingToLatest.current) {
           scrollingToLatest.current = !atLogBottom(element)
           return
@@ -302,6 +509,10 @@ export function LogViewer({
         }
       }}
       onKeyDown={(event) => {
+        if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) {
+          return
+        }
+
         if (['Home', 'PageUp', 'ArrowUp'].includes(event.key)) {
           startScroll(event.currentTarget, 'older')
         } else if (['End', 'PageDown', 'ArrowDown'].includes(event.key)) {
@@ -318,13 +529,43 @@ export function LogViewer({
             type='button'
             className='log-row absolute inset-x-0 top-0 h-8 cursor-pointer text-left text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default'
             disabled={olderRow.disabled}
-            onClick={olderRow.onLoad}
+            aria-busy={olderRow.loading}
+            onClick={() => {
+              // Keep the new page visible even when it exhausts the cursor and removes this row.
+              setKeepHistoryStart(followRequest)
+              olderRow.onLoad()
+            }}
           >
-            <span className='col-span-full truncate'>{olderRow.label}</span>
+            <span className='col-span-full flex min-w-0 items-center gap-2'>
+              <RefreshCw
+                className={cn('size-3.5 shrink-0', olderRow.loading && 'motion-safe:animate-spin')}
+                aria-hidden='true'
+              />
+              <span className='truncate'>{olderRow.label}</span>
+            </span>
           </button>
         )}
-        {list.getVirtualItems().map((row) => {
-          const line = lines[row.index]
+        {virtualRows.map((row) => {
+          const line = rows[row.index]
+          if ('trace' in line) {
+            return (
+              <LogTraceRow
+                key={row.key}
+                group={line}
+                index={row.index}
+                offset={row.start}
+                measure={list.measureElement}
+                expanded={expandedTraces.has(line.id)}
+                sourceDisplay={sourceDisplay}
+                sourceTooltip={sourceTooltip}
+                currentSearchMatch={matches[currentMatch] === row.index}
+                summaryMenu={summaryMenu}
+                summaryFields={summaryFields}
+                onToggle={toggleTrace}
+              />
+            )
+          }
+
           return (
             <LogRow
               key={row.key}
@@ -334,10 +575,15 @@ export function LogViewer({
               measure={list.measureElement}
               sourceDisplay={sourceDisplay}
               sourceTooltip={sourceTooltip}
+              summaryMenu={summaryMenu}
+              showDate={groupByTrace}
+              traceChild={children?.has(line.id)}
+              currentSearchMatch={matches[currentMatch] === row.index}
               details={expanded.get(line.id)}
               summaryFields={summaryFields}
               onOpenDetails={openDetails}
               onUpdateDetails={updateDetails}
+              onFilterValue={setValueFilter}
             />
           )
         })}
@@ -349,11 +595,84 @@ export function LogViewer({
             <TooltipContent
               side='right'
               sideOffset={6}
-              className='block max-w-[min(24rem,var(--available-width,100vw))] font-mono wrap-anywhere'
+              className='block max-h-[min(16rem,var(--available-height,100vh))] max-w-[min(24rem,var(--available-width,100vw))] overflow-auto font-mono wrap-anywhere whitespace-pre-wrap'
             >{payload}</TooltipContent>
           )}
         </Tooltip>
       )}
     </div>
+  )
+
+  const valueFilterLabel = valueFilter && `${formatLogFieldPath(valueFilter.path) || 'Entry JSON'} = ${valueFilter.json}`
+  return (
+    <>
+      {searchOpen && (
+        <LogSearchBar
+          inputRef={searchInput}
+          query={searchQuery}
+          matchCount={matches.length}
+          currentMatch={currentMatch}
+          onChange={changeSearch}
+          onMove={moveSearch}
+          onClose={closeSearch}
+        />
+      )}
+      {valueFilter && (
+        <div className='flex items-center gap-2 border-b border-border bg-card ps-3 pe-1 text-xs'>
+          <p
+            className='min-w-0 flex-1 truncate'
+            role='status'
+            title={valueFilterLabel}
+          >
+            {valueFilter.mode === 'show' ? 'Showing' : 'Hiding'}{' '}
+            <span className='font-mono'>{valueFilterLabel}</span>
+          </p>
+          <Button
+            variant='ghost'
+            size='icon'
+            className='size-7 text-muted-foreground'
+            aria-label='Clear value filter'
+            title='Clear value filter'
+            onClick={() => {
+              setValueFilter(undefined)
+              viewport.current?.focus()
+            }}
+          >
+            <X aria-hidden='true' />
+          </Button>
+        </div>
+      )}
+      {showTimeline && (
+        <LogTimeline
+          source={{
+            lines,
+            onJump: jumpToEntry
+          }}
+        />
+      )}
+      <LogSearchPattern value={pattern}>{output || empty}</LogSearchPattern>
+      {summaryFields && (
+        <DropdownMenu
+          handle={summaryMenu}
+          modal={false}
+        >
+          {({ payload }) => payload && (
+            <DropdownMenuContent className='w-max'>
+              <LogValueFilterItems
+                onFilter={(mode) => setValueFilter({
+                  mode,
+                  path: payload.path,
+                  json: payload.json
+                })}
+              />
+              <DropdownMenuItem
+                disabled={summaryFields.disabled}
+                onClick={() => summaryFields.onChange(payload.path, false)}
+              >Remove field from summary line</DropdownMenuItem>
+            </DropdownMenuContent>
+          )}
+        </DropdownMenu>
+      )}
+    </>
   )
 }

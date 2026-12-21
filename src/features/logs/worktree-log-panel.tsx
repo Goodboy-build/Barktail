@@ -55,13 +55,13 @@ function historyLabel(history: LogHistory) {
 interface WorktreeLogPanelProps {
   stream: Stream
   busy: boolean
-  clearShortcutEnabled: boolean
+  shortcutsEnabled: boolean
   summaryFields?: LogSummaryFields
   onChangeViewer: (action: ViewerAction) => void
   onClear: () => void
 }
 
-export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, summaryFields, onChangeViewer, onClear }: WorktreeLogPanelProps) {
+export function WorktreeLogPanel({ stream, busy, shortcutsEnabled, summaryFields, onChangeViewer, onClear }: WorktreeLogPanelProps) {
   const { worktree, feed, setFilter } = stream
   const { status, lines, filter, filterError, selection, history, scrolledUp, followRequest } = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot)
   const browsing = history && !history.live ? history : null
@@ -74,7 +74,7 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, summaryFi
   const matchesFile = useMemo(() => createLogFileMatcher(search), [search])
   const files = status?.kind === 'watching' ? status.files : []
   const matchingFiles = search ? files.filter(matchesFile) : files
-  const { selectedFiles } = worktree.viewer
+  const { selectedFiles, showTimeline } = worktree.viewer
 
   const visibleFileCount = selection
     ? matchingFiles.reduce((count, file) => selection.has(file) ? count + 1 : count, 0)
@@ -232,14 +232,19 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, summaryFi
           following={following}
           paused={paused}
           wrapLines={worktree.viewer.wrapLines}
+          showTimeline={showTimeline}
           sourceDisplay={worktree.viewer.sourceDisplay}
           busy={busy}
           canClear={canClear}
-          clearShortcutEnabled={clearShortcutEnabled}
+          clearShortcutEnabled={shortcutsEnabled}
           onFollow={toggleFollow}
           onWrap={() => onChangeViewer({
             kind: 'toggle',
             control: 'wrapLines'
+          })}
+          onToggleTimeline={() => onChangeViewer({
+            kind: 'toggle',
+            control: 'showTimeline'
           })}
           onSourceDisplay={(display) => onChangeViewer({
             kind: 'sourceDisplay',
@@ -252,21 +257,21 @@ export function WorktreeLogPanel({ stream, busy, clearShortcutEnabled, summaryFi
         className='notice m-2 max-h-32 overflow-auto whitespace-pre-line'
         role='status'
       >{warning}</p>}
-      {(lines.length > 0 || visibleLines.length > 0) && (
-        <LogViewer
-          lines={visibleLines}
-          retainedLines={lines}
-          history={history}
-          followRequest={followRequest}
-          scrolledUp={scrolledUp}
-          onScrolledUpChange={stream.setScrolledUp}
-          onLoadHistory={stream.loadHistory}
-          following={following}
-          wrapLines={worktree.viewer.wrapLines}
-          sourceDisplay={worktree.viewer.sourceDisplay}
-          summaryFields={summaryFields}
-        />
-      )}
+      <LogViewer
+        lines={visibleLines}
+        retainedLines={lines}
+        history={history}
+        followRequest={followRequest}
+        scrolledUp={scrolledUp}
+        onScrolledUpChange={stream.setScrolledUp}
+        onLoadHistory={stream.loadHistory}
+        following={following}
+        shortcutsEnabled={shortcutsEnabled}
+        wrapLines={worktree.viewer.wrapLines}
+        showTimeline={showTimeline}
+        sourceDisplay={worktree.viewer.sourceDisplay}
+        summaryFields={summaryFields}
+      />
       {visibleLines.length === 0 && status?.kind === 'watching' && (
         <div
           className='log-empty'

@@ -88,6 +88,7 @@ export function createWorkspacePanes(readers: LogReaders) {
   let viewerDefaults: ViewerDefaults = {
     follow: true,
     wrapLines: true,
+    showTimeline: false,
     sourceDisplay: 'text'
   }
 
@@ -268,7 +269,7 @@ export function createWorkspacePanes(readers: LogReaders) {
     }
   }
 
-  async function selectCloud(pane: LogPaneId, source: CloudPaneSelection, fields?: SummaryFieldPath[]) {
+  async function selectCloud(pane: LogPaneId, source: CloudPaneSelection) {
     const current = view.getSnapshot()
     const previous = current.cloudPanes?.[pane]
     if (!paneIds(current.layout).includes(pane)
@@ -278,16 +279,11 @@ export function createWorkspacePanes(readers: LogReaders) {
 
     selections.delete(pane)
     deferred.delete(pane)
-    const summaryFields = { ...current.summaryFields }
-    if (fields?.length && !summaryFields[pane]) {
-      summaryFields[pane] = fields
-    }
 
     await Promise.all([
       readers.stop(pane),
       save({
         ...current,
-        summaryFields,
         cloudPanes: {
           ...current.cloudPanes,
           [pane]: {
@@ -338,19 +334,14 @@ export function createWorkspacePanes(readers: LogReaders) {
     })
   }
 
-  function splitCloud(source: CloudPaneSelection, direction: SplitLayout, fields?: SummaryFieldPath[]) {
+  function splitCloud(source: CloudPaneSelection, direction: SplitLayout) {
     const current = view.getSnapshot()
     const pane = newLayoutId()
-    const summaryFields = { ...current.summaryFields }
-    if (fields?.length) {
-      summaryFields[pane] = fields
-    }
 
     return save({
       ...current,
       layout: replaceNode(current.layout, current.activePane, (node) => splitPane(node, pane, direction)),
       activePane: pane,
-      summaryFields,
       cloudPanes: {
         ...current.cloudPanes,
         [pane]: {
@@ -489,16 +480,10 @@ export function createWorkspacePanes(readers: LogReaders) {
     return updateCloudPane(pane, (source) => {
       const viewer = { ...source.viewer }
 
-      switch (change.kind) {
-        case 'follow':
-          viewer.follow = change.enabled
-          break
-        case 'wrapLines':
-          viewer.wrapLines = change.enabled
-          break
-        case 'sourceDisplay':
-          viewer.sourceDisplay = change.display
-          break
+      if (change.kind === 'sourceDisplay') {
+        viewer.sourceDisplay = change.display
+      } else {
+        viewer[change.kind] = change.enabled
       }
 
       return {

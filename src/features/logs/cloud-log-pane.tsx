@@ -11,10 +11,10 @@ interface CloudLogPaneProps {
   pane: string
   source: CloudPane
   project: CloudProjectConnection
-  clearShortcutEnabled: boolean
+  shortcutsEnabled: boolean
 }
 
-export function CloudLogPane({ workspace, pane, source, project, clearShortcutEnabled }: CloudLogPaneProps) {
+export function CloudLogPane({ workspace, pane, source, project, shortcutsEnabled }: CloudLogPaneProps) {
   const { cloud, dialogBusy } = workspace
   const view = project.views.find(({ name }) => name === source.viewName)
   const selection = useCloudSelection(cloud, pane, source)
@@ -36,17 +36,34 @@ export function CloudLogPane({ workspace, pane, source, project, clearShortcutEn
       connection={project.connection}
       viewer={source.viewer}
       filter={view?.filter}
+      traceGrouping={view
+        ? {
+          enabled: view.groupByTrace ?? false,
+          onToggle: () => {
+            workspace.activatePane(pane)
+            workspace.toggleCloudTraceGrouping(source.projectId, view.name)
+          }
+        }
+        : undefined}
       busy={dialogBusy}
-      clearShortcutEnabled={clearShortcutEnabled}
+      shortcutsEnabled={shortcutsEnabled}
       summaryFields={{
-        paths: workspace.summaryFields?.[pane],
+        paths: source.viewName === null ? project.summaryFields : view?.summaryFields,
         disabled: dialogBusy,
-        onChange: (path, enabled) => workspace.setSummaryField(pane, path, enabled)
+        onChange: (path, enabled) => {
+          workspace.activatePane(pane)
+          workspace.setCloudSummaryField(source.projectId, source.viewName, path, enabled)
+        }
       }}
-      onRefresh={() => cloud.refresh(pane)}
+      onRefreshLogs={() => cloud.refresh(pane)}
+      onRefreshTimeline={() => cloud.refreshTimeline(pane)}
       onChangeRange={(range) => workspace.setCloudRange(pane, range)}
       onChangeViewer={(change) => workspace.setCloudViewer(pane, change)}
       onClear={() => cloud.clear(pane)}
+      onLoadInterval={(interval) => {
+        workspace.activatePane(pane)
+        void cloud.loadInterval(pane, interval)
+      }}
       onLoadOlder={() => void cloud.loadOlder(pane)}
       onReturnToLive={() => cloud.returnToLive(pane)}
     />

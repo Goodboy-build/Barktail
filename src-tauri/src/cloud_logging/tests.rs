@@ -4,6 +4,7 @@ use super::*;
 fn summarizes_and_inspects_a_cloud_logging_export() {
     let line = r#"{"logName":"projects/demo/logs/stdout","severity":500,
         "timestamp":"2026-01-01T10:00:00.123456789Z","receiveTimestamp":"2026-01-01T10:00:01Z",
+        "trace":"projects/demo/traces/request","logging.googleapis.com/trace":"projects/demo/traces/other",
         "resource":{"type":"cloud_run_revision"},
         "jsonPayload":{"message":"Request failed\nRetrying","requestId":18446744073709551616}}"#;
 
@@ -14,10 +15,15 @@ fn summarizes_and_inspects_a_cloud_logging_export() {
         summary.timestamp.as_deref(),
         Some("2026-01-01T10:00:00.123456789Z")
     );
+    assert_eq!(
+        summary.trace.as_deref(),
+        Some("projects/demo/traces/request")
+    );
 
     let details = inspect(line).unwrap();
     assert_eq!(details.message, "Request failed\nRetrying");
     assert_eq!(details.timestamp, summary.timestamp);
+    assert_eq!(details.trace, summary.trace);
     assert_eq!(details.resource.as_deref(), Some("cloud_run_revision"));
     let CloudLogValue::Object(fields) = details.json else {
         panic!("expected a structured log object");
@@ -47,11 +53,13 @@ fn recognizes_structured_stdout_and_http_requests() {
         Some("2026-01-01T11:00:00+01:00")
     );
     assert_eq!(
-        inspect(stdout).unwrap().trace.as_deref(),
+        summary.trace.as_deref(),
         Some("projects/demo/traces/fixture")
     );
+    assert_eq!(inspect(stdout).unwrap().trace, summary.trace);
     let untimed = summarize(r#"{"severity":"info","message":"Listening"}"#).unwrap();
     assert!(untimed.timestamp.is_none());
+    assert!(untimed.trace.is_none());
 
     let request = r#"{"logName":"folders/123/logs/requests",
         "receiveTimestamp":"2026-01-01T10:00:01Z",

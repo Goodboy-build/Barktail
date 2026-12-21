@@ -1,122 +1,24 @@
-import { Fragment, memo, useCallback, useId, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import Anser from 'anser'
-import { Check, ChevronRight, Clipboard, ClipboardX, FileText } from 'lucide-react'
+import { Check, ChevronRight, Clipboard, ClipboardX } from 'lucide-react'
 
+import type { SummaryFieldPreview } from './cloud-logging'
 import type { LogEntry, LogSourceDisplay } from './log-types'
-import type { CloudHttpRequest } from '@/lib/bindings'
+import type { LogValueFilter } from './log-value-filter'
+import type { DropdownMenuHandle } from '@/components/ui/dropdown-menu'
+import type { TooltipHandle } from '@/components/ui/tooltip'
 
-import { Tooltip, TooltipContent, type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 import { CloudLogDetails } from './cloud-log-details'
 import { type CloudLogDetail, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogInspection, type LogSummaryFields, previewSummaryFields, severityClass } from './cloud-logging'
 import { getLogHeaderScrollOffset } from './log-reveal'
-import { LogText } from './log-text'
+import { HttpRequestSummary, LogSourceIcon, LogSummaryBadges, LogTimestamp, LogTraceBadge } from './log-row-summary'
+import { LogSearchText } from './log-search-text'
+import { LogText, plainLogText } from './log-text'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 const ENTRANCE_WINDOW_MS = 150
-const USER_AGENT_MAX_LENGTH = 39
-const timestampFormat = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  fractionalSecondDigits: 3,
-  hourCycle: 'h23',
-})
-
-const methodColors: Partial<Record<string, string>> = {
-  GET: 'bg-(--live)/20 text-(--live)',
-  HEAD: 'bg-(--live)/20 text-(--live)',
-  PUT: 'bg-(--warning)/20 text-(--warning)',
-  PATCH: 'bg-(--warning)/20 text-(--warning)',
-  DELETE: 'bg-(--error)/20 text-(--error)',
-}
-
-const statusColors: Partial<Record<number, string>> = {
-  2: 'text-(--live)',
-  3: 'text-(--debug)',
-  4: 'text-(--warning)',
-  5: 'text-(--error)',
-}
-
-interface LogTimestampProps {
-  timestamp: string
-}
-
-const LogTimestamp = memo(function LogTimestamp({ timestamp }: LogTimestampProps) {
-  const date = new Date(timestamp.trim())
-  if (Number.isNaN(date.getTime())) {
-    return <span className='text-muted-foreground'>{timestamp}{' '}</span>
-  }
-
-  return (
-    <>
-      <time
-        className='whitespace-nowrap text-muted-foreground'
-        dateTime={date.toISOString()}
-        title={timestamp}
-      >
-        {timestampFormat.format(date)}
-      </time>
-      {' '}
-    </>
-  )
-})
-
-interface HttpRequestSummaryProps {
-  request: CloudHttpRequest
-}
-
-interface HttpUserAgentProps {
-  value: string
-}
-
-function HttpUserAgent({ value }: HttpUserAgentProps) {
-  const prefixLimit = USER_AGENT_MAX_LENGTH * 2
-  const characters = Array.from(value.slice(0, prefixLimit))
-  if (value.length <= prefixLimit && characters.length <= USER_AGENT_MAX_LENGTH) {
-    return <span className='text-muted-foreground'>{value}{' '}</span>
-  }
-
-  const preview = characters.slice(0, USER_AGENT_MAX_LENGTH - 1).join('') + '…'
-  return (
-    <>
-      <Tooltip>
-        <TooltipTrigger
-          render={<span tabIndex={0} />}
-          className='rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring'
-        >{preview}</TooltipTrigger>
-        <TooltipContent className='block max-h-[min(16rem,var(--available-height,100vh))] max-w-[min(32rem,var(--available-width,100vw))] overflow-auto font-mono wrap-anywhere whitespace-pre-wrap'>
-          {value}
-        </TooltipContent>
-      </Tooltip>
-      {' '}
-    </>
-  )
-}
-
-function HttpRequestSummary({ request }: HttpRequestSummaryProps) {
-  const { method, status, userAgent, url } = request
-
-  return (
-    <>
-      {method && (
-        <>
-          <span className={'log-badge ' + (methodColors[method.toUpperCase()] ?? 'bg-(--debug)/20 text-(--debug)')}>{method}</span>
-          {' '}
-        </>
-      )}
-      {status !== undefined && (
-        <>
-          <span className={statusColors[Math.floor(status / 100)] ?? 'text-muted-foreground'}>{status}</span>
-          {' '}
-        </>
-      )}
-      {userAgent && <HttpUserAgent value={userAgent} />}
-      {url && <LogText text={url} />}
-    </>
-  )
-}
 
 interface CopyLogLineProps {
   text: string
@@ -143,7 +45,7 @@ function CopyLogLine({ text }: CopyLogLineProps) {
       title={feedback || 'Copy log line'}
       onClick={(event) => {
         event.stopPropagation()
-        void copy(text.includes('\x1b') ? Anser.ansiToText(text, { hyperlinks: true }) : text)
+        void copy(plainLogText(text))
       }}
     >
       <Icon
@@ -168,13 +70,18 @@ interface LogRowProps {
   measure: (element: HTMLElement | null) => void
   sourceDisplay: LogSourceDisplay
   sourceTooltip: TooltipHandle<string>
+  summaryMenu: DropdownMenuHandle<SummaryFieldPreview>
+  showDate?: boolean
+  traceChild?: boolean
+  currentSearchMatch?: boolean
   details?: ExpandedLog
   summaryFields?: LogSummaryFields
   onOpenDetails: (lineId: number, details: ExpandedLog, reveal: () => void) => void
   onUpdateDetails: (lineId: number, update: LogDetailsUpdate) => void
+  onFilterValue: (filter: LogValueFilter) => void
 }
 
-export const LogRow = memo(function LogRow({ line, index, offset, measure, sourceDisplay, sourceTooltip, details, summaryFields, onOpenDetails, onUpdateDetails }: LogRowProps) {
+export const LogRow = memo(function LogRow({ line, index, offset, measure, sourceDisplay, sourceTooltip, summaryMenu, showDate, traceChild, currentSearchMatch, details, summaryFields, onOpenDetails, onUpdateDetails, onFilterValue }: LogRowProps) {
   const entry = line.cloudEntry
   const expanded = details !== undefined
   const row = useRef<HTMLDivElement>(null)
@@ -312,6 +219,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
     <div
       className='log-item'
       data-index={index}
+      data-current-search-match={currentSearchMatch ? '' : undefined}
       ref={measureRow}
       style={positionStyle}
     >
@@ -325,28 +233,15 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
           <span
             className='log-source'
             title={line.source}
-          >{line.source}</span>
+          ><LogSearchText text={line.source} /></span>
         )}
         {sourceDisplay === 'icon' && (
-          <TooltipTrigger
-            render={(
-              <span
-                role='img'
-                tabIndex={0}
-              />
-            )}
-            handle={sourceTooltip}
-            payload={line.source}
-            aria-label={line.source}
-            className='flex size-5 items-center justify-start rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring'
-          >
-            <FileText
-              aria-hidden='true'
-              className='size-3.5'
-            />
-          </TooltipTrigger>
+          <LogSourceIcon
+            sources={[line.source]}
+            tooltip={sourceTooltip}
+          />
         )}
-        <span className='log-message'>
+        <span className={cn('log-message', traceChild && 'border-s-2 border-border ps-2')}>
           {entry
             ? (
               <>
@@ -362,17 +257,21 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
                     aria-hidden='true'
                   />
                 </button>
-                {entry.timestamp && <LogTimestamp timestamp={entry.timestamp} />}
-                {entry.severity && <span className={severityClass(entry.severity)}>{entry.severity}{' '}</span>}
-                {preview.map(({ key, label, value }) => (
-                  <Fragment key={key}>
-                    <span
-                      className='log-badge bg-(--live)/20'
-                      title={label}
-                    >{value}</span>
+                {entry.timestamp && (
+                  <>
+                    <LogTimestamp
+                      timestamp={entry.timestamp}
+                      showDate={showDate}
+                    />
                     {' '}
-                  </Fragment>
-                ))}
+                  </>
+                )}
+                {entry.severity && <span className={severityClass(entry.severity)}><LogSearchText text={entry.severity} />{' '}</span>}
+                <LogSummaryBadges
+                  preview={preview}
+                  menu={summaryMenu}
+                />
+                {entry.trace && <LogTraceBadge trace={entry.trace} />}
                 {entry.httpRequest
                   ? <HttpRequestSummary request={entry.httpRequest} />
                   : <LogText text={entry.message} />}
@@ -391,6 +290,7 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         details={details}
         summaryFields={summaryFields}
         onChangeFields={changeFields}
+        onFilterValue={onFilterValue}
       />}
     </div>
   )

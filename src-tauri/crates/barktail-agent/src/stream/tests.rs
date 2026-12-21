@@ -21,11 +21,8 @@ fn responses(bytes: &[u8]) -> impl Iterator<Item = (usize, Frame)> + '_ {
 #[test]
 fn counts_status_and_escaped_lines_against_the_update_target() {
     let files = file_names(640);
-    let line = Line {
-        position: Default::default(),
-        source: files[0].clone(),
-        text: format!("{}\\\"\n🐕", "\u{1}".repeat(16 * 1024 - 10)),
-    };
+    let source = files[0].clone();
+    let text = format!("{}\\\"\n🐕", "\u{1}".repeat(16 * 1024 - 10));
     let status = Status::Watching {
         files,
         warning: None,
@@ -36,8 +33,9 @@ fn counts_status_and_escaped_lines_against_the_update_target() {
         Some(&status),
         vec![Line {
             position: Default::default(),
-            source: line.source.clone(),
-            text: line.text.clone(),
+            source: source.clone(),
+            text: text.clone(),
+            live: Some(false),
         }],
     )
     .unwrap();
@@ -63,8 +61,9 @@ fn counts_status_and_escaped_lines_against_the_update_target() {
     assert!(size <= UPDATE_TARGET_BYTES);
     assert!(status.is_none());
     assert_eq!(lines.len(), 1);
-    assert_eq!(lines[0].source, line.source);
-    assert_eq!(lines[0].text, line.text);
+    assert_eq!(lines[0].source, source);
+    assert_eq!(lines[0].text, text);
+    assert_eq!(lines[0].live, Some(false));
     assert!(frames.next().is_none());
 }
 
@@ -86,6 +85,7 @@ fn shortens_oversized_file_lists_and_keeps_streaming_omitted_files() {
             position: Default::default(),
             source: source.clone(),
             text: "an initial line".into(),
+            live: Some(false),
         }],
     )
     .unwrap();
@@ -96,6 +96,7 @@ fn shortens_oversized_file_lists_and_keeps_streaming_omitted_files() {
             position: Default::default(),
             source: source.clone(),
             text: "an appended line".into(),
+            live: Some(true),
         }],
     )
     .unwrap();
@@ -125,7 +126,7 @@ fn shortens_oversized_file_lists_and_keeps_streaming_omitted_files() {
     assert!(displayed_warning.contains(warning.as_deref().unwrap()));
     assert!(displayed_warning.contains(FILE_LIST_WARNING));
 
-    for text in ["an initial line", "an appended line"] {
+    for (text, live) in [("an initial line", false), ("an appended line", true)] {
         let (_, Frame::Update { status, lines }) = frames.next().unwrap() else {
             panic!("expected a continuation update");
         };
@@ -133,6 +134,7 @@ fn shortens_oversized_file_lists_and_keeps_streaming_omitted_files() {
         assert_eq!(lines.len(), 1);
         assert_eq!(&lines[0].source, source);
         assert_eq!(lines[0].text, text);
+        assert_eq!(lines[0].live, Some(live));
     }
     assert!(frames.next().is_none());
 }

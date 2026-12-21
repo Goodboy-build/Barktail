@@ -16,11 +16,12 @@ function renderDialog(defaults: ViewerDefaults, error = '') {
   }))
 }
 
-test('opens with the saved filename display and independent follow and wrap settings', () => {
+test('opens with the saved filename display and independent follow, wrap, and timeline settings', () => {
   const html = renderDialog({
     sourceDisplay: 'icon',
     follow: false,
-    wrapLines: true
+    wrapLines: true,
+    showTimeline: true
   })
 
   const radios = html.match(/<input [^>]*type="radio"[^>]*>/g) ?? []
@@ -29,6 +30,7 @@ test('opens with the saved filename display and independent follow and wrap sett
   expect(radios.filter((radio) => radio.includes('checked'))).toEqual([expect.stringContaining('value="icon"')])
   expect(checkboxes.find((box) => box.includes('aria-label="Follow latest"'))).toContain('aria-checked="false"')
   expect(checkboxes.find((box) => box.includes('aria-label="Wrap lines"'))).toContain('aria-checked="true"')
+  expect(checkboxes.find((box) => box.includes('aria-label="Show timeline"'))).toContain('aria-checked="true"')
   expect(html).toMatch(/<button[^>]*disabled[^>]*>Save settings/)
 })
 
@@ -36,7 +38,8 @@ test('announces a save error inside the dialog', () => {
   const html = renderDialog({
     sourceDisplay: 'hidden',
     follow: true,
-    wrapLines: false
+    wrapLines: false,
+    showTimeline: false
   }, 'Could not save Barktail settings')
 
   expect(html).toContain('role="alert">Could not save Barktail settings')

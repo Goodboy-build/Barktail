@@ -21,6 +21,7 @@ const commonDir = '/demo/.git'
 const terminalDefaults: ViewerDefaults = {
   follow: true,
   wrapLines: true,
+  showTimeline: false,
   sourceDisplay: 'text'
 }
 
@@ -32,6 +33,7 @@ function checkout(root: string, directory = 'tmp/logs'): Worktree {
     viewer: {
       follow: true,
       wrapLines: true,
+      showTimeline: false,
       sourceDisplay: 'text',
       selectedFiles: null,
       disabledFiles: []
@@ -155,6 +157,74 @@ test('buffers early batches, ignores replaced channels and only notifies the aff
   await readers.stop('a')
   channels.get('a')!(batch('after close'))
   expect(current.getSnapshot().lines).toEqual([])
+})
+
+test.each([
+  ['an empty file', batch()],
+  ['a missing directory', {
+    status: { kind: 'waitingForDirectory' },
+    lines: []
+  }]
+] satisfies [string, TailUpdate][])('timestamps the first live line after %s', async (_label, initial) => {
+  const readers = createLogReaders()
+  const pending = deferred<Worktree>()
+  invoke.mockReturnValueOnce(pending.promise)
+  const starting = readers.start('a', '/one')
+  const receive: Receive = invoke.mock.calls[0][1].onUpdate.onmessage
+
+  receive(initial)
+  const arrival = 1_700_000_000_000
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(arrival)
+  const update = batch('first live line')
+  receive({
+    ...update,
+    lines: update.lines.map((line) => ({
+      ...line,
+      live: true
+    }))
+  })
+
+  clock.mockRestore()
+
+  pending.resolve(checkout('/one'))
+  await starting
+  expect(readers.getSnapshot().a!.feed.getSnapshot().lines[0].observedAt).toBe(arrival)
+})
+
+test('uses line provenance for observation times in a mixed batch', async () => {
+  const readers = createLogReaders()
+  await readers.start('a', '/one')
+  const receive = channels.get('a')!
+  const arrival = 1_700_000_000_000
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(arrival)
+  const first = batch('startup preview')
+  const mixed = batch('deferred preview', 'appended line')
+  receive({
+    ...first,
+    lines: first.lines.map((line) => ({
+      ...line,
+      live: false
+    }))
+  })
+
+  receive({
+    ...mixed,
+    lines: mixed.lines.map((line, index) => ({
+      ...line,
+      live: index === 1
+    }))
+  })
+
+  receive(batch('line from an older agent'))
+  clock.mockRestore()
+
+  const { lines } = readers.getSnapshot().a!.feed.getSnapshot()
+  expect(lines.map(({ text, observedAt }) => [text, observedAt])).toEqual([
+    ['startup preview', undefined],
+    ['deferred preview', undefined],
+    ['appended line', arrival],
+    ['line from an older agent', undefined]
+  ])
 })
 
 test('keeps bounded history across oversized updates', async () => {
@@ -733,6 +803,11 @@ test('directory restarts preserve pane controls and keep file selections local t
     display: 'icon'
   })
 
+  await panes.changeViewer(right, {
+    kind: 'toggle',
+    control: 'showTimeline'
+  })
+
   async function switchDirectory(next: string) {
     directory = next
     await panes.refreshDirectories(commonDir, '/one', {
@@ -749,12 +824,14 @@ test('directory restarts preserve pane controls and keep file selections local t
   expect(saved.panes.first?.viewer).toMatchObject({
     follow: false,
     wrapLines: true,
+    showTimeline: false,
     selectedFiles: ['other.log']
   })
 
   expect(saved.panes[right]?.viewer).toMatchObject({
     follow: true,
     wrapLines: false,
+    showTimeline: true,
     sourceDisplay: 'icon'
   })
 
@@ -765,6 +842,7 @@ test('directory restarts preserve pane controls and keep file selections local t
   await createWorkspacePanes(reopened).restore(workspace(saved))
   expect(reopened.getSnapshot().first?.worktree.viewer.follow).toBe(false)
   expect(reopened.getSnapshot()[right]?.worktree.viewer.sourceDisplay).toBe('icon')
+  expect(reopened.getSnapshot()[right]?.worktree.viewer.showTimeline).toBe(true)
 })
 
 test('reselecting a disconnected worktree preserves viewer controls in that pane', async () => {
@@ -1086,21 +1164,29 @@ test('restores a worktree beside Cloud splits with independent display settings'
 
   await panes.select('first', '/one')
   const local = readers.getSnapshot().first
+  const requestId = ['jsonPayload', 'requestId']
+  await panes.setSummaryField('first', requestId, true)
   await panes.splitCloud(source, 'side-by-side')
   const right = panes.getSnapshot().activePane
   await panes.splitCloud(source, 'stacked')
   const below = panes.getSnapshot().activePane
-  const requestId = ['jsonPayload', 'requestId']
-  await panes.setSummaryField(right, requestId, true)
   await panes.setCloudRange(right, 'month')
   await panes.setCloudViewer(right, {
     kind: 'wrapLines',
     enabled: false
   })
 
+  await panes.setCloudViewer(right, {
+    kind: 'showTimeline',
+    enabled: true
+  })
+
   expect(saved.cloudPanes?.[right]).toMatchObject({
     range: 'month',
-    viewer: { wrapLines: false }
+    viewer: {
+      wrapLines: false,
+      showTimeline: true
+    }
   })
 
   expect(saved.cloudPanes?.[below]).toEqual({
@@ -1108,7 +1194,7 @@ test('restores a worktree beside Cloud splits with independent display settings'
     viewer: terminalDefaults
   })
 
-  expect(saved.summaryFields).toEqual({ [right]: [requestId] })
+  expect(saved.summaryFields).toEqual({ first: [requestId] })
   expect(readers.getSnapshot().first).toBe(local)
   expect(readers.getSnapshot()[right]).toBeUndefined()
   expect(saved.panes).toMatchObject({
@@ -1130,7 +1216,7 @@ test('restores a worktree beside Cloud splits with independent display settings'
 
   await reopened.restore(input)
   expect(reopened.getSnapshot().cloudPanes).toEqual(saved.cloudPanes)
-  expect(reopened.getSnapshot().summaryFields).toEqual({ [right]: [requestId] })
+  expect(reopened.getSnapshot().summaryFields).toEqual({ first: [requestId] })
   expect(reopenedReaders.getSnapshot().first?.worktree.root).toBe('/one')
   await reopened.close(below)
   expect(saved.cloudPanes?.[below]).toBeUndefined()
@@ -1163,6 +1249,7 @@ test('uses saved Terminal defaults for Cloud panes without display settings and 
   initial.viewerDefaults = {
     follow: false,
     wrapLines: false,
+    showTimeline: true,
     sourceDisplay: 'icon'
   }
 
@@ -1171,6 +1258,7 @@ test('uses saved Terminal defaults for Cloud panes without display settings and 
 
   const newDefaults: ViewerDefaults = {
     ...initial.viewerDefaults,
+    showTimeline: false,
     sourceDisplay: 'hidden'
   }
 

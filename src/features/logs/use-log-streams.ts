@@ -42,14 +42,11 @@ function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { sta
 function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): ViewerSettings {
   switch (change.kind) {
     case 'follow':
-      return {
-        ...viewer,
-        follow: change.enabled
-      }
     case 'wrapLines':
+    case 'showTimeline':
       return {
         ...viewer,
-        wrapLines: change.enabled
+        [change.kind]: change.enabled
       }
     case 'sourceDisplay':
       return {
@@ -286,11 +283,13 @@ export function createLogReaders() {
       const accepted = selection ? update.lines.filter((line) => selection.has(line.source)) : update.lines
       const recent = accepted.slice(-HISTORY_LIMIT)
       const receivedAt = receivedLines ? performance.now() : undefined
+      const observedAt = Date.now()
       const animateFrom = recent.length - ANIMATED_LINES_PER_UPDATE
       const incoming = recent.map((line, index) => ({
         ...line,
         id: nextId++,
         receivedAt: index >= animateFrom ? receivedAt : undefined,
+        observedAt: line.live === true ? observedAt : undefined
       }))
 
       receivedLines ||= incoming.length > 0

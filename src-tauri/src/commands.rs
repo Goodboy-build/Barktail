@@ -1,8 +1,10 @@
 use crate::cloud_logging::projects::{
     self as cloud_projects,
-    history::{CloudLogCursor, CloudLogPage, CloudLogRange},
+    cache::{CachedCloudLogCursor, CachedCloudLogPage},
+    history::{CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange},
     stream::{CloudTailUpdate, CloudTails},
-    CloudLogTarget, CloudProjectError, CloudProjectLog,
+    timeline::CloudLogTimeline,
+    CloudLogTarget, CloudProjectError,
 };
 use crate::settings::{
     cloud_projects::{CloudLogView, CloudProject},
@@ -91,12 +93,10 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
 pub async fn add_cloud_project(
     project_id: String,
     settings: State<'_, SettingsStore>,
-) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+) -> Result<(), CloudProjectError> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        cloud_projects::connect(&store, &project_id, |id| {
-            cloud_projects::read_recent(id, None)
-        })
+        cloud_projects::connect(&store, &project_id, cloud_projects::check_access)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -107,13 +107,14 @@ pub async fn read_cloud_project(
     project_id: String,
     view_name: Option<String>,
     range: CloudLogRange,
+    interval: Option<CloudLogInterval>,
     before: Option<CloudLogCursor>,
     settings: State<'_, SettingsStore>,
 ) -> Result<CloudLogPage, CloudProjectError> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
-        cloud_projects::history::read(&store, &target, range, before.as_ref())
+        cloud_projects::history::read(&store, &target, range, interval, before.as_ref())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -124,12 +125,35 @@ pub async fn read_cached_cloud_logs(
     project_id: String,
     view_name: Option<String>,
     range: CloudLogRange,
+    interval: Option<CloudLogInterval>,
+    before: Option<CachedCloudLogCursor>,
     settings: State<'_, SettingsStore>,
-) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+) -> Result<CachedCloudLogPage, CloudProjectError> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
-        Ok(cloud_projects::history::cached(&store, &target, range))
+        cloud_projects::history::cached(&store, &target, range, interval, before.as_ref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn read_cloud_timeline(
+    project_id: String,
+    view_name: Option<String>,
+    range: CloudLogRange,
+    cached: bool,
+    settings: State<'_, SettingsStore>,
+) -> Result<Option<CloudLogTimeline>, CloudProjectError> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
+        if cached {
+            Ok(cloud_projects::timeline::cached(&store, &target, range))
+        } else {
+            cloud_projects::timeline::read(&store, &target, range).map(Some)
+        }
     })
     .await
     .map_err(|error| error.to_string())?
@@ -181,11 +205,7 @@ pub async fn remove_cloud_project(
 ) -> Result<(), String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        store.remove_cloud_project(&project_id)?;
-        if let Err(error) = cloud_projects::cache::remove_project(&store, &project_id) {
-            eprintln!("Could not remove cached Google Cloud logs ({error}).");
-        }
-        Ok(())
+        cloud_projects::cache::remove_project(&store, &project_id)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -230,6 +250,20 @@ pub async fn set_cloud_summary_field(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         store.set_cloud_summary_field(&project_id, view_name.as_deref(), path, enabled)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn toggle_cloud_trace_grouping(
+    project_id: String,
+    view_name: String,
+    settings: State<'_, SettingsStore>,
+) -> Result<bool, String> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        store.toggle_cloud_trace_grouping(&project_id, &view_name)
     })
     .await
     .map_err(|error| error.to_string())?

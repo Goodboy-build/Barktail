@@ -2,11 +2,12 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 
-import type { CloudLogSummary, SummaryFieldPath } from '../cloud-logging'
+import type { CloudLogSummary, SummaryFieldPath, SummaryFieldPreview } from '../cloud-logging'
 
+import { createDropdownMenuHandle } from '@/components/ui/dropdown-menu'
 import { createTooltipHandle } from '@/components/ui/tooltip'
 
-import { previewSummaryFields } from '../cloud-logging'
+import { formatLogFieldPath, previewSummaryFields } from '../cloud-logging'
 import { LogRow } from '../log-row'
 
 test('finds the same field across entries with different ordering and keeps numeric values exact', () => {
@@ -21,6 +22,15 @@ test('finds the same field across entries with different ordering and keeps nume
   ])
 
   expect(previewSummaryFields(second, paths).map(({ value }) => value)).toEqual(['2', 'true'])
+  expect(previewSummaryFields(second, paths).map(({ path }) => path)).toEqual([paths[0], paths[1]])
+})
+
+test('quotes digit-leading object keys and leaves array indexes unquoted', () => {
+  expect(formatLogFieldPath(['2fa'])).toBe('["2fa"]')
+  expect(formatLogFieldPath(['payload', '0'])).toBe('payload["0"]')
+  expect(formatLogFieldPath(['payload', 0])).toBe('payload[0]')
+  expect(formatLogFieldPath(['payload', '_$id0'])).toBe('payload._$id0')
+  expect(formatLogFieldPath(['payload', 'a"b\\c'])).toBe('payload["a\\"b\\\\c"]')
 })
 
 test('uses the last duplicate key like the JSON inspector and bounds long previews', () => {
@@ -33,7 +43,27 @@ test('uses the last duplicate key like the JSON inspector and bounds long previe
   expect(previewSummaryFields('{"message":', [['message']])).toEqual([])
 })
 
-function renderLog(text: string, cloudEntry: CloudLogSummary, paths: SummaryFieldPath[] = []) {
+test('keeps surrogate pairs together at the preview boundary and preserves the original JSON', () => {
+  const prefix = 'x'.repeat(158)
+  const json = '"' + prefix + '\\ud83e\\udeb5\\ntext"'
+  const splitJson = '"' + prefix + 'x\\ud83e\\udeb5\\ntext"'
+  const [complete, split] = previewSummaryFields(
+    '{"complete":' + json + ',"split":' + splitJson + '}',
+    [['complete'], ['split']]
+  )
+
+  expect(complete).toMatchObject({
+    value: prefix + '🪵…',
+    json
+  })
+
+  expect(split).toMatchObject({
+    value: prefix + 'x…',
+    json: splitJson
+  })
+})
+
+function renderLog(text: string, cloudEntry: CloudLogSummary, paths: SummaryFieldPath[] = [], traceChild = false) {
   return renderToStaticMarkup(createElement(LogRow, {
     line: {
       id: 1,
@@ -46,12 +76,15 @@ function renderLog(text: string, cloudEntry: CloudLogSummary, paths: SummaryFiel
     measure: vi.fn(),
     sourceDisplay: 'hidden',
     sourceTooltip: createTooltipHandle<string>(),
+    summaryMenu: createDropdownMenuHandle<SummaryFieldPreview>(),
+    traceChild,
     summaryFields: {
       paths,
       onChange: vi.fn()
     },
     onOpenDetails: vi.fn(),
-    onUpdateDetails: vi.fn()
+    onUpdateDetails: vi.fn(),
+    onFilterValue: vi.fn()
   }))
 }
 
@@ -67,7 +100,8 @@ test('shows value-only badges between the log level and the message', () => {
     timestamp: '2026-12-21T15:28:49.716Z'
   }, [['rejection', 'reason']])
 
-  expect(html).toMatch(/<time .+<\/time> <span class="level-warning">WARNING <\/span><span class="log-badge [^"]+" title="rejection.reason">graphql:csrf-blocked<\/span> Request blocked/)
+  expect(html).toMatch(/<time .+<\/time> <span class="level-warning">WARNING <\/span><button [^>]*title="rejection.reason"[^>]*>graphql:csrf-blocked<\/button> Request blocked/)
+  expect(html).toContain('aria-haspopup="menu"')
   expect(html).toContain('aria-label="Copy log line"')
 })
 
@@ -84,7 +118,7 @@ test('shows the method badge, status, user agent and URL after the selected valu
     }
   }, [['context', 'remoteIp'], ['request', 'attempt']])
 
-  expect(html).toMatch(/<\/time> <span class="level-error">ERROR <\/span><span class="log-badge [^"]+" title="context.remoteIp">192\.0\.2\.1<\/span> <span class="log-badge [^"]+" title="request.attempt">0<\/span> <span class="log-badge [^"]+">POST<\/span> <span class="text-\(--warning\)">403<\/span> <span class="text-muted-foreground">BarktailFixture\/1\.0 <\/span><a class="log-link" href="https:\/\/example\.test\/requests"/)
+  expect(html).toMatch(/<\/time> <span class="level-error">ERROR <\/span><button [^>]*title="context.remoteIp"[^>]*>192\.0\.2\.1<\/button> <button [^>]*title="request.attempt"[^>]*>0<\/button> <span class="log-badge [^"]+">POST<\/span> <span class="text-\(--warning\)">403<\/span> <span class="text-muted-foreground">BarktailFixture\/1\.0 <\/span><a class="log-link" href="https:\/\/example\.test\/requests"/)
   expect(html).not.toContain('POST https://example.test/requests')
 })
 
@@ -106,4 +140,15 @@ test('caps the user agent at 39 characters and enables its tooltip only when sho
   expect(long).toContain(prefix + '…')
   expect(long).toContain('data-slot="tooltip-trigger"')
   expect(long).not.toContain('🪵/1.0')
+})
+
+test('keeps the full request URL visible and clickable in an expanded trace row', () => {
+  const url = 'https://example.test/requests?format=json'
+  const html = renderLog('{}', {
+    message: '',
+    httpRequest: { url }
+  }, [], true)
+
+  expect(html).toContain(`href="${url}"`)
+  expect(html).toContain(`>${url}</a>`)
 })

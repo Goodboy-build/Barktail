@@ -1,8 +1,9 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { CloudLogPage, CloudProject, CloudProjectError, CloudProjectLog } from '@/lib/bindings'
+import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
+import type { CloudLogPage, CloudLogTimeline, CloudProject, CloudProjectError, CloudProjectLog } from '@/lib/bindings'
 
-import { createCloudWorkspace } from '../cloud-projects'
+import { cloudOlderLogSource, createCloudWorkspace } from '../cloud-projects'
 
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
@@ -42,6 +43,37 @@ const emptyPage: CloudLogPage = {
   older: null
 }
 
+const timelineStart = Date.parse('2026-12-14T09:00:00Z')
+const timelineEnd = Date.parse('2026-12-21T09:00:00Z')
+const counts: CloudLogTimeline = {
+  interval: {
+    start: timelineStart,
+    end: timelineEnd
+  },
+  timestamps: [timelineStart, timelineEnd - 60_000],
+  sampleRate: 0.1
+}
+
+const clickedInterval = {
+  start: timelineStart,
+  end: timelineStart + 60 * 60 * 1000
+}
+
+function timestampedLog(key: string, timestamp: string): CloudProjectLog {
+  return {
+    ...entry,
+    key,
+    text: JSON.stringify({
+      timestamp,
+      textPayload: entry.cloudEntry.message
+    }),
+    cloudEntry: {
+      ...entry.cloudEntry,
+      timestamp
+    }
+  }
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: unknown) => void
@@ -58,7 +90,239 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
-  invoke.mockReset().mockImplementation(async (command) => command === 'read_cloud_project' ? emptyPage : [])
+  vi.setSystemTime(new Date('2026-12-21T17:00:00Z'))
+  invoke.mockReset().mockImplementation(async (command) => {
+    return command === 'read_cloud_project' || command === 'read_cached_cloud_logs' ? emptyPage : []
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+test('preserves the live preview until a timeline interval is selected and scopes older pages to it', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  invoke.mockResolvedValueOnce({
+    entries: [entry],
+    older: null
+  })
+
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  const preview = selection().snapshot
+  const id = selection().id
+  cloud.tailUpdate(firstPane, id, { kind: 'streaming' })
+
+  invoke.mockClear()
+  invoke.mockResolvedValueOnce(counts).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.counts).toEqual(counts))
+  expect(selection().id).toBe(id)
+  expect(selection().snapshot).toBe(preview)
+  expect(selection().streaming).toBe(true)
+  expect(selection().timeline?.interval).toBeUndefined()
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual(['read_cloud_timeline', 'read_cloud_timeline'])
+  expect(invoke).toHaveBeenCalledWith('read_cloud_timeline', {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    cached: false
+  })
+
+  invoke.mockClear().mockResolvedValueOnce(counts)
+  cloud.refreshTimeline(firstPane)
+  await vi.waitFor(() => expect(selection().timeline?.loading).toBe(false))
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual(['read_cloud_timeline'])
+  expect(selection().id).toBe(id)
+  expect(selection().snapshot).toBe(preview)
+  expect(selection().streaming).toBe(true)
+
+  const older = {
+    timestamp: '2026-12-14T09:30:00Z',
+    count: 1
+  }
+
+  invoke.mockResolvedValueOnce({
+    entries: [entry],
+    older
+  }).mockResolvedValueOnce(emptyPage)
+
+  await cloud.loadInterval(firstPane, clickedInterval)
+  expect(selection().timeline?.interval).toEqual(clickedInterval)
+  expect(selection().snapshot?.entries).toMatchObject([entry])
+  expect(selection().mode).toBe('timeline')
+  expect(selection().streaming).toBe(false)
+  const args = {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    interval: clickedInterval
+  }
+
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', args)
+  await cloud.loadOlder(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
+    ...args,
+    before: older
+  })
+
+  cloud.setTimeline(firstPane, false)
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  expect(selection().timeline).toBeUndefined()
+  expect(invoke).toHaveBeenCalledWith('read_cloud_project', {
+    projectId,
+    viewName: errors.name,
+    range: 'week'
+  })
+})
+
+test('uses cached logs for the selected timeline interval while offline', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce({
+    entries: [entry],
+    older: null
+  })
+
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().snapshot?.entries).toMatchObject([entry]))
+  const preview = selection().snapshot
+
+  invoke.mockClear()
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce(counts)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection()?.timeline?.cached).toBe(true))
+  expect(selection()?.mode).toBe('offline')
+  expect(selection()?.snapshot).toBe(preview)
+  expect(invoke.mock.calls).toHaveLength(2)
+
+  const cachedCursor = {
+    timestamp: '2026-12-14T09:30:00Z',
+    key: entry.key
+  }
+
+  invoke.mockResolvedValueOnce({
+    entries: [entry],
+    older: cachedCursor
+  }).mockResolvedValueOnce(emptyPage)
+
+  await cloud.loadInterval(firstPane, clickedInterval)
+  expect(selection()?.cached).toBe(true)
+  expect(selection()?.snapshot?.entries).toMatchObject([entry])
+  const args = {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    interval: clickedInterval
+  }
+
+  expect(invoke).toHaveBeenLastCalledWith('read_cached_cloud_logs', args)
+  await cloud.loadOlder(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cached_cloud_logs', {
+    ...args,
+    before: cachedCursor
+  })
+})
+
+test('keeps older logs and their paging state when opening and closing the timeline', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const older = {
+    timestamp: '2026-12-14T09:30:00Z',
+    count: 1
+  }
+
+  invoke.mockResolvedValueOnce({
+    entries: [entry],
+    older
+  })
+
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().older).toEqual(older))
+  invoke.mockResolvedValueOnce({
+    entries: [{
+      ...entry,
+      key: 'an-older-error'
+    }],
+    older: null
+  })
+
+  await cloud.loadOlder(firstPane)
+  const { id, history, snapshot } = selection()
+  expect(history?.snapshot.entries).toHaveLength(2)
+
+  const pending = deferred<CloudLogTimeline>()
+  invoke.mockClear().mockReturnValueOnce(pending.promise).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  cloud.setTimeline(firstPane, false)
+  pending.resolve(counts)
+  await pending.promise
+
+  expect(selection()).toMatchObject({
+    id,
+    history,
+    snapshot,
+    mode: 'tail',
+    timeline: undefined
+  })
+
+  expect(selection().history).toBe(history)
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual(['read_cloud_timeline', 'read_cloud_timeline'])
+})
+
+test('ignores the unscoped preview when an interval is picked before it returns', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const pending = deferred<CloudLogPage>()
+  invoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(emptyPage)
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  invoke.mockResolvedValueOnce(counts).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().timeline?.counts).toEqual(counts))
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+    'read_cloud_project', 'read_cached_cloud_logs', 'read_cloud_timeline', 'read_cloud_timeline'
+  ])
+
+  await cloud.loadInterval(firstPane, clickedInterval)
+  const snapshot = selection().snapshot
+  pending.resolve({
+    entries: [entry],
+    older: null
+  })
+
+  await pending.promise
+
+  expect(selection().snapshot).toBe(snapshot)
+  expect(selection().mode).toBe('timeline')
+})
+
+test('ignores a failed interval read after the pane has returned to the live preview', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  invoke.mockResolvedValueOnce(counts).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.counts).toEqual(counts))
+
+  const interval = deferred<CloudLogPage>()
+  const preview = deferred<CloudLogPage>()
+  invoke.mockReturnValueOnce(interval.promise).mockReturnValueOnce(preview.promise)
+  const loading = cloud.loadInterval(firstPane, clickedInterval)
+  cloud.setTimeline(firstPane, false)
+  interval.reject(authFailure)
+  await loading
+
+  expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
+  expect(selection().timeline).toBeUndefined()
+  preview.resolve(emptyPage)
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
 })
 
 test('restores views before checking access and checks each project once during an in-flight pass', async () => {
@@ -118,6 +382,42 @@ test('keeps visible entries through an expired session and clears it on a succes
   expect(cloud.getSnapshot().selections.first?.snapshot).toBe(loaded)
   expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
   expect(cloud.getSnapshot().selections.first?.error).toBe('')
+})
+
+test('recovers the preview with the cached timeline still open after signing in', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [entry]
+  })
+
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection()).toMatchObject({
+    mode: 'offline',
+    cached: true,
+    snapshot: { entries: [entry] }
+  }))
+
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce(counts)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.cached).toBe(true))
+  const { id, snapshot, timeline } = selection()
+
+  invoke.mockClear()
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  expect(selection().id).toBe(id)
+  expect(selection().snapshot).toBe(snapshot)
+  expect(selection().timeline).toBe(timeline)
+  expect(selection().error).toBe('')
+  expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
+  expect(invoke.mock.calls).toEqual([['read_cloud_project', {
+    projectId,
+    viewName: errors.name,
+    range: 'week'
+  }]])
 })
 
 test('reports a malformed filter in its view and keeps project access online', async () => {
@@ -238,6 +538,91 @@ test('saves and edits a view verbatim and closes only its panes after removal', 
   expect(cloud.getSnapshot().selections.second?.viewName).toBeNull()
 })
 
+test('saves and removes summary fields on the exact Cloud view without sharing them with its siblings', async () => {
+  const cloud = createCloudWorkspace()
+  const trace = ['trace']
+  const request = ['jsonPayload', 'request.id']
+  cloud.restore([{
+    ...saved,
+    summaryFields: [trace]
+  }])
+
+  invoke.mockResolvedValueOnce([request])
+  await cloud.setSummaryField(projectId, errors.name, request, true)
+  expect(invoke).toHaveBeenCalledWith('set_cloud_summary_field', {
+    projectId,
+    viewName: errors.name,
+    path: request,
+    enabled: true
+  })
+
+  const project = () => cloud.getSnapshot().projects[0]
+  expect(project().summaryFields).toEqual([trace])
+  expect(project().views[0].summaryFields).toEqual([request])
+  expect(project().views[1].summaryFields).toBeUndefined()
+
+  invoke.mockResolvedValueOnce([])
+  await cloud.setSummaryField(projectId, errors.name, request, false)
+  expect(project().views[0].summaryFields).toBeUndefined()
+  expect(project().summaryFields).toEqual([trace])
+
+  invoke.mockResolvedValueOnce([])
+  await cloud.setSummaryField(projectId, null, trace, false)
+  expect(invoke).toHaveBeenLastCalledWith('set_cloud_summary_field', {
+    projectId,
+    viewName: null,
+    path: trace,
+    enabled: false
+  })
+
+  expect(project().summaryFields).toBeUndefined()
+})
+
+test('applies queued summary edits and view changes in order', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const path = ['jsonPayload', 'requestId']
+  const first = deferred<SummaryFieldPath[]>()
+  const renamed = {
+    ...errors,
+    name: 'Recent errors',
+    summaryFields: [path]
+  }
+
+  invoke.mockReturnValueOnce(first.promise).mockResolvedValueOnce(renamed)
+  const edit = cloud.setSummaryField(projectId, errors.name, path, true)
+  const rename = cloud.saveView(projectId, errors.name, renamed.name, errors.filter)
+  await Promise.resolve()
+  expect(invoke).toHaveBeenCalledTimes(1)
+  first.resolve([path])
+  await Promise.all([edit, rename])
+  expect(cloud.getSnapshot().projects[0].views).toEqual([renamed, saved.views[1]])
+})
+
+test('applies queued grouping toggles to the saved view while keeping its siblings independent', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const first = deferred<boolean>()
+  const second = deferred<boolean>()
+  invoke.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+
+  const enable = cloud.toggleTraceGrouping(projectId, errors.name)
+  const disable = cloud.toggleTraceGrouping(projectId, errors.name)
+  await Promise.resolve()
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('toggle_cloud_trace_grouping', {
+    projectId,
+    viewName: errors.name
+  })
+
+  first.resolve(true)
+  await enable
+  expect(cloud.getSnapshot().projects[0].views[0].groupByTrace).toBe(true)
+  second.resolve(false)
+  await disable
+  expect(cloud.getSnapshot().projects[0].views[0].groupByTrace).toBe(false)
+  expect(cloud.getSnapshot().projects[0].views[1]).toEqual(saved.views[1])
+})
+
 test('deduplicates an existing project and discards a late read after removal', async () => {
   const cloud = createCloudWorkspace()
   cloud.restore([saved])
@@ -263,7 +648,16 @@ test('opens cached Cloud logs even before the network responds and keeps them af
   const cloud = createCloudWorkspace()
   cloud.restore([saved])
   const pending = deferred<CloudLogPage>()
-  invoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce([entry])
+  const before = {
+    timestamp: null,
+    key: entry.key
+  }
+
+  invoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({
+    entries: [entry],
+    older: before
+  })
+
   cloud.select(firstPane, projectId, errors.name, 'day')
   await vi.waitFor(() => expect(cloud.getSnapshot().selections.first).toMatchObject({
     cached: true,
@@ -277,29 +671,232 @@ test('opens cached Cloud logs even before the network responds and keeps them af
     error: authFailure.message,
     snapshot: { entries: [entry] }
   }))
+
+  const older = {
+    ...entry,
+    key: 'older'
+  }
+
+  invoke.mockResolvedValueOnce({
+    entries: [older],
+    older: null
+  })
+
+  await cloud.loadOlder(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cached_cloud_logs', {
+    projectId,
+    viewName: errors.name,
+    range: 'day',
+    before
+  })
+
+  const workspace = cloud.getSnapshot()
+  expect(workspace.selections.first?.history?.snapshot.entries).toMatchObject([older, entry])
+  expect(cloudOlderLogSource(workspace.selections.first!, workspace.projects[0].connection)).toBeUndefined()
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+    'read_cloud_project', 'read_cached_cloud_logs', 'read_cached_cloud_logs'
+  ])
+})
+
+test('switches an in-flight older read to the cache when access expires', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const timestamp = '2026-12-21T12:00:00Z'
+  const newest = {
+    ...entry,
+    cloudEntry: {
+      ...entry.cloudEntry,
+      timestamp
+    }
+  }
+
+  const older = {
+    ...newest,
+    key: 'older'
+  }
+
+  const cursor = {
+    timestamp,
+    key: newest.key
+  }
+
+  const args = {
+    projectId,
+    viewName: null,
+    range: 'week'
+  }
+
+  invoke.mockResolvedValueOnce({
+    entries: [newest],
+    older: {
+      timestamp,
+      count: 1
+    }
+  })
+
+  cloud.select(firstPane, projectId, null, 'week')
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.mode).toBe('tail'))
+  invoke.mockRejectedValueOnce(authFailure)
+    .mockResolvedValueOnce({
+      entries: [newest],
+      older: cursor
+    })
+    .mockResolvedValueOnce({
+      entries: [older],
+      older: null
+    })
+
+  await cloud.loadOlder(firstPane)
+
+  const workspace = cloud.getSnapshot()
+  expect(workspace.projects[0].connection.kind).toBe('offline')
+  expect(workspace.selections.first?.history?.snapshot.entries).toMatchObject([older, newest])
+  expect(invoke.mock.calls.slice(-3)).toEqual([
+    ['read_cloud_project', {
+      ...args,
+      before: {
+        timestamp,
+        count: 1
+      }
+    }],
+    ['read_cached_cloud_logs', {
+      ...args,
+      before: {
+        timestamp,
+        key: null
+      }
+    }],
+    ['read_cached_cloud_logs', {
+      ...args,
+      before: cursor
+    }]
+  ])
+})
+
+test('keeps the project online when an earlier health check fails after an older page loads', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const recent = timestampedLog('recent', '2026-12-21T12:00:00Z')
+  const older = timestampedLog('older', '2026-12-21T11:00:00Z')
+  invoke.mockResolvedValueOnce({
+    entries: [recent],
+    older: {
+      timestamp: recent.cloudEntry.timestamp,
+      count: 1
+    }
+  })
+
+  cloud.select(firstPane, projectId, null, 'day')
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.mode).toBe('tail'))
+
+  const check = deferred<void>()
+  invoke.mockReturnValueOnce(check.promise).mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [older]
+  })
+
+  const checking = cloud.checkConnections()
+  await cloud.loadOlder(firstPane)
+  check.reject(authFailure)
+  await checking
+
+  const workspace = cloud.getSnapshot()
+  expect(workspace.projects[0].connection.kind).toBe('connected')
+  expect(workspace.selections.first?.history?.snapshot.entries).toMatchObject([older, recent])
+})
+
+test('keeps a newer access failure when an earlier older-page read succeeds', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const recent = timestampedLog('recent', '2026-12-21T12:00:00Z')
+  const older = timestampedLog('older', '2026-12-21T11:00:00Z')
+  invoke.mockResolvedValueOnce({
+    entries: [recent],
+    older: {
+      timestamp: recent.cloudEntry.timestamp,
+      count: 1
+    }
+  })
+
+  cloud.select(firstPane, projectId, null, 'day')
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.mode).toBe('tail'))
+
+  const page = deferred<CloudLogPage>()
+  invoke.mockReturnValueOnce(page.promise).mockRejectedValueOnce(authFailure)
+  const loading = cloud.loadOlder(firstPane)
+  await cloud.checkConnections()
+  page.resolve({
+    ...emptyPage,
+    entries: [older]
+  })
+
+  await loading
+  const workspace = cloud.getSnapshot()
+  expect(workspace.projects[0].connection.kind).toBe('offline')
+  expect(workspace.selections.first?.history?.snapshot.entries).toMatchObject([older, recent])
+})
+
+test('orders Cloud logs to the nanosecond and preserves equal timestamp order and raw JSON', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const first = timestampedLog('before-second', '2026-12-17T17:07:03.999999999Z')
+  const exact = timestampedLog('exact-second', '2026-12-17T17:07:04Z')
+  const sameSecond = timestampedLog('same-second', '2026-12-17T18:07:04.0000+01:00')
+  const nano = timestampedLog('nanosecond', '2026-12-17T17:07:04.000000001Z')
+  const micro = timestampedLog('microsecond', '2026-12-17T16:07:04.000001-01:00')
+  const sameMicro = timestampedLog('same-microsecond', '2026-12-17T17:07:04.000001000Z')
+  const end = timestampedLog('next-millisecond', '2026-12-17T17:07:04.001Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [sameSecond, end, micro, exact]
+  })
+
+  cloud.select(firstPane, projectId, null, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  cloud.tailUpdate(firstPane, selection().id, {
+    kind: 'entries',
+    entries: [nano, sameMicro, first]
+  })
+
+  expect(selection().snapshot?.entries).toMatchObject([first, sameSecond, exact, nano, micro, sameMicro, end])
+})
+
+test.each([
+  ['day', 1],
+  ['week', 7],
+  ['fortnight', 14],
+  ['month', 30]
+] as const)('discards delayed live entries outside the %s range', async (range, days) => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  cloud.select(firstPane, projectId, null, range)
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  const cutoff = Date.now() - days * 86_400_000
+  const boundary = timestampedLog('range-start', new Date(cutoff).toISOString())
+  const delayed = timestampedLog('delayed', new Date(cutoff - 1).toISOString().slice(0, -1) + '999999Z')
+  const unknown = timestampedLog('unknown', 'Invalid timestamp')
+  const previous = selection()
+  cloud.tailUpdate(firstPane, previous.id, {
+    kind: 'entries',
+    entries: [delayed]
+  })
+
+  expect(selection()).toBe(previous)
+  cloud.tailUpdate(firstPane, previous.id, {
+    kind: 'entries',
+    entries: [boundary, delayed, entry, unknown]
+  })
+
+  expect(selection().snapshot?.entries).toMatchObject([entry, unknown, boundary])
 })
 
 test('orders and deduplicates streamed entries, falls back to reads, and clears only visible history', async () => {
   const cloud = createCloudWorkspace()
   cloud.restore([saved])
-  const older = {
-    ...entry,
-    key: 'older',
-    cloudEntry: {
-      ...entry.cloudEntry,
-      timestamp: '2026-01-01T10:00:00Z'
-    }
-  }
-
-  const newer = {
-    ...entry,
-    key: 'newer',
-    cloudEntry: {
-      ...entry.cloudEntry,
-      timestamp: '2026-01-01T10:00:01Z'
-    }
-  }
-
+  const older = timestampedLog('older', '2026-12-21T10:00:00Z')
+  const newer = timestampedLog('newer', '2026-12-21T10:00:01Z')
   invoke.mockResolvedValueOnce({
     ...emptyPage,
     entries: [newer]
@@ -420,6 +1017,108 @@ test('loads older entries in the selected split while both live streams stay ind
   expect(cloud.getSnapshot().selections.second).toBe(second)
 })
 
+test('continues past cached pages while keeping the older read in progress', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  const recent = {
+    ...entry,
+    key: 'recent',
+    cloudEntry: {
+      ...entry.cloudEntry,
+      timestamp: '2026-12-21T12:00:00Z'
+    }
+  }
+
+  const cached = {
+    ...entry,
+    key: 'cached',
+    cloudEntry: {
+      ...entry.cloudEntry,
+      timestamp: '2026-12-21T11:00:00Z'
+    }
+  }
+
+  const older = {
+    ...entry,
+    key: 'older',
+    cloudEntry: {
+      ...entry.cloudEntry,
+      timestamp: '2026-12-20T11:00:00Z'
+    }
+  }
+
+  const before = {
+    timestamp: '2026-12-21T12:00:00Z',
+    count: 1
+  }
+
+  const next = {
+    timestamp: '2026-12-21T11:00:00Z',
+    count: 1
+  }
+
+  const firstPage = deferred<CloudLogPage>()
+  const secondPage = deferred<CloudLogPage>()
+  const check = deferred<void>()
+  invoke.mockImplementation(async (command, args) => {
+    if (command === 'read_cached_cloud_logs') {
+      return {
+        entries: [cached],
+        older: null
+      }
+    }
+
+    if (command === 'check_cloud_project') {
+      return check.promise
+    }
+
+    if (command !== 'read_cloud_project') {
+      return []
+    }
+
+    if (args.before?.timestamp === next.timestamp) {
+      return secondPage.promise
+    }
+
+    return args.before
+      ? firstPage.promise
+      : {
+        entries: [recent],
+        older: before
+      }
+  })
+
+  cloud.select(firstPane, projectId, null, 'week')
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.snapshot?.entries).toHaveLength(2))
+  const loading = cloud.loadOlder(firstPane)
+  const checking = cloud.checkConnections()
+  firstPage.resolve({
+    entries: [cached],
+    older: next
+  })
+
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('read_cloud_project', {
+    projectId,
+    viewName: null,
+    range: 'week',
+    before: next
+  }))
+
+  expect(cloud.getSnapshot().selections.first?.loadingOlder).toBe(true)
+  secondPage.resolve({
+    entries: [older],
+    older: null
+  })
+
+  await loading
+  check.reject(authFailure)
+  await checking
+  expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
+  const selection = cloud.getSnapshot().selections.first
+  expect(selection?.history?.snapshot.entries.map(({ key }) => key)).toEqual([older.key, cached.key, recent.key])
+  expect(selection?.loadingOlder).toBe(false)
+})
+
 test('discards older replies from a cleared pane or a replaced range', async () => {
   const cloud = createCloudWorkspace()
   cloud.restore([saved])
@@ -449,8 +1148,9 @@ test('discards older replies from a cleared pane or a replaced range', async () 
   const stale = cloud.loadOlder(firstPane)
   cloud.clear(firstPane)
   const current = cloud.loadOlder(firstPane)
-  first.resolve(emptyPage)
+  first.reject(authFailure)
   await stale
+  expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
   expect(cloud.getSnapshot().selections.first?.loadingOlder).toBe(true)
   expect(cloud.getSnapshot().selections.first?.history).toBeUndefined()
 

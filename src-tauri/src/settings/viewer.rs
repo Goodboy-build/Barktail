@@ -9,6 +9,7 @@ use std::{collections::BTreeSet, path::PathBuf};
 pub(crate) struct ViewerDefaults {
     pub(super) follow: bool,
     pub(super) wrap_lines: bool,
+    pub(super) show_timeline: bool,
     pub(super) source_display: LogSourceDisplay,
 }
 
@@ -17,6 +18,7 @@ impl Default for ViewerDefaults {
         Self {
             follow: true,
             wrap_lines: true,
+            show_timeline: false,
             source_display: LogSourceDisplay::default(),
         }
     }
@@ -32,6 +34,8 @@ pub(super) struct ViewerOverrides {
     #[serde(skip_serializing_if = "Option::is_none")]
     wrap_lines: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    show_timeline: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     source_display: Option<LogSourceDisplay>,
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_files: Option<BTreeSet<String>>,
@@ -45,6 +49,7 @@ impl ViewerOverrides {
         ViewerSettings {
             follow: self.follow.unwrap_or(defaults.follow),
             wrap_lines: self.wrap_lines.unwrap_or(defaults.wrap_lines),
+            show_timeline: self.show_timeline.unwrap_or(defaults.show_timeline),
             source_display: self.source_display.unwrap_or(defaults.source_display),
             selected_files: self.selected_files,
             disabled_files: self.disabled_files,
@@ -59,6 +64,7 @@ impl ViewerOverrides {
 pub(crate) struct ViewerSettings {
     pub(super) follow: bool,
     pub(super) wrap_lines: bool,
+    pub(super) show_timeline: bool,
     pub(super) source_display: LogSourceDisplay,
     // None follows all files, including new ones. An empty set shows none.
     pub(super) selected_files: Option<BTreeSet<String>>,
@@ -98,6 +104,9 @@ pub(crate) enum ViewerChange {
         enabled: bool,
     },
     WrapLines {
+        enabled: bool,
+    },
+    ShowTimeline {
         enabled: bool,
     },
     SourceDisplay {
@@ -141,6 +150,7 @@ impl SettingsStore {
             match change {
                 ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
                 ViewerChange::WrapLines { enabled } => viewer.wrap_lines = Some(enabled),
+                ViewerChange::ShowTimeline { enabled } => viewer.show_timeline = Some(enabled),
                 ViewerChange::SourceDisplay { display } => viewer.source_display = Some(display),
                 ViewerChange::Files {
                     selected,

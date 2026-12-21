@@ -2,15 +2,19 @@ import { useState } from 'react'
 import { ChevronDown, Info, RefreshCw } from 'lucide-react'
 
 import type { LogSummaryFields } from './cloud-logging'
+import type { TraceGroupingControl } from './log-controls'
 import type { CloudConnection, CloudProjectSelection } from '@/features/projects/cloud-projects'
-import type { CloudLogRange, ViewerChange, ViewerDefaults } from '@/lib/bindings'
+import type { CloudLogInterval, CloudLogRange, ViewerChange, ViewerDefaults } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cloudOlderLogSource } from '@/features/projects/cloud-projects'
 import { cn } from '@/lib/utils'
 
 import { LogControls } from './log-controls'
+import { LogTimeline } from './log-timeline'
+import { parseLogTimestamp } from './log-timestamp'
 import { LogViewer } from './log-viewer'
 
 const rangeLabels = {
@@ -25,29 +29,48 @@ interface CloudProjectLogsProps {
   connection: CloudConnection
   busy: boolean
   filter?: string
+  traceGrouping?: TraceGroupingControl
   viewer: ViewerDefaults
-  clearShortcutEnabled: boolean
+  shortcutsEnabled: boolean
   summaryFields: LogSummaryFields
-  onRefresh: () => void
+  onRefreshLogs: () => void
+  onRefreshTimeline: () => void
   onChangeRange: (range: CloudLogRange) => void
   onChangeViewer: (change: Exclude<ViewerChange, { kind: 'files' }>) => void
   onClear: () => void
+  onLoadInterval: (interval: CloudLogInterval) => void
   onLoadOlder: () => void
   onReturnToLive: () => void
 }
 
-export function CloudProjectLogs({ selection, connection, busy, filter, viewer, clearShortcutEnabled, summaryFields, onRefresh, onChangeRange, onChangeViewer, onClear, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
-  const { projectId, viewName, range, loading, snapshot, mode, streaming, cached, liveMessage, history, loadingOlder, historyError } = selection
+export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeRange, onChangeViewer, onClear, onLoadInterval, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
+  const { projectId, viewName, range, loading, snapshot, mode, streaming, cached, liveMessage, history, loadingOlder, historyError, timeline } = selection
   const lines = history?.snapshot.entries ?? snapshot?.entries ?? []
   const [scrolledUp, setScrolledUp] = useState(false)
   const [followRequest, setFollowRequest] = useState(0)
-  const { follow, wrapLines, sourceDisplay } = viewer
+  const [viewedTime, setViewedTime] = useState<number | null>()
+  const { follow, wrapLines, showTimeline, sourceDisplay } = viewer
   const error = selection.error || (connection.kind === 'offline' ? connection.message : '')
-  const refreshLabel = error ? 'Retry Cloud logs' : 'Refresh Cloud logs'
+  const interval = timeline?.interval
+  const loadingInterval = timeline?.loadingInterval ?? false
+  const timelineError = timeline?.error
+  const refreshTimeline = showTimeline && (interval !== undefined || !error)
+  const refreshing = refreshTimeline ? timeline?.loading : loading
+  const refreshError = refreshTimeline ? timelineError : error
+  const refreshLabel = `${refreshError ? 'Retry' : 'Refresh'} ${refreshTimeline ? 'Cloud timeline' : 'Cloud logs'}`
+
   const paused = scrolledUp || history !== undefined
-  const canLoadOlder = mode !== 'offline' && Boolean(history ? history.older : selection.older)
+  const following = !interval && follow && !paused
+  const canLoadOlder = Boolean(cloudOlderLogSource(selection, connection))
+  const latestTime = parseLogTimestamp(lines.at(-1)?.cloudEntry.timestamp).milliseconds
+  const currentTime = viewedTime === undefined && Number.isFinite(latestTime) ? latestTime : viewedTime
+
   let emptyMessage: string | undefined
-  if (!error && !loading) {
+  if (interval) {
+    if (!loadingInterval && !historyError) {
+      emptyMessage = cached ? 'No cached entries in this interval.' : 'No matching entries in this interval.'
+    }
+  } else if (!error && !loading) {
     emptyMessage = viewName ? 'Waiting for entries that match this view.' : 'Waiting for Cloud logs.'
   }
 
@@ -57,7 +80,15 @@ export function CloudProjectLogs({ selection, connection, busy, filter, viewer, 
   }
 
   let status = 'Connecting to live tail…'
-  if (error) {
+  if (interval) {
+    if (loadingInterval) {
+      status = 'Loading interval logs…'
+    } else if (historyError && !snapshot) {
+      status = 'Interval logs unavailable'
+    } else {
+      status = cached ? 'Showing cached logs' : 'Viewing selected interval'
+    }
+  } else if (error) {
     status = lines.length ? 'Showing cached logs' : 'Cloud logs unavailable'
   } else if (loading && mode === 'pending') {
     status = cached ? 'Loading newer logs…' : 'Loading Cloud logs…'
@@ -129,16 +160,16 @@ export function CloudProjectLogs({ selection, connection, busy, filter, viewer, 
                 <Button
                   variant='ghost'
                   size='icon'
-                  disabled={loading || busy}
+                  disabled={refreshing || busy}
                   focusableWhenDisabled
                 />
               )}
               aria-label={refreshLabel}
               className='text-muted-foreground aria-disabled:opacity-50 @max-[14rem]/log-viewer:size-6'
-              onClick={onRefresh}
+              onClick={refreshTimeline ? onRefreshTimeline : onRefreshLogs}
             >
               <RefreshCw
-                className={cn(loading && 'motion-safe:animate-spin')}
+                className={cn(refreshing && 'motion-safe:animate-spin')}
                 aria-hidden='true'
               />
             </TooltipTrigger>
@@ -174,17 +205,23 @@ export function CloudProjectLogs({ selection, connection, busy, filter, viewer, 
             </DropdownMenuContent>
           </DropdownMenu>
           <LogControls
-            following={follow && !paused}
+            following={following}
             paused={paused}
             wrapLines={wrapLines}
+            showTimeline={showTimeline}
+            traceGrouping={traceGrouping}
             sourceDisplay={sourceDisplay}
             busy={busy}
             canClear={lines.length > 0}
-            clearShortcutEnabled={clearShortcutEnabled}
-            onFollow={toggleFollow}
+            clearShortcutEnabled={shortcutsEnabled}
+            onFollow={interval ? undefined : toggleFollow}
             onWrap={() => onChangeViewer({
               kind: 'wrapLines',
               enabled: !wrapLines
+            })}
+            onToggleTimeline={() => onChangeViewer({
+              kind: 'showTimeline',
+              enabled: !showTimeline
             })}
             onSourceDisplay={(display) => onChangeViewer({
               kind: 'sourceDisplay',
@@ -197,6 +234,20 @@ export function CloudProjectLogs({ selection, connection, busy, filter, viewer, 
           />
         </div>
       </div>
+      {showTimeline && timeline && (
+        <LogTimeline
+          source={{
+            counts: timeline.counts,
+            cached: timeline.cached,
+            loading: timeline.loading,
+            error: timelineError === error ? undefined : timelineError,
+            interval,
+            viewedTime: currentTime,
+            loadingInterval,
+            onLoadInterval
+          }}
+        />
+      )}
       {error && (
         <p
           className='notice m-2 max-h-32 overflow-auto whitespace-pre-line'
@@ -210,16 +261,20 @@ export function CloudProjectLogs({ selection, connection, busy, filter, viewer, 
         >{historyError}</p>
       )}
       <LogViewer
+        key={interval && `${interval.start}:${interval.end}`}
         lines={lines}
         retainedLines={snapshot?.entries}
-        following={follow && !paused}
+        following={following}
+        shortcutsEnabled={shortcutsEnabled}
         followRequest={followRequest}
         scrolledUp={scrolledUp}
         onScrolledUpChange={setScrolledUp}
+        onViewedTimeChange={showTimeline && !interval ? setViewedTime : undefined}
         olderAction={canLoadOlder
           ? {
             label: olderLabel,
             disabled: !!loadingOlder || busy,
+            loading: !!loadingOlder,
             onLoad: onLoadOlder
           }
           : undefined}
@@ -234,6 +289,8 @@ export function CloudProjectLogs({ selection, connection, busy, filter, viewer, 
         sourceDisplay={sourceDisplay}
         summaryFields={summaryFields}
         wrapLines={wrapLines}
+        showTimeline={false}
+        groupByTrace={traceGrouping?.enabled}
       />
     </section>
   )

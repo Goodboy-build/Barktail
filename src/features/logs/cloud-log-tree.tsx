@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { ChevronRight } from 'lucide-react'
 
 import type { ReactNode } from 'react'
@@ -22,6 +23,7 @@ interface CloudLogNodeProps extends Omit<CloudLogTreeProps, 'actions'> {
 }
 
 function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, path, fieldPath }: CloudLogNodeProps) {
+  const valueId = useId()
   const container = value.kind === 'array' || value.kind === 'object' ? value : null
   const hasChildren = Boolean(container?.value.length)
   const open = hasChildren && (depth === 0 || expansion.expandAll !== expansion.toggledFields.has(path))
@@ -65,12 +67,18 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
             <span className='text-muted-foreground'>{typeof field === 'string' ? JSON.stringify(field) : field}{': '}</span>
           )}
           <DropdownMenuTrigger
+            id={valueId}
             aria-label={container ? 'Value actions for ' + (field ?? 'entry') : undefined}
             className='log-value text-(--debug)'
             handle={menu}
             payload={{
               value,
               path: fieldPath
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              menu.open(valueId)
             }}
           >{label}</DropdownMenuTrigger>
         </div>

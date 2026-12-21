@@ -46,11 +46,13 @@ pnpm tauri dev
 - Open worktrees, Cloud projects, and saved Cloud views in the same split layout. Use the shared pane header and log controls for file names, follow, wrapping, and clearing. Keep each pane's stream running when another pane is added or moved.
 - Display logs oldest to newest. Stream Cloud logs when live tail is available, fall back to polling, and show cached history when offline.
 - Put the Cloud time range immediately to the left of the log controls. Offer the last 24 hours, 7 days, 14 days, and 30 days. Save the choice per pane and load older pages within that range.
-- Reveal the Cloud older-logs action as the first scrollable log row when the user reaches the top. Use Terminal defaults for new worktree and Cloud panes unless the source has saved display settings. Preserve open pane settings when the defaults change.
+- Reveal the Cloud older-logs action as the first scrollable log row when the user reaches the top. Skip pages already visible in the cache and bring new entries into view after a click when the user stays at the top.
+- Use Terminal defaults for new worktree and Cloud panes unless the source has saved display settings. Preserve open pane settings when the defaults change.
+- Put the timeline toggle in the shared log controls. Save it with the pane settings and render the timeline above the scrolling output. Plot loaded file entries for worktrees. For Cloud panes, request timestamps across the selected range using the saved filter and label estimates. On opening the chart, highlight the interval already in view and preserve the log contents, scroll position, and reader. Only switch the logs to a time interval when the user clicks its bar. Keep older pages within that interval.
 
 ## Structured log summaries
 
-- Save selected summary fields per pane. Put the field values in badges immediately after the log level. Show the field path on hover.
+- Save selected summary fields separately for each Cloud project’s unfiltered view and each named log view. Keep worktree summary fields per pane. Put field values in badges immediately after the log level, show the field path on hover, and let users remove a field from its badge’s context menu.
 - For HTTP summaries, use timestamp, level, selected field badges, colored method badge, status code, user agent, and URL in that order. Keep the full JSON available for inspection and copying.
 - Cap the user-agent preview at 39 characters and show the full value in a tooltip when shortened.
 

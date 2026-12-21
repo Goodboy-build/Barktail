@@ -52,11 +52,11 @@ interface LogPaneProps {
   atTop: boolean
   hasWorktrees: boolean
   hasMacTitleBar: boolean
-  clearShortcutEnabled: boolean
+  shortcutsEnabled: boolean
   paneDrag: ReturnType<typeof usePaneDrag>
 }
 
-export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, clearShortcutEnabled, paneDrag }: LogPaneProps) {
+export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, shortcutsEnabled, paneDrag }: LogPaneProps) {
   const { activePane, cloud, cloudPanes, layout, repositories, starting, streams } = workspace
   const split = layout.kind === 'split'
   const cloudSource = cloudPanes?.[pane]
@@ -85,7 +85,7 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
         pane={pane}
         source={cloudSource}
         project={cloudProject}
-        clearShortcutEnabled={clearShortcutEnabled && pane === activePane}
+        shortcutsEnabled={shortcutsEnabled && pane === activePane}
       />
     )
   } else if (stream && repository) {
@@ -94,7 +94,7 @@ export function LogPane({ workspace, pane, atTop, hasWorktrees, hasMacTitleBar, 
         key={JSON.stringify([stream.worktree.root, stream.worktree.logDirectory])}
         stream={stream}
         busy={starting}
-        clearShortcutEnabled={clearShortcutEnabled && pane === activePane}
+        shortcutsEnabled={shortcutsEnabled && pane === activePane}
         summaryFields={{
           paths: workspace.summaryFields?.[pane],
           onChange: (path, enabled) => workspace.setSummaryField(pane, path, enabled)

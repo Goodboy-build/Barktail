@@ -290,7 +290,7 @@ export function App() {
               <WorkspaceLayout
                 workspace={workspace}
                 hasMacTitleBar={hasMacTitleBar}
-                clearShortcutEnabled={workspaceVisible && !dialogOpen}
+                shortcutsEnabled={workspaceVisible && !dialogOpen}
               />
             </div>
           )

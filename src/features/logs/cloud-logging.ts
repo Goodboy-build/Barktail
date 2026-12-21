@@ -4,6 +4,8 @@ import type { CloudLogDetail, CloudLogPathSegment, CloudLogSummary, CloudLogValu
 
 export type { CloudLogDetail, CloudLogSummary, CloudLogValue } from '@/lib/bindings'
 
+const SUMMARY_PREVIEW_LENGTH = 160
+
 export type CloudLogInspection =
   | { detail: CloudLogDetail }
   | { error: string }
@@ -25,6 +27,18 @@ export interface LogSummaryFields {
   onChange: (path: SummaryFieldPath, enabled: boolean) => void
 }
 
+export interface LogFieldValue {
+  path: SummaryFieldPath
+  json: string
+}
+
+export interface SummaryFieldPreview extends LogFieldValue {
+  key: string
+  label: string
+  value: string
+  timestamp?: string
+}
+
 export interface CloudLogValueAction {
   path: SummaryFieldPath
   value: CloudLogValue
@@ -34,9 +48,9 @@ export function sameSummaryField(first: SummaryFieldPath, second: SummaryFieldPa
   return first.length === second.length && first.every((segment, index) => segment === second[index])
 }
 
-function fieldLabel(path: SummaryFieldPath) {
+export function formatLogFieldPath(path: SummaryFieldPath) {
   return path.map((segment, index) => {
-    if (typeof segment === 'number' || !/^[\w$]+$/.test(segment)) {
+    if (typeof segment === 'number' || !/^[A-Za-z_$][\w$]*$/.test(segment)) {
       return `[${JSON.stringify(segment)}]`
     }
 
@@ -44,7 +58,7 @@ function fieldLabel(path: SummaryFieldPath) {
   }).join('')
 }
 
-function findField(node: Node | undefined, path: SummaryFieldPath) {
+export function findLogField(node: Node | undefined, path: SummaryFieldPath) {
   for (const segment of path) {
     if (!node?.children) {
       return undefined
@@ -71,30 +85,38 @@ function findField(node: Node | undefined, path: SummaryFieldPath) {
   return node
 }
 
-export function previewSummaryFields(text: string, paths: SummaryFieldPath[]) {
-  const source = text.trim()
+export function parseLogJson(source: string) {
   const errors: ParseError[] = []
   const root = parseTree(source, errors, { disallowComments: true })
-  if (!root || errors.length) {
+  return errors.length ? undefined : root
+}
+
+export function previewSummaryFields(text: string, paths: SummaryFieldPath[]): SummaryFieldPreview[] {
+  const source = text.trim()
+  const root = parseLogJson(source)
+  if (!root) {
     return []
   }
 
   return paths.flatMap((path) => {
-    const node = path.length ? findField(root, path) : undefined
+    const node = path.length ? findLogField(root, path) : undefined
     if (!node) {
       return []
     }
 
     // Keep numbers as written while displaying strings without JSON quotes or escapes.
-    const raw = node.type === 'string' && typeof node.value === 'string'
-      ? node.value
-      : source.slice(node.offset, node.offset + node.length)
+    const json = source.slice(node.offset, node.offset + node.length)
+    const raw = node.type === 'string' && typeof node.value === 'string' ? node.value : json
 
-    const previewLength = Math.min(raw.length, 160)
+    // Back up one code unit when the preview limit falls inside a surrogate pair.
+    const boundaryCodePoint = raw.codePointAt(SUMMARY_PREVIEW_LENGTH - 1) ?? 0
+    const previewLength = boundaryCodePoint > 0xffff ? SUMMARY_PREVIEW_LENGTH - 1 : SUMMARY_PREVIEW_LENGTH
     const preview = raw.slice(0, previewLength).replace(/[\r\n\t]+/g, ' ')
     return [{
       key: JSON.stringify(path),
-      label: fieldLabel(path),
+      path,
+      json,
+      label: formatLogFieldPath(path),
       value: preview + (raw.length > previewLength ? '…' : '')
     }]
   })

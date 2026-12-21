@@ -1,6 +1,8 @@
-import { type CSSProperties, memo, type MouseEvent, type ReactNode, useState } from 'react'
+import { type CSSProperties, memo, type MouseEvent, type ReactNode, useContext, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import Anser from 'anser'
+
+import { LogSearchPattern } from './log-search-text'
 
 const levelPattern = /\b(?:FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b/i
 const webUrlPattern = /\bhttps?:\/\/[^\s<>"'\x60\\]+/gi
@@ -131,27 +133,41 @@ function LogLink({ href, children }: LogLinkProps) {
   )
 }
 
-function linkify(runs: TextRun[]) {
+export function plainLogText(text: string) {
+  return text.includes('\x1b') ? Anser.ansiToText(text, { hyperlinks: true }) : text
+}
+
+function linkify(runs: TextRun[], pattern: RegExp | undefined) {
   const plainText = runs.map((run) => run.content).join('')
+  const matches = pattern && plainText.matchAll(pattern)
+  let match = matches?.next().value
   let index = 0
   let runStart = 0
   let position = 0
 
-  function renderTo(end: number) {
-    const children: ReactNode[] = []
+  function appendText(end: number, children: ReactNode[]) {
     while (position < end) {
       const { content, style, className } = runs[index]
       const runEnd = runStart + content.length
-      const next = Math.min(end, runEnd)
+      const matchEnd = match ? match.index + match[0].length : end
+      const highlighted = match !== undefined && position >= match.index
+      const next = Math.min(end, runEnd, highlighted ? matchEnd : match?.index ?? end)
       if (position < next) {
         const segment = plainText.slice(position, next)
+        const node = highlighted
+          ? <mark
+            key={position}
+            className='log-search-match'
+          >{segment}</mark>
+          : segment
+
         children.push(style || className
           ? <span
             key={position}
             style={style}
             className={className}
-          >{segment}</span>
-          : segment)
+          >{node}</span>
+          : node)
       }
 
       position = next
@@ -159,21 +175,25 @@ function linkify(runs: TextRun[]) {
         index++
         runStart = runEnd
       }
-    }
 
-    return children
+      if (highlighted && position === matchEnd) {
+        match = matches?.next().value
+      }
+    }
   }
 
   const children: ReactNode[] = []
   for (const { start, end, href } of webLinks(plainText)) {
-    children.push(...renderTo(start))
+    appendText(start, children)
+    const linkText: ReactNode[] = []
+    appendText(end, linkText)
     children.push(<LogLink
       key={'link-' + start}
       href={href}
-    >{renderTo(end)}</LogLink>)
+    >{linkText}</LogLink>)
   }
 
-  children.push(...renderTo(plainText.length))
+  appendText(plainText.length, children)
   return children
 }
 
@@ -183,5 +203,6 @@ interface LogTextProps {
 }
 
 export const LogText = memo(function LogText({ text, highlightLevel = false }: LogTextProps) {
-  return linkify(textRuns(text, highlightLevel))
+  const pattern = useContext(LogSearchPattern)
+  return linkify(textRuns(text, highlightLevel), pattern)
 })

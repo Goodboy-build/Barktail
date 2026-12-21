@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { ExpandedLog } from '../log-row'
 
-import { atLogBottom, getLogHeaderScrollOffset, revealInspectedLogs } from '../log-reveal'
+import { atLogBottom, getLogHeaderScrollOffset, getLogMatchScrollOffset, revealInspectedLogs, viewedLogTime } from '../log-reveal'
 
 it('detects a small scroll away from the latest line and tolerates fractional offsets at the bottom', () => {
   const viewport = {
@@ -104,6 +104,43 @@ function bounds(top: number, bottom: number) {
     height: bottom - top,
   }
 }
+
+it('uses the visible part of a wrapped row when its timestamp is above the viewport', () => {
+  function timestamp(dateTime: string, top: number, bottom: number) {
+    return {
+      dateTime,
+      getBoundingClientRect: () => bounds(top, top + 20),
+      closest: () => ({ getBoundingClientRect: () => bounds(top, bottom) })
+    }
+  }
+
+  const viewed = '2026-12-21T11:00:00Z'
+  const output = {
+    scrollHeight: 450,
+    clientHeight: 200,
+    scrollTop: 50,
+    getBoundingClientRect: () => bounds(100, 300),
+    querySelectorAll: () => [
+      timestamp('2026-12-21T10:00:00Z', 20, 50),
+      timestamp(viewed, 50, 350),
+      timestamp('2026-12-21T12:00:00Z', 350, 382)
+    ]
+  } as unknown as HTMLElement
+
+  expect(viewedLogTime(output)).toBe(Date.parse(viewed))
+})
+
+it('reveals filename matches inside the column and shows the start of oversized matches', () => {
+  expect(getLogMatchScrollOffset({
+    left: 180,
+    right: 220
+  }, 100, 80)).toBe(40)
+
+  expect(getLogMatchScrollOffset({
+    left: 150,
+    right: 260
+  }, 100, 80)).toBe(50)
+})
 
 describe('getLogHeaderScrollOffset', () => {
   const viewport = bounds(100, 400)

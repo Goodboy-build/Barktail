@@ -494,12 +494,15 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     let store = SettingsStore::new(temp.path().to_owned());
     assert_eq!(
         serde_json::to_value(store.viewer_defaults().unwrap()).unwrap(),
-        serde_json::json!({"follow": true, "wrapLines": true, "sourceDisplay": "text"})
+        serde_json::json!({
+            "follow": true, "wrapLines": true, "showTimeline": false, "sourceDisplay": "text"
+        })
     );
 
     let defaults = ViewerDefaults {
         follow: false,
         wrap_lines: false,
+        show_timeline: true,
         source_display: LogSourceDisplay::Hidden,
     };
     store.save_viewer_defaults(defaults).unwrap();
@@ -513,6 +516,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     let (logs, viewer) = reopened.worktree_settings(&repo, &root).unwrap();
     assert!(!viewer.follow);
     assert!(!viewer.wrap_lines);
+    assert!(viewer.show_timeline);
     assert_eq!(viewer.source_display, LogSourceDisplay::Hidden);
     assert!(viewer.disabled_files.is_empty());
 
@@ -528,7 +532,18 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
         )
         .unwrap();
     reopened
-        .update_viewer(root.clone(), logs, ViewerChange::Follow { enabled: false })
+        .update_viewer(
+            root.clone(),
+            logs.clone(),
+            ViewerChange::Follow { enabled: false },
+        )
+        .unwrap();
+    reopened
+        .update_viewer(
+            root.clone(),
+            logs,
+            ViewerChange::ShowTimeline { enabled: true },
+        )
         .unwrap();
     reopened
         .save_viewer_defaults(ViewerDefaults::default())
@@ -537,6 +552,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
     assert!(!viewer.follow);
     assert!(viewer.wrap_lines);
+    assert!(viewer.show_timeline);
     assert_eq!(viewer.source_display, LogSourceDisplay::Text);
     assert_eq!(
         viewer.selected_files,
@@ -546,6 +562,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
         .worktree_settings(&repo, &temp.path().join("linked"))
         .unwrap();
     assert!(other.follow);
+    assert!(!other.show_timeline);
     assert!(other.selected_files.is_none());
     assert!(other.disabled_files.is_empty());
 }
@@ -577,6 +594,7 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
         .save_viewer_defaults(ViewerDefaults {
             follow: false,
             wrap_lines: true,
+            show_timeline: true,
             source_display: LogSourceDisplay::Hidden,
         })
         .unwrap();
@@ -584,6 +602,7 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
     let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
     assert!(viewer.follow);
     assert!(!viewer.wrap_lines);
+    assert!(viewer.show_timeline);
     assert_eq!(viewer.source_display, LogSourceDisplay::Icon);
     assert!(viewer.disabled_files.contains("api.log"));
     let view = store.workspace().unwrap().view.unwrap();
@@ -595,6 +614,7 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
         .unwrap();
     assert!(pane.follow);
     assert!(pane.wrap_lines);
+    assert!(!pane.show_timeline);
     assert_eq!(pane.source_display, LogSourceDisplay::Text);
 
     store.save_workspace_view(view).unwrap();

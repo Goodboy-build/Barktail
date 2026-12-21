@@ -24,6 +24,9 @@ pub(crate) struct CloudPaneSelection {
     pub(super) view_name: Option<String>,
     #[serde(default)]
     pub(super) range: CloudLogRange,
+    #[cfg_attr(test, ts(skip))]
+    #[serde(rename = "groupByTrace", skip_serializing)]
+    pub(super) legacy_group_by_trace: Option<bool>,
     #[cfg_attr(test, ts(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) viewer: Option<ViewerDefaults>,

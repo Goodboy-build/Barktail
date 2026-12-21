@@ -20,7 +20,7 @@ export type CloudLogSeverity = 'DEFAULT' | 'DEBUG' | 'INFO' | 'NOTICE' | 'WARNIN
 
 export type CloudHttpRequest = { method?: string, status?: number, userAgent?: string, url?: string }
 
-export type CloudLogSummary = { message: string, severity?: CloudLogSeverity, timestamp?: string, httpRequest?: CloudHttpRequest }
+export type CloudLogSummary = { message: string, severity?: CloudLogSeverity, timestamp?: string, trace?: string, httpRequest?: CloudHttpRequest }
 
 export type CloudLogDetail = { message: string, timestamp: string | null, logName: string | null, resource: string | null, trace: string | null, json: CloudLogValue }
 
@@ -28,15 +28,23 @@ export type CloudProjectLog = { key: string, source: string, text: string, cloud
 
 export type CloudProjectError = { 'kind': 'connection', message: string } | { 'kind': 'filter', message: string } | { 'kind': 'request', message: string }
 
+export type CachedCloudLogCursor = { timestamp: string | null, key: string | null }
+
+export type CachedCloudLogPage = { entries: Array<CloudProjectLog>, older: CachedCloudLogCursor | null }
+
 export type CloudLogRange = 'day' | 'week' | 'fortnight' | 'month'
+
+export type CloudLogInterval = { start: number, end: number }
 
 export type CloudLogCursor = { timestamp: string, count: number }
 
 export type CloudLogPage = { entries: Array<CloudProjectLog>, older: CloudLogCursor | null }
 
+export type CloudLogTimeline = { interval: CloudLogInterval, timestamps: Array<number>, sampleRate: number }
+
 export type CloudTailUpdate = { 'kind': 'streaming' } | { 'kind': 'entries', entries: Array<CloudProjectLog> } | { 'kind': 'finished', error: CloudProjectError }
 
-export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults }
+export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, groupByTrace?: boolean, viewer?: ViewerDefaults }
 
 export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, viewer?: ViewerDefaults }
 
@@ -44,7 +52,7 @@ export type LogPosition = { file: string, start: number, end: number, check: num
 
 export type HistoryRequest = { source: string, anchor: LogPosition | null, inclusive: boolean }
 
-export type StreamedLogLine = { source: string, text: string, position: LogPosition, cloudEntry?: CloudLogSummary }
+export type StreamedLogLine = { source: string, text: string, position: LogPosition, live?: boolean, cloudEntry?: CloudLogSummary }
 
 export type TailStatus = { 'kind': 'waitingForDirectory' } | { 'kind': 'watching', files: Array<string>, warning: string | null } | { 'kind': 'unavailable', message: string }
 
@@ -74,10 +82,10 @@ export type PaneLayout = { 'kind': 'pane', id: string } | { 'kind': 'split', id:
 
 export type WorkspaceView = { layout: PaneLayout, activePane: string, panes: { [key in string]: Selection | null }, summaryFields?: { [key in string]: Array<Array<CloudLogPathSegment>> }, cloudPanes?: { [key in string]: CloudPaneSelection } }
 
-export type ViewerDefaults = { follow: boolean, wrapLines: boolean, sourceDisplay: LogSourceDisplay }
+export type ViewerDefaults = { follow: boolean, wrapLines: boolean, showTimeline: boolean, sourceDisplay: LogSourceDisplay }
 
 export type LogSourceDisplay = 'text' | 'icon' | 'hidden'
 
-export type ViewerSettings = { follow: boolean, wrapLines: boolean, sourceDisplay: LogSourceDisplay, selectedFiles: Array<string> | null, disabledFiles: Array<string> }
+export type ViewerSettings = { follow: boolean, wrapLines: boolean, showTimeline: boolean, sourceDisplay: LogSourceDisplay, selectedFiles: Array<string> | null, disabledFiles: Array<string> }
 
-export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', selected: Array<string> | null, changed: Array<string> | null, available: Array<string> }
+export type ViewerChange = { 'kind': 'follow', enabled: boolean } | { 'kind': 'wrapLines', enabled: boolean } | { 'kind': 'showTimeline', enabled: boolean } | { 'kind': 'sourceDisplay', display: LogSourceDisplay } | { 'kind': 'files', selected: Array<string> | null, changed: Array<string> | null, available: Array<string> }

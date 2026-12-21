@@ -28,13 +28,17 @@ export function useCloudProjects(suspendRefresh: boolean) {
 export function useCloudSelection(workspace: ReturnType<typeof useCloudProjects>, pane: string, config: CloudPaneSelection) {
   const { getSnapshot, subscribe } = workspace
   const current = useSyncExternalStore(subscribe, () => getSnapshot().selections[pane])
-  return current?.projectId === config.projectId && current.viewName === config.viewName && current.range === config.range ? current : undefined
+  return current?.projectId === config.projectId && current.viewName === config.viewName && current.range === config.range
+    ? current
+    : undefined
 }
 
 export function useCloudTail(workspace: ReturnType<typeof useCloudProjects>, pane: string, config: CloudPaneSelection, filter?: string) {
-  const { select, close, refresh, tailUpdate } = workspace
+  const { select, close, refresh, setTimeline, tailUpdate } = workspace
   const { projectId, viewName, range } = config
+  const showTimeline = config.viewer?.showTimeline ?? false
   const selection = useCloudSelection(workspace, pane, config)
+  const selectionId = selection?.id
   const tailId = selection?.mode === 'tail' ? selection.id : undefined
   const polling = selection?.mode === 'poll'
   const operations = useRef(Promise.resolve())
@@ -45,6 +49,12 @@ export function useCloudTail(workspace: ReturnType<typeof useCloudProjects>, pan
     return () => close(pane)
     // Editing a saved query reopens the same source with the new filter.
   }, [close, filter, pane, projectId, range, select, viewName])
+
+  useEffect(() => {
+    if (selectionId !== undefined) {
+      setTimeline(pane, showTimeline)
+    }
+  }, [pane, selectionId, setTimeline, showTimeline])
 
   useEffect(() => {
     if (tailId === undefined || !projectId) {

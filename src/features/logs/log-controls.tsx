@@ -1,5 +1,5 @@
 import { useHotkeys } from 'react-hotkeys-hook'
-import { ArrowDownToLine, Eraser, TextWrap } from 'lucide-react'
+import { ArrowDownToLine, ChartNoAxesColumnIncreasing, Eraser, ListTree, TextWrap } from 'lucide-react'
 
 import type { LogSourceDisplay } from './log-types'
 
@@ -18,21 +18,29 @@ const clearLogsShortcut = navigator.userAgent.includes('Macintosh')
     keys: 'Control+K'
   }
 
+export interface TraceGroupingControl {
+  enabled: boolean
+  onToggle: () => void
+}
+
 interface LogControlsProps {
   following: boolean
   paused: boolean
   wrapLines: boolean
+  showTimeline: boolean
+  traceGrouping?: TraceGroupingControl
   sourceDisplay: LogSourceDisplay
   busy: boolean
   canClear: boolean
   clearShortcutEnabled: boolean
-  onFollow: () => void
+  onFollow?: () => void
   onWrap: () => void
+  onToggleTimeline: () => void
   onSourceDisplay: (display: LogSourceDisplay) => void
   onClear: () => void
 }
 
-export function LogControls({ following, paused, wrapLines, sourceDisplay, busy, canClear, clearShortcutEnabled, onFollow, onWrap, onSourceDisplay, onClear }: LogControlsProps) {
+export function LogControls({ following, paused, wrapLines, showTimeline, traceGrouping, sourceDisplay, busy, canClear, clearShortcutEnabled, onFollow, onWrap, onToggleTimeline, onSourceDisplay, onClear }: LogControlsProps) {
   useHotkeys('mod+k', onClear, {
     enabled: clearShortcutEnabled && canClear,
     enableOnFormTags: true,
@@ -41,13 +49,14 @@ export function LogControls({ following, paused, wrapLines, sourceDisplay, busy,
     useKey: true
   })
 
+  const followTooltip = onFollow ? undefined : 'Hide timeline to follow live logs'
   const controls = [
     {
       label: 'Follow latest',
-      tooltip: paused ? 'Scroll to latest and follow' : undefined,
+      tooltip: followTooltip ?? (paused ? 'Scroll to latest and follow' : undefined),
       Icon: ArrowDownToLine,
       pressed: following,
-      disabled: busy,
+      disabled: busy || !onFollow,
       activate: onFollow
     },
     {
@@ -57,6 +66,23 @@ export function LogControls({ following, paused, wrapLines, sourceDisplay, busy,
       disabled: busy,
       activate: onWrap
     },
+    {
+      label: 'Timeline',
+      tooltip: showTimeline ? 'Hide timeline' : 'Show timeline',
+      Icon: ChartNoAxesColumnIncreasing,
+      pressed: showTimeline,
+      disabled: busy,
+      activate: onToggleTimeline
+    },
+    ...(traceGrouping
+      ? [{
+        label: 'Group by trace',
+        Icon: ListTree,
+        pressed: traceGrouping.enabled,
+        disabled: busy,
+        activate: traceGrouping.onToggle
+      }]
+      : []),
     {
       label: 'Clear logs',
       Icon: Eraser,
@@ -68,7 +94,7 @@ export function LogControls({ following, paused, wrapLines, sourceDisplay, busy,
 
   return (
     <div
-      className='ml-auto flex items-center gap-1 @max-[14rem]/log-viewer:[&>button]:size-6'
+      className='ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 @max-[14rem]/log-viewer:[&>button]:size-6'
       role='group'
       aria-label='Log controls'
     >

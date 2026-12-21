@@ -173,31 +173,26 @@ export function useWorkspace(suspendRefresh: boolean) {
     const project = cloud.getSnapshot().projects.find((entry) => entry.projectId === projectId)
     const settings = viewName === null ? project : project?.views.find((view) => view.name === viewName)
     if (settings) {
-      const source: CloudPaneSelection = {
+      return {
         projectId,
         viewName,
         range: 'day',
         viewer: settings.viewer
-      }
-
-      return {
-        source,
-        fields: settings.summaryFields
-      }
+      } satisfies CloudPaneSelection
     }
   }
 
   async function selectCloud(projectId: string, viewName: string | null) {
-    const target = cloudSource(projectId, viewName)
-    if (target) {
-      await panes.selectCloud(panes.getSnapshot().activePane, target.source, target.fields)
+    const source = cloudSource(projectId, viewName)
+    if (source) {
+      await panes.selectCloud(panes.getSnapshot().activePane, source)
     }
   }
 
   function openCloudSplit(projectId: string, viewName: string | null, direction: SplitLayout) {
-    const target = cloudSource(projectId, viewName)
-    if (target) {
-      void runAction(() => panes.splitCloud(target.source, direction, target.fields))
+    const source = cloudSource(projectId, viewName)
+    if (source) {
+      void runAction(() => panes.splitCloud(source, direction))
     }
   }
 
@@ -346,6 +341,8 @@ export function useWorkspace(suspendRefresh: boolean) {
     selectCloud,
     selectWorktree,
     setCloudRange: (id: LogPaneId, range: CloudLogRange) => void runAction(() => panes.setCloudRange(id, range)),
+    setCloudSummaryField: (projectId: string, viewName: string | null, path: SummaryFieldPath, enabled: boolean) => void runAction(() => cloud.setSummaryField(projectId, viewName, path, enabled)),
+    toggleCloudTraceGrouping: (projectId: string, viewName: string) => void runAction(() => cloud.toggleTraceGrouping(projectId, viewName)),
     setCloudViewer: (id: LogPaneId, change: Exclude<ViewerChange, { kind: 'files' }>) => void runAction(() => panes.setCloudViewer(id, change)),
     setSummaryField: (id: LogPaneId, path: SummaryFieldPath, enabled: boolean) => void runAction(() => panes.setSummaryField(id, path, enabled)),
     refreshDirectories: panes.refreshDirectories,

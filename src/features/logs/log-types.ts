@@ -11,12 +11,13 @@ export type FileAction = (
 
 export type ViewerAction =
   | Exclude<ViewerChange, { kind: 'files' }>
-  | { kind: 'toggle', control: 'follow' | 'wrapLines' }
+  | { kind: 'toggle', control: 'follow' | 'wrapLines' | 'showTimeline' }
   | FileAction
 
 export type LogEntry = Omit<StreamedLogLine, 'position'> & {
   id: number
   receivedAt?: number
+  observedAt?: number
 }
 
 export type LogLine = LogEntry & Pick<StreamedLogLine, 'position'>

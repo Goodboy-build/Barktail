@@ -28,6 +28,8 @@ pub(crate) struct CloudLogSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     timestamp: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    trace: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     http_request: Option<CloudHttpRequest>,
 }
 
@@ -186,6 +188,10 @@ impl CloudLog {
             .or_else(|| text(&self.record["receiveTimestamp"]))
     }
 
+    fn trace(&self) -> Option<&str> {
+        text(&self.record["trace"]).or_else(|| text(&self.record["logging.googleapis.com/trace"]))
+    }
+
     fn summary(&self) -> CloudLogSummary {
         let message = self.message();
         let preview = message.trim().lines().next().unwrap_or_default();
@@ -193,6 +199,7 @@ impl CloudLog {
             message: preview.to_owned(),
             severity: self.severity,
             timestamp: self.timestamp().map(str::to_owned),
+            trace: self.trace().map(str::to_owned),
             http_request: CloudHttpRequest::parse(&self.record["httpRequest"]),
         }
     }
@@ -210,9 +217,7 @@ pub fn inspect(line: &str) -> Result<CloudLogDetails, String> {
         timestamp: entry.timestamp().map(str::to_owned),
         log_name: text(&record["logName"]).map(str::to_owned),
         resource: text(&record["resource"]["type"]).map(str::to_owned),
-        trace: text(&record["trace"])
-            .or_else(|| text(&record["logging.googleapis.com/trace"]))
-            .map(str::to_owned),
+        trace: entry.trace().map(str::to_owned),
         json: entry.record.into(),
     })
 }

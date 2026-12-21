@@ -36,6 +36,7 @@ struct SettingsFile {
     projects: Vec<SavedProject>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     cloud_projects: Vec<cloud_projects::CloudProject>,
+    cloud_summary_fields_migrated: bool,
     selection: Option<Selection>,
     #[serde(deserialize_with = "deserialize_workspace_view")]
     view: Option<WorkspaceView>,
@@ -159,6 +160,10 @@ impl SettingsStore {
         self.directory.join("cloud-logs")
     }
 
+    pub(crate) fn cloud_timeline_cache(&self) -> PathBuf {
+        self.directory.join("cloud-timelines")
+    }
+
     pub fn new(directory: PathBuf) -> Self {
         Self {
             directory,
@@ -172,18 +177,19 @@ impl SettingsStore {
     }
 
     fn load(&self) -> Result<SettingsFile, String> {
-        if let Some(settings) = self.read_config(CONFIG_NAME)? {
-            return Ok(settings);
-        }
-
-        if let Some(previous_directory) = &self.previous_directory {
+        let mut saved = self.read_config(CONFIG_NAME)?;
+        if let (None, Some(previous_directory)) = (&saved, &self.previous_directory) {
             self.migrate(previous_directory)?;
-            if let Some(settings) = self.read_config(CONFIG_NAME)? {
-                return Ok(settings);
-            }
+            saved = self.read_config(CONFIG_NAME)?;
         }
 
-        Ok(self.load_legacy_config()?.unwrap_or_default())
+        let mut settings = match saved {
+            Some(settings) => settings,
+            None => self.load_legacy_config()?.unwrap_or_default(),
+        };
+        settings.migrate_cloud_summary_fields();
+        settings.migrate_cloud_trace_grouping();
+        Ok(settings)
     }
 
     fn read_config(&self, name: &str) -> Result<Option<SettingsFile>, String> {

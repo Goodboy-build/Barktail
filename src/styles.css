@@ -87,7 +87,7 @@
     background: var(--scrollbar-thumb) padding-box;
   }
 
-  :where(.log-viewport, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+  :where(.viewer, .log-viewport, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
     @apply motion-safe:transition-[--scrollbar-thumb];
     /* Nested scroll areas reveal their own thumbs independently. */
     --scrollbar-thumb: transparent;
@@ -194,7 +194,8 @@
   }
 
   .log-viewport {
-    @apply flex-1 overflow-auto outline-none;
+    /* Keep log rows usable when the controls and chart fill a short pane. */
+    @apply min-h-16 flex-1 overflow-auto outline-none;
     container-name: logs;
     container-type: size;
     overflow-anchor: none;
@@ -229,6 +230,10 @@
     @apply truncate text-muted-foreground;
   }
 
+  [data-current-search-match] .log-source:has(.log-search-match) {
+    @apply text-clip;
+  }
+
   .log-message {
     @apply whitespace-pre-wrap;
     overflow-wrap: anywhere;
@@ -256,6 +261,14 @@
 
   .log-link {
     @apply rounded-sm text-(--debug) underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring;
+  }
+
+  .log-search-match {
+    @apply bg-[#ffe29e] text-frame underline;
+  }
+
+  [data-current-search-match] .log-search-match {
+    @apply bg-gold decoration-2;
   }
 
   .log-copy {

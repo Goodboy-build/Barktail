@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, FileText, TextWrap } from 'lucide-react'
+import { ArrowDownToLine, ChartNoAxesColumnIncreasing, FileText, TextWrap } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -25,6 +25,12 @@ const toggles = [
     Icon: TextWrap,
     label: 'Wrap lines',
     description: 'Fit long lines to the width of the pane.'
+  },
+  {
+    key: 'showTimeline',
+    Icon: ChartNoAxesColumnIncreasing,
+    label: 'Show timeline',
+    description: 'Show log activity over time above the output.'
   },
 ] as const
 

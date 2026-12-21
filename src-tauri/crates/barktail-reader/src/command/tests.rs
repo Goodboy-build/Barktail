@@ -54,6 +54,20 @@ fn reads_output_larger_than_a_pipe_buffer() {
 }
 
 #[test]
+fn sends_input_larger_than_a_pipe_buffer_while_reading_output() {
+    let input = vec![b'x'; 200_000];
+    let output = run_with_input(
+        Command::new("/bin/cat"),
+        &input,
+        Duration::from_secs(2),
+        input.len(),
+    )
+    .unwrap();
+    assert!(output.status.success());
+    assert_eq!(output.stdout, input);
+}
+
+#[test]
 fn limits_stdout_and_stderr_together() {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", "printf 12345 && printf 67890 >&2"]);
@@ -77,4 +91,42 @@ fn delivers_stream_output_while_running_and_stops_on_cancellation() {
     .unwrap();
     assert!(status.is_none());
     assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn finishes_streaming_when_a_descendant_inherits_the_pipes() {
+    let fixture = tempdir().unwrap();
+    let survived = fixture.path().join("descendant-survived");
+    let (_stop, cancelled) = std::sync::mpsc::channel();
+    let mut command = Command::new("/bin/sh");
+    command
+        .args([
+            "-c",
+            r#"(sleep 2; touch "$1") & head -c 100000 /dev/zero; printf 'diagnostic' >&2; exit 7"#,
+            "barktail-test",
+        ])
+        .arg(&survived);
+
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let status = stream_command(command, &cancelled, |output| {
+        match output {
+            CommandOutput::Stdout(bytes) => stdout.extend_from_slice(bytes),
+            CommandOutput::Stderr(bytes) => stderr.extend_from_slice(bytes),
+            CommandOutput::Tick => {}
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert!(
+        !survived.exists(),
+        "stream waited for the descendant to exit"
+    );
+    assert_eq!(status.unwrap().code(), Some(7));
+    assert_eq!(stdout, vec![0; 100_000]);
+    assert_eq!(stderr, b"diagnostic");
+
+    // The descendant must be stopped even though it never writes to the stream.
+    thread::sleep(Duration::from_secs(2));
+    assert!(!survived.exists());
 }

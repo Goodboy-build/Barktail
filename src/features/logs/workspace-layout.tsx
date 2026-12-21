@@ -12,7 +12,7 @@ import { usePaneDrag } from './use-pane-drag'
 interface WorkspaceLayoutProps {
   workspace: Workspace
   hasMacTitleBar: boolean
-  clearShortcutEnabled: boolean
+  shortcutsEnabled: boolean
 }
 
 interface CloudLogReaderProps {
@@ -27,7 +27,7 @@ function CloudLogReader({ cloud, pane, source, filter }: CloudLogReaderProps) {
   return null
 }
 
-export function WorkspaceLayout({ workspace, hasMacTitleBar, clearShortcutEnabled }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ workspace, hasMacTitleBar, shortcutsEnabled }: WorkspaceLayoutProps) {
   const { cloud, cloudPanes, layout, repositories, starting } = workspace
   const paneDrag = usePaneDrag(starting, workspace.movePane)
   const minimum = layout.kind === 'split' ? minimumPaneSize(layout) : undefined
@@ -44,7 +44,7 @@ export function WorkspaceLayout({ workspace, hasMacTitleBar, clearShortcutEnable
           paneDrag={paneDrag}
           hasWorktrees={hasWorktrees}
           hasMacTitleBar={hasMacTitleBar}
-          clearShortcutEnabled={clearShortcutEnabled}
+          shortcutsEnabled={shortcutsEnabled}
         />
       )
     }

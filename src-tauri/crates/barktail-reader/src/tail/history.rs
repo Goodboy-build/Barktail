@@ -124,6 +124,7 @@ fn read_source(
                 end,
                 check: line_check(&bytes),
             },
+            live: None,
         });
     }
     Ok(())

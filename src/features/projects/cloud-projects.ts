@@ -1,12 +1,21 @@
 import { invoke } from '@tauri-apps/api/core'
 
-import type { CloudLogCursor, CloudLogPage, CloudLogRange, CloudLogView, CloudProject, CloudProjectError, CloudProjectLog, CloudTailUpdate } from '@/lib/bindings'
+import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
+import type { CachedCloudLogCursor, CachedCloudLogPage, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudProject, CloudProjectError, CloudProjectLog, CloudTailUpdate } from '@/lib/bindings'
 
 import { HISTORY_LIMIT } from '@/features/logs/log-history'
+import { parseLogTimestamp } from '@/features/logs/log-timestamp'
 import { createStore } from '@/lib/store'
 
 const MAX_ACTIVE_READS = 2
 const MAX_LOG_CHARACTERS = 8 * 1024 * 1024
+const DAY_MS = 86_400_000
+const rangeDays = {
+  day: 1,
+  week: 7,
+  fortnight: 14,
+  month: 30
+} satisfies Record<CloudLogRange, number>
 
 export type CloudConnection =
   | { kind: 'checking' | 'connected' }
@@ -21,6 +30,16 @@ interface LogSnapshot {
   entries: (CloudProjectLog & { id: number })[]
 }
 
+interface CloudTimelineSelection {
+  id: number
+  counts: CloudLogTimeline | null
+  cached: boolean
+  loading: boolean
+  error?: string
+  interval?: CloudLogInterval
+  loadingInterval?: boolean
+}
+
 export interface CloudProjectSelection {
   id: number
   pane: string
@@ -29,12 +48,14 @@ export interface CloudProjectSelection {
   range: CloudLogRange
   snapshot: LogSnapshot | null
   older: CloudLogCursor | null
-  history?: { snapshot: LogSnapshot, older: CloudLogCursor | null }
+  cachedOlder?: CachedCloudLogCursor | null
+  timeline?: CloudTimelineSelection
+  history?: { snapshot: LogSnapshot, older: CloudLogCursor | null, cachedOlder?: CachedCloudLogCursor | null }
   loadingOlder?: boolean
   historyError?: string
   loading: boolean
   error: string
-  mode: 'pending' | 'tail' | 'poll' | 'offline'
+  mode: 'pending' | 'tail' | 'poll' | 'timeline' | 'offline'
   streaming: boolean
   cached: boolean
   liveMessage?: string
@@ -65,6 +86,19 @@ function projectError(error: unknown): CloudProjectError {
   }
 }
 
+export function cloudOlderLogSource(selection: CloudProjectSelection, connection: CloudConnection | undefined) {
+  const { history, snapshot } = selection
+  const offline = selection.mode === 'offline' || connection?.kind === 'offline'
+  if (!offline && (history ? history.older : selection.older)) {
+    return 'cloud'
+  }
+
+  const cursor = history ? history.cachedOlder : selection.cachedOlder
+  if (cursor || (offline && cursor === undefined && (history?.snapshot ?? snapshot)?.entries.length)) {
+    return 'cache'
+  }
+}
+
 export function createCloudWorkspace() {
   const { getSnapshot, set, subscribe } = createStore<CloudWorkspace>({
     projects: [],
@@ -73,11 +107,32 @@ export function createCloudWorkspace() {
 
   const accessChecks = new Map<string, AccessCheck>()
   const activeReads = new Set<number>()
+  const activeTimelineReads = new Set<number>()
   const historyReads = new Map<string, symbol>()
   const cleared = new Map<number, ReadonlySet<string>>()
+  const logTimes = new WeakMap<CloudProjectLog['cloudEntry'], ReturnType<typeof parseLogTimestamp>>()
   let checking = false
   let nextRequest = 0
   let nextLine = 0
+  let lastSettingsWrite: Promise<unknown> = Promise.resolve()
+
+  function writeSettings<T>(write: () => Promise<T>) {
+    // Apply each saved snapshot in order, even when two panes edit the same view.
+    const pending = lastSettingsWrite.then(write, write)
+    lastSettingsWrite = pending
+    return pending
+  }
+
+  function logTime({ cloudEntry }: CloudProjectLog) {
+    const known = logTimes.get(cloudEntry)
+    if (known) {
+      return known
+    }
+
+    const time = parseLogTimestamp(cloudEntry.timestamp)
+    logTimes.set(cloudEntry, time)
+    return time
+  }
 
   function mergeEntries(selection: CloudProjectSelection, incoming: CloudProjectLog[], older = false): LogSnapshot {
     const snapshot = older ? selection.history?.snapshot ?? selection.snapshot : selection.snapshot
@@ -100,11 +155,12 @@ export function createCloudWorkspace() {
       return snapshot
     }
 
-    const entries = [...previous, ...additions].sort((a, b) => {
-      const first = a.cloudEntry.timestamp ?? ''
-      const second = b.cloudEntry.timestamp ?? ''
-      const delta = (Date.parse(first) || 0) - (Date.parse(second) || 0)
-      return delta || first.localeCompare(second) || a.id - b.id
+    // Older pages can include entries with the same timestamp as the first visible row.
+    const entries = older ? [...additions, ...previous] : [...previous, ...additions]
+    entries.sort((a, b) => {
+      const first = logTime(a)
+      const second = logTime(b)
+      return (first.milliseconds || 0) - (second.milliseconds || 0) || first.subMillisecondNanos - second.subMillisecondNanos
     })
 
     let count = 0
@@ -146,13 +202,16 @@ export function createCloudWorkspace() {
     const current = getSnapshot()
     const selection = current.selections[pane]
     if (selection?.id === id) {
-      set({
-        ...current,
-        selections: {
-          ...current.selections,
-          [pane]: change(selection)
-        }
-      })
+      const next = change(selection)
+      if (next !== selection) {
+        set({
+          ...current,
+          selections: {
+            ...current.selections,
+            [pane]: next
+          }
+        })
+      }
     }
   }
 
@@ -297,25 +356,30 @@ export function createCloudWorkspace() {
       })
 
       updateConnection(projectId, check, request, { kind: 'connected' })
-      updateSelection(pane, id, (selection) => ({
-        ...selection,
-        snapshot: mergeEntries(selection, previousClear === cleared.get(id) ? entries : []),
-        older: selection.older ?? older,
-        error: '',
-        loading: false,
-        mode: selection.mode === 'poll' ? 'poll' : 'tail',
-        cached: false
-      }))
+      updateSelection(pane, id, (selection) => selection.timeline?.interval
+        ? selection
+        : ({
+          ...selection,
+          snapshot: mergeEntries(selection, previousClear === cleared.get(id) ? entries : []),
+          older: selection.older ?? older,
+          cachedOlder: undefined,
+          error: '',
+          loading: false,
+          mode: selection.mode === 'poll' ? 'poll' : 'tail',
+          cached: false
+        }))
     } catch (error) {
       const failure = projectError(error)
       reportFailure(projectId, check, request, failure)
-      updateSelection(pane, id, (selection) => ({
-        ...selection,
-        error: failure.message,
-        loading: false,
-        mode: 'offline',
-        streaming: false
-      }))
+      updateSelection(pane, id, (selection) => selection.timeline?.interval
+        ? selection
+        : ({
+          ...selection,
+          error: failure.message,
+          loading: false,
+          mode: 'offline',
+          streaming: false
+        }))
     } finally {
       activeReads.delete(id)
       void readSelected()
@@ -325,21 +389,108 @@ export function createCloudWorkspace() {
   async function restoreCache({ id, pane, projectId, viewName, range }: CloudProjectSelection) {
     const previousClear = cleared.get(id)
     try {
-      const entries = await invoke<CloudProjectLog[]>('read_cached_cloud_logs', {
+      const { entries, older } = await invoke<CachedCloudLogPage>('read_cached_cloud_logs', {
         projectId,
         viewName,
         range
       })
 
       if (entries.length && previousClear === cleared.get(id)) {
-        updateSelection(pane, id, (selection) => ({
-          ...selection,
-          snapshot: mergeEntries(selection, entries),
-          cached: selection.cached || selection.snapshot === null
-        }))
+        updateSelection(pane, id, (selection) => selection.timeline?.interval
+          ? selection
+          : ({
+            ...selection,
+            snapshot: mergeEntries(selection, entries),
+            cachedOlder: selection.snapshot ? undefined : older,
+            cached: selection.cached || selection.snapshot === null
+          }))
       }
     } catch {
       // An unreadable cache does not prevent connecting to the project.
+    }
+  }
+
+  function updateTimeline(pane: string, timelineId: number, change: (timeline: CloudTimelineSelection) => CloudTimelineSelection) {
+    const selection = getSnapshot().selections[pane]
+    const timeline = selection?.timeline
+    if (selection && timeline?.id === timelineId) {
+      updateSelection(pane, selection.id, (current) => ({
+        ...current,
+        timeline: change(timeline)
+      }))
+    }
+  }
+
+  async function readTimeline() {
+    // Chart counts have their own queue so a slow query can't delay recent logs.
+    const pending = Object.values(getSnapshot().selections).find((selection) => selection?.timeline?.loading && !activeTimelineReads.has(selection.timeline.id))
+    const timeline = pending?.timeline
+    if (!pending || !timeline || activeTimelineReads.size >= MAX_ACTIVE_READS) {
+      return
+    }
+
+    const { pane, projectId, viewName, range } = pending
+    const check = accessChecks.get(projectId)
+    if (!check) {
+      return
+    }
+
+    const request = ++nextRequest
+    activeTimelineReads.add(timeline.id)
+    try {
+      const counts = await invoke<CloudLogTimeline>('read_cloud_timeline', {
+        projectId,
+        viewName,
+        range,
+        cached: false
+      })
+
+      if (getSnapshot().selections[pane]?.timeline?.id === timeline.id) {
+        updateConnection(projectId, check, request, { kind: 'connected' })
+        updateTimeline(pane, timeline.id, (current) => ({
+          ...current,
+          counts,
+          cached: false,
+          loading: false,
+          error: undefined
+        }))
+      }
+    } catch (error) {
+      if (getSnapshot().selections[pane]?.timeline?.id === timeline.id) {
+        const failure = projectError(error)
+        reportFailure(projectId, check, request, failure)
+        updateTimeline(pane, timeline.id, (current) => ({
+          ...current,
+          loading: false,
+          error: failure.message
+        }))
+      }
+    } finally {
+      activeTimelineReads.delete(timeline.id)
+      void readTimeline()
+    }
+  }
+
+  async function restoreTimelineCache({ pane, projectId, viewName, range }: CloudProjectSelection, timelineId: number) {
+    try {
+      const counts = await invoke<CloudLogTimeline | null>('read_cloud_timeline', {
+        projectId,
+        viewName,
+        range,
+        cached: true
+      })
+
+      if (counts) {
+        updateTimeline(pane, timelineId, (current) => current.counts
+          ? current
+          : {
+            ...current,
+            counts,
+            cached: true
+          })
+      }
+    } catch {
+      // The online timeline can still load when its cache is unreadable.
     }
   }
 
@@ -372,9 +523,53 @@ export function createCloudWorkspace() {
     void restoreCache(selection)
   }
 
+  function setTimeline(pane: string, visible: boolean) {
+    const selection = getSnapshot().selections[pane]
+    if (!selection || Boolean(selection.timeline) === visible) {
+      return
+    }
+
+    if (!visible && selection.timeline?.interval) {
+      close(pane)
+      select(pane, selection.projectId, selection.viewName, selection.range)
+      return
+    }
+
+    const timeline = visible
+      ? {
+        id: ++nextRequest,
+        counts: null,
+        cached: false,
+        loading: true
+      }
+      : undefined
+
+    updateSelection(pane, selection.id, (current) => ({
+      ...current,
+      timeline
+    }))
+
+    if (timeline) {
+      void readTimeline()
+      void restoreTimelineCache(selection, timeline.id)
+    }
+  }
+
+  function refreshTimeline(pane: string) {
+    const timeline = getSnapshot().selections[pane]?.timeline
+    if (timeline && !timeline.loading) {
+      updateTimeline(pane, timeline.id, (current) => ({
+        ...current,
+        loading: true
+      }))
+
+      void readTimeline()
+    }
+  }
+
   function refresh(pane: string, retryTail = true) {
     const selection = getSnapshot().selections[pane]
-    if (selection && !selection.loading) {
+    if (selection && !selection.loading && !selection.timeline?.interval) {
       updateSelection(pane, selection.id, (current) => ({
         ...current,
         loading: true,
@@ -383,6 +578,116 @@ export function createCloudWorkspace() {
       }))
 
       void readSelected()
+    }
+  }
+
+  async function loadInterval(pane: string, interval: CloudLogInterval) {
+    const selection = getSnapshot().selections[pane]
+    const timeline = selection?.timeline
+    const bounds = timeline?.counts?.interval
+    if (!selection || !timeline || !bounds || timeline.loadingInterval
+      || interval.start >= interval.end || interval.start < bounds.start || interval.end > bounds.end) {
+      return
+    }
+
+    const { id, projectId, viewName, range } = selection
+    const request = Symbol()
+    const check = accessChecks.get(projectId)
+    const accessRequest = ++nextRequest
+    historyReads.set(pane, request)
+    cleared.delete(id)
+    updateSelection(pane, id, (current) => ({
+      ...current,
+      snapshot: null,
+      older: null,
+      cachedOlder: undefined,
+      history: undefined,
+      historyError: undefined,
+      loadingOlder: false,
+      loading: false,
+      streaming: false,
+      mode: 'timeline',
+      error: '',
+      cached: false,
+      timeline: {
+        ...timeline,
+        interval,
+        loadingInterval: true
+      }
+    }))
+
+    const args = {
+      projectId,
+      viewName,
+      range,
+      interval
+    }
+
+    let cached = getSnapshot().projects.find((project) => project.projectId === projectId)?.connection.kind === 'offline'
+    try {
+      let page: CloudLogPage = {
+        entries: [],
+        older: null
+      }
+
+      if (!cached) {
+        try {
+          page = await invoke<CloudLogPage>('read_cloud_project', args)
+        } catch (error) {
+          if (historyReads.get(pane) !== request) {
+            return
+          }
+
+          const failure = projectError(error)
+          if (failure.kind !== 'connection') {
+            throw error
+          }
+
+          if (check) {
+            reportFailure(projectId, check, accessRequest, failure)
+          }
+
+          cached = true
+        }
+      }
+
+      if (historyReads.get(pane) !== request) {
+        return
+      }
+
+      const cachedPage = cached ? await invoke<CachedCloudLogPage>('read_cached_cloud_logs', args) : undefined
+
+      if (historyReads.get(pane) === request) {
+        if (!cached && check) {
+          updateConnection(projectId, check, accessRequest, { kind: 'connected' })
+        }
+
+        updateSelection(pane, id, (current) => ({
+          ...current,
+          cached,
+          snapshot: mergeEntries(current, cachedPage?.entries ?? page.entries),
+          older: page.older,
+          cachedOlder: cachedPage?.older
+        }))
+      }
+    } catch (error) {
+      if (historyReads.get(pane) === request) {
+        updateSelection(pane, id, (current) => ({
+          ...current,
+          historyError: projectError(error).message
+        }))
+      }
+    } finally {
+      if (historyReads.get(pane) === request) {
+        historyReads.delete(pane)
+        updateSelection(pane, id, (current) => ({
+          ...current,
+          timeline: current.timeline && {
+            ...current.timeline,
+            loadingInterval: false
+          }
+        }))
+      }
     }
   }
 
@@ -406,12 +711,27 @@ export function createCloudWorkspace() {
         error: connection ? update.error.message : '',
         liveMessage: connection ? undefined : update.error.message
       }))
-    } else {
+    } else if (update.kind === 'entries') {
+      // Live tail can deliver delayed entries outside the pane's rolling range.
+      const cutoff = Date.now() - rangeDays[selection.range] * DAY_MS
+      const entries = update.entries.filter((entry) => {
+        const { milliseconds } = logTime(entry)
+        return Number.isNaN(milliseconds) || milliseconds >= cutoff
+      })
+
+      if (entries.length) {
+        updateSelection(pane, id, (current) => ({
+          ...current,
+          streaming: true,
+          snapshot: mergeEntries(current, entries),
+          cachedOlder: undefined,
+          cached: false
+        }))
+      }
+    } else if (!selection.streaming) {
       updateSelection(pane, id, (current) => ({
         ...current,
-        streaming: true,
-        snapshot: update.kind === 'entries' ? mergeEntries(current, update.entries) : current.snapshot,
-        cached: update.kind === 'entries' ? false : current.cached
+        streaming: true
       }))
     }
   }
@@ -452,13 +772,38 @@ export function createCloudWorkspace() {
   }
 
   async function loadOlder(pane: string) {
-    const selection = getSnapshot().selections[pane]
-    const before = selection?.history ? selection.history.older : selection?.older
-    if (!selection || !before || selection.loadingOlder || selection.mode === 'offline') {
+    const workspace = getSnapshot()
+    const selection = workspace.selections[pane]
+    if (!selection || selection.loadingOlder) {
       return
     }
 
-    const { id, projectId, viewName, range } = selection
+    const { id, projectId, viewName, range, timeline } = selection
+    const check = accessChecks.get(projectId)
+    const source = cloudOlderLogSource(selection, workspace.projects.find((project) => project.projectId === projectId)?.connection)
+    if (!source) {
+      return
+    }
+
+    const previous = selection.history?.snapshot ?? selection.snapshot
+    const first = previous?.entries[0]
+    const from = first
+      ? {
+        timestamp: first.cloudEntry.timestamp ?? null,
+        key: null
+      }
+      : null
+
+    let older = selection.history ? selection.history.older : selection.older
+    let cachedOlder = selection.history ? selection.history.cachedOlder : selection.cachedOlder
+    let cached = source === 'cache'
+    const args = {
+      projectId,
+      viewName,
+      range,
+      ...(timeline?.interval && { interval: timeline.interval })
+    }
+
     const request = Symbol()
     historyReads.set(pane, request)
     updateSelection(pane, id, (current) => ({
@@ -468,22 +813,75 @@ export function createCloudWorkspace() {
     }))
 
     try {
-      const { entries, older } = await invoke<CloudLogPage>('read_cloud_project', {
-        projectId,
-        viewName,
-        range,
-        before
-      })
+      while (historyReads.get(pane) === request) {
+        const accessRequest = cached ? undefined : ++nextRequest
+        let entries: CloudProjectLog[]
+        if (accessRequest === undefined) {
+          const page = await invoke<CachedCloudLogPage>('read_cached_cloud_logs', {
+            ...args,
+            before: cachedOlder ?? from
+          })
 
-      if (historyReads.get(pane) === request) {
+          entries = page.entries
+          cachedOlder = page.older
+        } else {
+          try {
+            const page = await invoke<CloudLogPage>('read_cloud_project', {
+              ...args,
+              before: older
+            })
+
+            entries = page.entries
+            const next = page.older
+            older = next && older && next.timestamp === older.timestamp && next.count <= older.count ? null : next
+            cachedOlder = undefined
+          } catch (error) {
+            if (historyReads.get(pane) !== request) {
+              return
+            }
+
+            const failure = projectError(error)
+            if (failure.kind !== 'connection') {
+              throw error
+            }
+
+            if (check) {
+              reportFailure(projectId, check, accessRequest, failure)
+            }
+
+            if (cachedOlder === null) {
+              throw error
+            }
+
+            cached = true
+            continue
+          }
+        }
+
+        if (historyReads.get(pane) !== request) {
+          return
+        }
+
+        if (accessRequest !== undefined && check) {
+          updateConnection(projectId, check, accessRequest, { kind: 'connected' })
+        }
+
+        const snapshot = mergeEntries(selection, entries, true)
+        const loadingOlder = snapshot === previous && Boolean(cached ? cachedOlder : older)
+
         updateSelection(pane, id, (current) => ({
           ...current,
-          loadingOlder: false,
+          loadingOlder,
           history: {
-            snapshot: mergeEntries(selection, entries, true),
-            older
+            snapshot,
+            older,
+            cachedOlder
           }
         }))
+
+        if (!loadingOlder) {
+          return
+        }
       }
     } catch (error) {
       if (historyReads.get(pane) === request) {
@@ -513,44 +911,96 @@ export function createCloudWorkspace() {
     }
   }
 
-  async function saveView(projectId: string, oldName: string | null, name: string, filter: string) {
-    const view = await invoke<CloudLogView>('save_cloud_log_view', {
-      projectId,
-      oldName,
-      name,
-      filter
+  function saveView(projectId: string, oldName: string | null, name: string, filter: string) {
+    return writeSettings(async () => {
+      const view = await invoke<CloudLogView>('save_cloud_log_view', {
+        projectId,
+        oldName,
+        name,
+        filter
+      })
+
+      updateProject(projectId, (project) => ({
+        ...project,
+        views: oldName === null ? [...project.views, view] : project.views.map((saved) => saved.name === oldName ? view : saved)
+      }))
+
+      return view
     })
-
-    updateProject(projectId, (project) => ({
-      ...project,
-      views: oldName === null ? [...project.views, view] : project.views.map((saved) => saved.name === oldName ? view : saved)
-    }))
-
-    return view
   }
 
-  async function removeView(projectId: string, name: string) {
-    await invoke('remove_cloud_log_view', {
-      projectId,
-      name
+  function setSummaryField(projectId: string, viewName: string | null, path: SummaryFieldPath, enabled: boolean) {
+    return writeSettings(async () => {
+      const fields = await invoke<SummaryFieldPath[]>('set_cloud_summary_field', {
+        projectId,
+        viewName,
+        path,
+        enabled
+      })
+
+      const summaryFields = fields.length ? fields : undefined
+      updateProject(projectId, (project) => viewName === null
+        ? {
+          ...project,
+          summaryFields
+        }
+        : {
+          ...project,
+          views: project.views.map((view) => view.name === viewName
+            ? {
+              ...view,
+              summaryFields
+            }
+            : view)
+        })
     })
-
-    updateProject(projectId, (project) => ({
-      ...project,
-      views: project.views.filter((view) => view.name !== name)
-    }))
-
-    closeMatching((selection) => selection.projectId === projectId && selection.viewName === name)
   }
 
-  async function removeProject(projectId: string) {
-    await invoke('remove_cloud_project', { projectId })
-    closeMatching((selection) => selection.projectId === projectId)
-    const current = getSnapshot()
-    accessChecks.delete(projectId)
-    set({
-      ...current,
-      projects: current.projects.filter((project) => project.projectId !== projectId)
+  function toggleTraceGrouping(projectId: string, viewName: string) {
+    return writeSettings(async () => {
+      const groupByTrace = await invoke<boolean>('toggle_cloud_trace_grouping', {
+        projectId,
+        viewName
+      })
+
+      updateProject(projectId, (project) => ({
+        ...project,
+        views: project.views.map((view) => view.name === viewName
+          ? {
+            ...view,
+            groupByTrace
+          }
+          : view)
+      }))
+    })
+  }
+
+  function removeView(projectId: string, name: string) {
+    return writeSettings(async () => {
+      await invoke('remove_cloud_log_view', {
+        projectId,
+        name
+      })
+
+      updateProject(projectId, (project) => ({
+        ...project,
+        views: project.views.filter((view) => view.name !== name)
+      }))
+
+      closeMatching((selection) => selection.projectId === projectId && selection.viewName === name)
+    })
+  }
+
+  function removeProject(projectId: string) {
+    return writeSettings(async () => {
+      await invoke('remove_cloud_project', { projectId })
+      closeMatching((selection) => selection.projectId === projectId)
+      const current = getSnapshot()
+      accessChecks.delete(projectId)
+      set({
+        ...current,
+        projects: current.projects.filter((project) => project.projectId !== projectId)
+      })
     })
   }
 
@@ -568,15 +1018,20 @@ export function createCloudWorkspace() {
     close,
     connect,
     getSnapshot,
+    loadInterval,
     loadOlder,
     refresh,
+    refreshTimeline,
     removeProject,
     removeView,
     restore,
     returnToLive,
     saveView,
     select,
+    setSummaryField,
+    setTimeline,
     tailUpdate,
+    toggleTraceGrouping,
     subscribe
   }
 }

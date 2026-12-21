@@ -61,13 +61,36 @@ fn streams_using_the_packaged_agent_and_preserves_original_json() {
             "source": source,
             "position": updates[0].1[0].position,
             "text": record,
+            "live": false,
             "cloudEntry": {"severity": "INFO", "message": "request received"},
         }])
     );
     assert_eq!(
         serde_json::to_value(&updates[1].1).unwrap(),
-        json!([{"source": source, "text": "a plain line", "position": updates[1].1[0].position}])
+        json!([{
+            "source": source,
+            "position": updates[1].1[0].position,
+            "text": "a plain line",
+            "live": true,
+        }])
     );
+}
+
+#[test]
+fn accepts_line_updates_from_older_agents() {
+    let mut received = Vec::new();
+    receive(
+        br#"{"kind":"update","status":{"kind":"watching","files":["app.log"],"warning":null},"lines":[{"source":"app.log","text":"older frame","position":{"file":"a","start":0,"end":12,"check":0}}]}"#,
+        &mut None,
+        &mut |_, lines| {
+            received.extend(lines);
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(received.len(), 1);
+    assert_eq!(received[0].text, "older frame");
+    assert_eq!(received[0].live, None);
 }
 
 #[test]
@@ -95,6 +118,7 @@ fn packaged_agent_pages_only_the_requested_log() {
     assert_eq!(page[0].text, "older");
     assert_eq!(page[0].position.start, 0);
     assert_eq!(page[0].position.end, 6);
+    assert_eq!(page[0].live, None);
 }
 
 #[test]

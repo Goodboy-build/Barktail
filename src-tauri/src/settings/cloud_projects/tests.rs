@@ -96,7 +96,7 @@ fn refuses_to_save_incomplete_or_stale_log_views() {
 }
 
 #[test]
-fn persists_summary_fields_per_cloud_panel_and_keeps_them_when_a_view_is_renamed() {
+fn persists_summary_fields_per_cloud_view_and_keeps_them_when_a_view_is_renamed() {
     use crate::cloud_logging::CloudLogPathSegment::{Index, Key};
 
     let fixture = tempdir().unwrap();
@@ -144,6 +144,106 @@ fn persists_summary_fields_per_cloud_panel_and_keeps_them_when_a_view_is_renamed
 }
 
 #[test]
+fn migrates_legacy_cloud_summary_fields_without_overwriting_saved_view_fields() {
+    use crate::cloud_logging::CloudLogPathSegment::Key;
+
+    let fixture = tempdir().unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    let project_id = "sample-project";
+    let request = vec![Key("request".into()), Key("id".into())];
+    let service = vec![Key("service".into())];
+    let local = vec![Key("message".into())];
+    let config = serde_json::json!({
+        "cloud_projects": [{"projectId": project_id, "views": [
+            {"name": "Errors", "filter": "severity >= ERROR"},
+            {"name": "Alerts", "filter": "severity = ALERT", "summaryFields": [service]}
+        ]}],
+        "view": {
+            "layout": {"kind": "split", "id": "split", "direction": "side-by-side", "percent": 50,
+                "first": {"kind": "pane", "id": "errors"},
+                "second": {"kind": "split", "id": "stack", "direction": "stacked", "percent": 50,
+                    "first": {"kind": "pane", "id": "alerts"}, "second": {"kind": "pane", "id": "local"}}},
+            "activePane": "errors",
+            "panes": {"errors": null, "alerts": null, "local": null},
+            "cloudPanes": {
+                "errors": {"projectId": project_id, "viewName": "Errors"},
+                "alerts": {"projectId": project_id, "viewName": "Alerts"}
+            },
+            "summaryFields": {"errors": [request], "alerts": [["legacy"]], "local": [local]}
+        }
+    });
+    fs::write(fixture.path().join("config.json"), config.to_string()).unwrap();
+
+    let saved = store.workspace().unwrap();
+    let project = &saved.cloud_projects[0];
+    assert!(project.summary_fields.is_none());
+    assert_eq!(project.views[0].summary_fields, Some(vec![request.clone()]));
+    assert_eq!(project.views[1].summary_fields, Some(vec![service]));
+    let fields = saved.view.unwrap().summary_fields.unwrap();
+    assert_eq!(fields, BTreeMap::from([("local".into(), vec![local])]));
+
+    assert!(store
+        .set_cloud_summary_field(project_id, Some("Errors"), request.clone(), false)
+        .unwrap()
+        .is_empty());
+    let mut view = store.workspace().unwrap().view.unwrap();
+    // Worktree fields remain with their pane when it opens a Cloud view later.
+    view.summary_fields
+        .as_mut()
+        .unwrap()
+        .insert("errors".into(), vec![request.clone()]);
+    store.save_workspace_view(view).unwrap();
+
+    let reopened = SettingsStore::new(fixture.path().to_owned())
+        .workspace()
+        .unwrap();
+    assert!(reopened.cloud_projects[0].views[0].summary_fields.is_none());
+    assert_eq!(
+        reopened.view.unwrap().summary_fields.unwrap()["errors"],
+        vec![request]
+    );
+}
+
+#[test]
+fn migrates_pane_trace_grouping_to_the_saved_view() {
+    let fixture = tempdir().unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    let project = "sample-project";
+    let config = serde_json::json!({
+        "cloud_projects": [{"projectId": project, "views": [
+            {"name": "Security", "filter": "severity >= WARNING"},
+            {"name": "Alerts", "filter": "severity = ALERT", "groupByTrace": false}
+        ]}],
+        "view": {
+            "layout": {"kind": "split", "id": "split", "direction": "side-by-side", "percent": 50,
+                "first": {"kind": "pane", "id": "first"},
+                "second": {"kind": "split", "id": "stack", "direction": "stacked", "percent": 50,
+                    "first": {"kind": "pane", "id": "second"}, "second": {"kind": "pane", "id": "alerts"}}},
+            "activePane": "second",
+            "panes": {"first": null, "second": null, "alerts": null},
+            "cloudPanes": {
+                "first": {"projectId": project, "viewName": "Security", "groupByTrace": false},
+                "second": {"projectId": project, "viewName": "Security", "groupByTrace": true},
+                "alerts": {"projectId": project, "viewName": "Alerts", "groupByTrace": true}
+            }
+        }
+    });
+    let path = fixture.path().join("config.json");
+    fs::write(&path, config.to_string()).unwrap();
+
+    let open = store.workspace().unwrap();
+    assert_eq!(open.cloud_projects[0].views[0].group_by_trace, Some(true));
+    assert_eq!(open.cloud_projects[0].views[1].group_by_trace, Some(false));
+    store.save_workspace_view(open.view.unwrap()).unwrap();
+
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved["cloud_projects"][0]["views"][0]["groupByTrace"], true);
+    assert!(saved["view"]["cloudPanes"]["second"]
+        .get("groupByTrace")
+        .is_none());
+}
+
+#[test]
 fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
     use crate::cloud_logging::projects::history::CloudLogRange;
 
@@ -154,6 +254,12 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
     store
         .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
         .unwrap();
+    store
+        .save_cloud_log_view(project, None, "Alerts", "severity = ALERT".into())
+        .unwrap();
+    assert!(store
+        .toggle_cloud_trace_grouping(project, "Errors")
+        .unwrap());
     let view = serde_json::from_value(serde_json::json!({
         "layout": {
             "kind": "split",
@@ -173,17 +279,17 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
     .unwrap();
     store.save_workspace_view(view).unwrap();
     let reopened = SettingsStore::new(fixture.path().to_owned());
-    let panes = reopened
-        .workspace()
-        .unwrap()
-        .view
-        .unwrap()
-        .cloud_panes
-        .unwrap();
+    let workspace = reopened.workspace().unwrap();
+    assert_eq!(
+        workspace.cloud_projects[0].views[0].group_by_trace,
+        Some(true)
+    );
+    assert_eq!(workspace.cloud_projects[0].views[1].group_by_trace, None);
+    let panes = workspace.view.unwrap().cloud_panes.unwrap();
     assert!(matches!(panes["first"].range, CloudLogRange::Week));
     assert!(matches!(panes["second"].range, CloudLogRange::Day));
 
-    reopened
+    let renamed = reopened
         .save_cloud_log_view(
             project,
             Some("Errors"),
@@ -191,6 +297,7 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
             "severity >= ERROR".into(),
         )
         .unwrap();
+    assert_eq!(renamed.group_by_trace, Some(true));
     let panes = reopened
         .workspace()
         .unwrap()
@@ -200,6 +307,14 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
         .unwrap();
     assert_eq!(panes["first"].view_name.as_deref(), Some("Failures"));
     assert!(panes["second"].view_name.is_none());
+
+    assert!(!reopened
+        .toggle_cloud_trace_grouping(project, "Failures")
+        .unwrap());
+    assert_eq!(
+        store.cloud_project(project).unwrap().views[0].group_by_trace,
+        Some(false)
+    );
 
     reopened.remove_cloud_log_view(project, "Failures").unwrap();
     let panes = reopened

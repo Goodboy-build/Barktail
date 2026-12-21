@@ -1,11 +1,14 @@
 import { useState } from 'react'
 
+import type { LogValueFilter } from './log-value-filter'
+
 import { createDropdownMenuHandle, DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 
 import { CloudLogActions } from './cloud-log-actions'
 import { CloudLogTree } from './cloud-log-tree'
 import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValueAction, formatCloudLogValue, type LogSummaryFields, sameSummaryField } from './cloud-logging'
 import { LogText } from './log-text'
+import { LogValueFilterItems } from './log-value-filter-items'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 interface CloudLogDetailsProps {
@@ -14,9 +17,10 @@ interface CloudLogDetailsProps {
   details: CloudLogDetailsState
   summaryFields?: LogSummaryFields
   onChangeFields: (change: CloudLogFieldChange) => void
+  onFilterValue: (filter: LogValueFilter) => void
 }
 
-export function CloudLogDetails({ id, text, details, summaryFields, onChangeFields }: CloudLogDetailsProps) {
+export function CloudLogDetails({ id, text, details, summaryFields, onChangeFields, onFilterValue }: CloudLogDetailsProps) {
   const { copy, status: copyStatus } = useClipboardCopy(2000)
   const [valueMenu] = useState(() => createDropdownMenuHandle<CloudLogValueAction>())
   const { inspection } = details
@@ -77,6 +81,13 @@ export function CloudLogDetails({ id, text, details, summaryFields, onChangeFiel
                       disabled={copyStatus === 'copying'}
                       onClick={() => void copy(value.kind === 'string' ? value.value : formatCloudLogValue(value))}
                     >Copy value</DropdownMenuItem>
+                    <LogValueFilterItems
+                      onFilter={(mode) => onFilterValue({
+                        mode,
+                        path,
+                        json: formatCloudLogValue(value)
+                      })}
+                    />
                     {summaryFields && path.length > 0 && (
                       <DropdownMenuItem
                         disabled={summaryFields.disabled}

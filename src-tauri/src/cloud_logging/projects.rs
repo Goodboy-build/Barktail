@@ -15,9 +15,11 @@ use std::{
 };
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
+mod api;
 pub(crate) mod cache;
 pub(crate) mod history;
 pub(crate) mod stream;
+pub(crate) mod timeline;
 
 const RECENT_LIMIT: usize = 50;
 const MAX_LOG_OUTPUT: usize = 16 * 1024 * 1024;
@@ -127,28 +129,12 @@ pub fn validate_project_id(project_id: &str) -> Result<(), CloudProjectError> {
 pub fn connect(
     settings: &SettingsStore,
     project_id: &str,
-    read: impl FnOnce(&str) -> Result<Vec<CloudProjectLog>, CloudProjectError>,
-) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+    check: impl FnOnce(&str) -> Result<(), CloudProjectError>,
+) -> Result<(), CloudProjectError> {
     validate_project_id(project_id)?;
-    let entries = read(project_id)?;
+    check(project_id)?;
     settings.add_cloud_project(project_id)?;
-    let target = CloudLogTarget {
-        project_id: project_id.into(),
-        view_name: None,
-        filter: None,
-    };
-    cache::remember(settings, &target, &entries);
-    Ok(entries)
-}
-
-pub fn read_recent(
-    project_id: &str,
-    filter: Option<&str>,
-) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
-    let command =
-        gcloud_command(|exe| logging_command(exe, project_id, filter, RECENT_LIMIT, "json"))?;
-    let stdout = read_output(command, filter.is_some(), READ_TIMEOUT, MAX_LOG_OUTPUT)?;
-    parse_logs(&stdout, RECENT_LIMIT)
+    Ok(())
 }
 
 pub fn check_access(project_id: &str) -> Result<(), CloudProjectError> {
@@ -340,6 +326,28 @@ fn digest_hex(text: &str) -> String {
         write!(&mut digest, "{byte:02x}").expect("writing to a String is infallible");
     }
     digest
+}
+
+fn json_cache_key(path: &Path) -> Option<(&str, &str)> {
+    let (project, digest) = path.file_stem()?.to_str()?.rsplit_once('-')?;
+    (path.extension()?.to_str()? == "json"
+        && validate_project_id(project).is_ok()
+        && digest.len() == 64
+        && digest.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    .then_some((project, digest))
+}
+
+fn purge_project_json_cache(directory: &Path, project_id: &str) -> io::Result<()> {
+    for file in fs::read_dir(directory)? {
+        let file = file?;
+        let path = file.path();
+        if json_cache_key(&path).is_some_and(|(project, _)| project == project_id)
+            && file.file_type()?.is_file()
+        {
+            fs::remove_file(path)?;
+        }
+    }
+    Ok(())
 }
 
 fn failure(stderr: &[u8], filtered: bool) -> CloudProjectError {
