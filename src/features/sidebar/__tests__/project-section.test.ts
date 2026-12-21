@@ -92,6 +92,8 @@ test.each([
   const row = buttons?.find((button) => button.includes('>Lenders</span>'))
   const actions = buttons?.find((button) => button.includes('aria-label="Worktree actions for Lenders"'))
   expect(row).toBeDefined()
+  expect(row).toContain('sidebar-row-button')
+  expect(html).toContain('class="sidebar-row-list pt-1"')
   expect(actions).toBeDefined()
   expect(row?.includes('aria-disabled="true"')).toBe(disabled)
   expect(actions?.includes(' disabled=""')).toBe(disabled)

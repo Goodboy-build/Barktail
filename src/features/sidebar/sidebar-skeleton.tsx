@@ -15,7 +15,7 @@ export function SidebarSkeleton() {
           <div className='size-4 shrink-0 rounded bg-accent' />
           <div className='h-3.5 w-1/3 rounded bg-accent' />
         </div>
-        <div className='space-y-px px-2 pt-1'>
+        <div className='sidebar-row-list px-2 pt-1'>
           {ROW_WIDTHS.map((width, index) => (
             <div
               key={index}

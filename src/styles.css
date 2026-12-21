@@ -106,6 +106,42 @@
     --border: var(--popover-border);
   }
 
+  .sidebar-row-list {
+    @apply flex flex-col gap-px;
+  }
+
+  .sidebar-row {
+    @apply relative rounded-md hover:bg-accent data-selected:bg-accent;
+  }
+
+  .sidebar-row-action {
+    @apply pointer-events-none absolute top-0 right-0 bg-accent text-muted-foreground opacity-0 duration-0;
+  }
+
+  .sidebar-row:is(:hover, :has(:focus-visible, > .sidebar-row-action[data-popup-open])):has(> .sidebar-row-action:enabled) {
+    @apply bg-accent;
+
+    > .sidebar-row-action {
+      @apply pointer-events-auto opacity-100;
+    }
+
+    .sidebar-row-meta {
+      @apply invisible;
+    }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .sidebar-row:has(> .sidebar-row-action:enabled) {
+      > .sidebar-row-action {
+        @apply pointer-events-auto opacity-100;
+      }
+
+      .sidebar-row-meta {
+        @apply invisible;
+      }
+    }
+  }
+
   .viewer {
     @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
 
