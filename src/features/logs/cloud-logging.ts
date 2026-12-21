@@ -36,6 +36,7 @@ export interface SummaryFieldPreview extends LogFieldValue {
   key: string
   label: string
   value: string
+  copyText: string
   timestamp?: string
 }
 
@@ -106,18 +107,19 @@ export function previewSummaryFields(text: string, paths: SummaryFieldPath[]): S
 
     // Keep numbers as written while displaying strings without JSON quotes or escapes.
     const json = source.slice(node.offset, node.offset + node.length)
-    const raw = node.type === 'string' && typeof node.value === 'string' ? node.value : json
+    const copyText = node.type === 'string' && typeof node.value === 'string' ? node.value : json
 
     // Back up one code unit when the preview limit falls inside a surrogate pair.
-    const boundaryCodePoint = raw.codePointAt(SUMMARY_PREVIEW_LENGTH - 1) ?? 0
+    const boundaryCodePoint = copyText.codePointAt(SUMMARY_PREVIEW_LENGTH - 1) ?? 0
     const previewLength = boundaryCodePoint > 0xffff ? SUMMARY_PREVIEW_LENGTH - 1 : SUMMARY_PREVIEW_LENGTH
-    const preview = raw.slice(0, previewLength).replace(/[\r\n\t]+/g, ' ')
+    const preview = copyText.slice(0, previewLength).replace(/[\r\n\t]+/g, ' ')
     return [{
       key: JSON.stringify(path),
       path,
       json,
       label: formatLogFieldPath(path),
-      value: preview + (raw.length > previewLength ? '…' : '')
+      value: preview + (copyText.length > previewLength ? '…' : ''),
+      copyText
     }]
   })
 }

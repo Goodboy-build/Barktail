@@ -22,7 +22,8 @@ import { LogTimeline } from './log-timeline'
 import { expandTraceGroups, groupTraceEntries, logRowKey } from './log-trace-groups'
 import { LogTraceRow } from './log-trace-row'
 import { createLogValueMatcher, type LogValueFilter } from './log-value-filter'
-import { LogValueFilterItems } from './log-value-filter-items'
+import { LogValueMenuItems } from './log-value-menu-items'
+import { useClipboardCopy } from './use-clipboard-copy'
 
 const LOG_ROW_HEIGHT = 32
 const findShortcut = navigator.userAgent.includes('Macintosh') ? 'Meta+F' : 'Control+F'
@@ -91,6 +92,7 @@ export function LogViewer({
 }: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
   const [summaryMenu] = useState(() => createDropdownMenuHandle<SummaryFieldPreview>())
+  const { copy, status: copyStatus } = useClipboardCopy(2000)
   const [valueFilter, setValueFilter] = useState<LogValueFilter>()
   const matchesValue = useMemo(() => valueFilter && createLogValueMatcher(valueFilter), [valueFilter])
   const lines = useMemo(() => matchesValue ? sourceLines.filter(matchesValue) : sourceLines, [matchesValue, sourceLines])
@@ -743,6 +745,16 @@ export function LogViewer({
   const valueFilterLabel = valueFilter && `${formatLogFieldPath(valueFilter.path) || 'Entry JSON'} = ${valueFilter.json}`
   return (
     <>
+      <span
+        className='sr-only'
+        role='status'
+      >{copyStatus === 'copied' && 'Value copied to clipboard'}</span>
+      {copyStatus === 'failed' && (
+        <p
+          className='px-3 py-2 text-xs text-(--error)'
+          role='alert'
+        >Could not copy the value to the clipboard.</p>
+      )}
       {searchOpen && (
         <LogSearchBar
           inputRef={searchInput}
@@ -795,7 +807,9 @@ export function LogViewer({
         >
           {({ payload }) => payload && (
             <DropdownMenuContent className='w-max'>
-              <LogValueFilterItems
+              <LogValueMenuItems
+                copying={copyStatus === 'copying'}
+                onCopy={() => void copy(payload.copyText)}
                 onFilter={(mode) => setValueFilter({
                   mode,
                   path: payload.path,

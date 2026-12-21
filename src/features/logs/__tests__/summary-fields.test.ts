@@ -15,10 +15,10 @@ test('finds the same field across entries with different ordering and keeps nume
   const first = '{"status":null,"items":[{"active":false}],"payload":{"request.id":18446744073709551616}}'
   const second = '{"items":[{"active":true}],"payload":{"extra":0,"request.id":2}}'
 
-  expect(previewSummaryFields(first, paths).map(({ label, value }) => [label, value])).toEqual([
-    ['payload["request.id"]', '18446744073709551616'],
-    ['items[0].active', 'false'],
-    ['status', 'null']
+  expect(previewSummaryFields(first, paths).map(({ label, value, copyText }) => [label, value, copyText])).toEqual([
+    ['payload["request.id"]', '18446744073709551616', '18446744073709551616'],
+    ['items[0].active', 'false', 'false'],
+    ['status', 'null', 'null']
   ])
 
   expect(previewSummaryFields(second, paths).map(({ value }) => value)).toEqual(['2', 'true'])
@@ -43,7 +43,7 @@ test('uses the last duplicate key like the JSON inspector and bounds long previe
   expect(previewSummaryFields('{"message":', [['message']])).toEqual([])
 })
 
-test('keeps surrogate pairs together at the preview boundary and preserves the original JSON', () => {
+test('keeps surrogate pairs together in previews and copies the full decoded string', () => {
   const prefix = 'x'.repeat(158)
   const json = '"' + prefix + '\\ud83e\\udeb5\\ntext"'
   const splitJson = '"' + prefix + 'x\\ud83e\\udeb5\\ntext"'
@@ -54,11 +54,13 @@ test('keeps surrogate pairs together at the preview boundary and preserves the o
 
   expect(complete).toMatchObject({
     value: prefix + '🪵…',
+    copyText: prefix + '🪵\ntext',
     json
   })
 
   expect(split).toMatchObject({
     value: prefix + 'x…',
+    copyText: prefix + 'x🪵\ntext',
     json: splitJson
   })
 })

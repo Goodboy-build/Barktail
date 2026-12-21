@@ -8,7 +8,7 @@ import { CloudLogActions } from './cloud-log-actions'
 import { CloudLogTree } from './cloud-log-tree'
 import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValueAction, formatCloudLogValue, type LogSummaryFields, sameSummaryField } from './cloud-logging'
 import { LogText } from './log-text'
-import { LogValueFilterItems } from './log-value-filter-items'
+import { LogValueMenuItems } from './log-value-menu-items'
 import { useClipboardCopy } from './use-clipboard-copy'
 
 interface CloudLogDetailsProps {
@@ -77,11 +77,9 @@ export function CloudLogDetails({ id, text, details, summaryFields, onChangeFiel
                 const included = summaryFields?.paths?.some((field) => sameSummaryField(field, path))
                 return (
                   <DropdownMenuContent className='w-max'>
-                    <DropdownMenuItem
-                      disabled={copyStatus === 'copying'}
-                      onClick={() => void copy(value.kind === 'string' ? value.value : formatCloudLogValue(value))}
-                    >Copy value</DropdownMenuItem>
-                    <LogValueFilterItems
+                    <LogValueMenuItems
+                      copying={copyStatus === 'copying'}
+                      onCopy={() => void copy(value.kind === 'string' ? value.value : formatCloudLogValue(value))}
                       onFilter={(mode) => onFilterValue({
                         mode,
                         path,
