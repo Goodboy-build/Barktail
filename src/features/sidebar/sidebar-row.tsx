@@ -17,12 +17,14 @@ interface SidebarRowProps {
 
 export function SidebarRow({ label, icon, selected, description, metadata, buttonProps, renderButton, actions, children }: SidebarRowProps) {
   const { className, ...props } = buttonProps
+  const hasMetadata = metadata != null && typeof metadata !== 'boolean'
   const button = (
     <Button
       {...props}
       variant='ghost'
       className={cn(
         'sidebar-row-button h-8 w-full min-w-0 justify-start gap-2 px-2 text-left aria-disabled:opacity-50 aria-[current=true]:font-semibold aria-[current=true]:text-primary [&_svg]:size-3.5',
+        actions && !hasMetadata && 'pr-9',
         className
       )}
       aria-current={selected ? 'true' : undefined}
@@ -33,10 +35,10 @@ export function SidebarRow({ label, icon, selected, description, metadata, butto
         dir='auto'
       >{label}</span>
       {description && <span className='sr-only'>{description}</span>}
-      {actions && (
+      {hasMetadata && (
         <span
           aria-hidden='true'
-          className='sidebar-row-meta w-7 shrink-0 text-right text-[11px] font-normal tabular-nums'
+          className='sidebar-row-meta w-7 shrink-0 truncate text-right text-[11px] font-normal tabular-nums'
         >{metadata}</span>
       )}
     </Button>

@@ -11,25 +11,23 @@ import { cn } from '@/lib/utils'
 import { SidebarRow } from './sidebar-row'
 import { SidebarRowActions } from './sidebar-row-actions'
 
+const connectionLabels = {
+  checking: 'Checking Cloud Logging access',
+  connected: 'Online',
+  offline: 'Cloud Logging unavailable'
+}
+
 interface CloudStatusProps {
-  projectId: string
   connection: CloudConnection
 }
 
-function CloudStatus({ projectId, connection }: CloudStatusProps) {
+function CloudStatus({ connection }: CloudStatusProps) {
   const { kind } = connection
-  const messages = {
-    checking: 'Checking Cloud Logging access',
-    connected: 'Online',
-    offline: 'Cloud Logging unavailable'
-  }
 
   return (
     <Tooltip>
       <TooltipTrigger
         render={<span />}
-        role='img'
-        aria-label={projectId + ', ' + messages[kind]}
         className='inline-flex shrink-0'
       >
         <Cloud
@@ -45,7 +43,7 @@ function CloudStatus({ projectId, connection }: CloudStatusProps) {
         side='right'
         className='max-w-[min(22rem,var(--available-width,100vw))] wrap-anywhere'
       >
-        {connection.kind === 'offline' ? connection.message : messages[kind]}
+        {kind === 'offline' ? connection.message : connectionLabels[kind]}
       </TooltipContent>
     </Tooltip>
   )
@@ -79,14 +77,9 @@ export function CloudProjectsSection({ projects, selection, busy, onSelect, onSp
               key={projectId}
               label={projectId}
               selected={currentView === null}
-              icon={(
-                <CloudStatus
-                  projectId={projectId}
-                  connection={connection}
-                />
-              )}
+              icon={<CloudStatus connection={connection} />}
               buttonProps={{
-                'aria-label': 'All logs for ' + projectId,
+                'aria-label': `All logs for ${projectId}, ${connectionLabels[connection.kind]}`,
                 'aria-description': connection.kind === 'offline' ? connection.message : undefined,
                 title: projectId,
                 disabled: busy,

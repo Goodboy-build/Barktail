@@ -114,36 +114,49 @@
     @apply relative rounded-md hover:bg-accent data-selected:bg-accent;
   }
 
+  /* The action overlays the worktree age while the row keeps its width. */
   .sidebar-row-action {
     @apply pointer-events-none absolute top-0 right-0 bg-accent text-muted-foreground opacity-0 duration-0;
   }
 
-  .sidebar-row:is(:hover, :has(:focus-visible, > .sidebar-row-action[data-popup-open])):has(> .sidebar-row-action:enabled) {
-    @apply bg-accent;
+  .sidebar-row:hover > .sidebar-row-action:enabled,
+  .sidebar-row-action[data-popup-open]:enabled {
+    @apply pointer-events-auto opacity-100;
+  }
 
-    > .sidebar-row-action {
+  .sidebar-row:has(> :focus-visible, > .sidebar-row-action[data-popup-open]) {
+    @apply bg-accent;
+  }
+
+  @supports selector(:focus-visible) {
+    .sidebar-row-button:focus-visible ~ .sidebar-row-action:enabled,
+    .sidebar-row-action:focus-visible:enabled {
       @apply pointer-events-auto opacity-100;
     }
+  }
 
-    .sidebar-row-meta {
-      @apply invisible;
+  @supports not selector(:focus-visible) {
+    .sidebar-row:focus-within {
+      @apply bg-accent;
+
+      > .sidebar-row-action:enabled {
+        @apply pointer-events-auto opacity-100;
+      }
     }
   }
 
   @media (hover: none) and (pointer: coarse) {
-    .sidebar-row:has(> .sidebar-row-action:enabled) {
-      > .sidebar-row-action {
-        @apply pointer-events-auto opacity-100;
-      }
-
-      .sidebar-row-meta {
-        @apply invisible;
-      }
+    .sidebar-row-action:enabled {
+      @apply pointer-events-auto opacity-100;
     }
   }
 
   .viewer {
-    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
+    @apply flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
+
+    > :not(.log-viewport) {
+      @apply shrink-0;
+    }
 
     /* Log rows paint over an outline on the scroller itself, leaving only a sliver beside the scroll bar. */
     &:has(.log-viewport:focus-visible) {

@@ -23,7 +23,7 @@ export function SidebarRowActions({ label, title, disabled, modal, onSplit, chil
           <Button
             variant='ghost'
             size='icon'
-            className='sidebar-row-action hover:bg-(--popover-accent) disabled:opacity-0 disabled:delay-0'
+            className='sidebar-row-action w-9 pl-1 hover:bg-(--popover-accent) disabled:opacity-0 disabled:delay-0'
           />
         )}
         aria-label={label}
