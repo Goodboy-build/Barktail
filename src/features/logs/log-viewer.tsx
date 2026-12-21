@@ -27,11 +27,40 @@ import { LogValueFilterItems } from './log-value-filter-items'
 const LOG_ROW_HEIGHT = 32
 const findShortcut = navigator.userAgent.includes('Macintosh') ? 'Meta+F' : 'Control+F'
 
-interface OlderLogsAction {
+interface LogEdgeAction {
   label: string
   disabled: boolean
   loading: boolean
   onLoad: () => void
+}
+
+interface LogEdgeRowProps {
+  action: LogEdgeAction
+  edge: 'top' | 'bottom'
+  onClick: () => void
+}
+
+function LogEdgeRow({ action, edge, onClick }: LogEdgeRowProps) {
+  return (
+    <button
+      type='button'
+      className={cn(
+        'log-row h-8 cursor-pointer text-left text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default',
+        edge === 'top' ? 'absolute inset-x-0 top-0' : 'sticky left-0 shrink-0'
+      )}
+      disabled={action.disabled}
+      aria-busy={action.loading}
+      onClick={onClick}
+    >
+      <span className='col-span-full flex min-w-0 items-center gap-2'>
+        <RefreshCw
+          className={cn('size-3.5 shrink-0', action.loading && 'motion-safe:animate-spin')}
+          aria-hidden='true'
+        />
+        <span className='truncate'>{action.label}</span>
+      </span>
+    </button>
+  )
 }
 
 interface LogViewerProps {
@@ -43,7 +72,9 @@ interface LogViewerProps {
   onScrolledUpChange?: (scrolledUp: boolean) => void
   onViewedTimeChange?: (viewedTime: number | null) => void
   onLoadHistory?: (direction: HistoryDirection) => void
-  olderAction?: OlderLogsAction
+  olderAction?: LogEdgeAction
+  refreshAction?: LogEdgeAction
+  onUnderfill?: (missingHeight: number) => void
   emptyMessage?: string
   following: boolean
   shortcutsEnabled: boolean
@@ -56,7 +87,7 @@ interface LogViewerProps {
 
 export function LogViewer({
   lines: sourceLines, retainedLines = sourceLines, history = null, followRequest = 0, scrolledUp = false, onScrolledUpChange, onViewedTimeChange, onLoadHistory, olderAction, emptyMessage,
-  following, shortcutsEnabled, wrapLines, showTimeline, groupByTrace, sourceDisplay, summaryFields
+  refreshAction, onUnderfill, following, shortcutsEnabled, wrapLines, showTimeline, groupByTrace, sourceDisplay, summaryFields
 }: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
   const [summaryMenu] = useState(() => createDropdownMenuHandle<SummaryFieldPreview>())
@@ -69,8 +100,14 @@ export function LogViewer({
   const [expandedTraces, setExpandedTraces] = useState(() => new Set<number>())
   const [olderReveal, setOlderReveal] = useState<number>()
   const [keepHistoryStart, setKeepHistoryStart] = useState<number>()
+  const [refreshState, setRefreshState] = useState<'offered' | 'loading'>()
+  if (refreshState === 'loading' && !refreshAction?.loading) {
+    setRefreshState(undefined)
+  }
+
   const olderRow = filteredOut || olderReveal === followRequest ? olderAction : undefined
-  const showOutput = hasLines || filteredOut || olderAction !== undefined
+  const showRefreshRow = Boolean(refreshState && refreshAction)
+  const showOutput = hasLines || filteredOut || olderAction !== undefined || refreshAction !== undefined || onUnderfill !== undefined
   const showingHistoryStart = keepHistoryStart === followRequest
   // Keep the expansion state of filtered-out lines until they age out of the log history.
   if (expanded.size || expandedTraces.size) {
@@ -90,6 +127,7 @@ export function LogViewer({
 
   const groupedRows = useMemo(() => groupByTrace ? groupTraceEntries(lines) : lines, [groupByTrace, lines])
   const viewport = useRef<HTMLDivElement>(null)
+  const keepRefreshAtBottom = useRef(false)
   const previousTop = useRef(0)
   const intent = useRef<HistoryDirection | 'drag' | null>(null)
   const movingUp = useRef(false)
@@ -232,6 +270,7 @@ export function LogViewer({
     getScrollElement: () => viewport.current,
     estimateSize: () => LOG_ROW_HEIGHT,
     paddingStart: olderRow ? LOG_ROW_HEIGHT : 0,
+    paddingEnd: showRefreshRow ? LOG_ROW_HEIGHT : 0,
     overscan: 12,
     getItemKey,
     anchorTo: showingHistoryStart ? 'start' : 'end',
@@ -241,6 +280,15 @@ export function LogViewer({
 
   const isScrolling = list.isScrolling
   const virtualRows = list.getVirtualItems()
+  const rowsHeight = list.getTotalSize() - (showRefreshRow ? LOG_ROW_HEIGHT : 0)
+  const fillViewport = useEffectEvent(() => {
+    const element = viewport.current
+    const contentHeight = rowsHeight - (olderRow ? LOG_ROW_HEIGHT : 0)
+    if (element && element.clientHeight > contentHeight + 1) {
+      onUnderfill?.(element.clientHeight - contentHeight)
+    }
+  })
+
   const reportViewedTime = useCallback(() => {
     onViewedTimeChange?.(viewedLogTime(viewport.current))
   }, [onViewedTimeChange])
@@ -256,7 +304,7 @@ export function LogViewer({
 
   useLayoutEffect(() => {
     const element = viewport.current
-    if (!element || (!following && !onViewedTimeChange)) {
+    if (!element || (!following && !onViewedTimeChange && !onUnderfill)) {
       return
     }
 
@@ -264,11 +312,28 @@ export function LogViewer({
     const observer = new ResizeObserver(() => {
       followLatest()
       reportViewedTime()
+      fillViewport()
     })
 
     observer.observe(element)
     return () => observer.disconnect()
-  }, [following, onViewedTimeChange, reportViewedTime, showOutput])
+  }, [following, onUnderfill, onViewedTimeChange, reportViewedTime, showOutput])
+
+  useLayoutEffect(() => {
+    fillViewport()
+  }, [onUnderfill, rowsHeight, showOutput])
+
+  useLayoutEffect(() => {
+    const element = viewport.current
+    if (element && (showRefreshRow || keepRefreshAtBottom.current)) {
+      element.scrollTop = element.scrollHeight
+      previousTop.current = element.scrollTop
+    }
+
+    if (!showRefreshRow) {
+      keepRefreshAtBottom.current = false
+    }
+  }, [showRefreshRow])
 
   useLayoutEffect(() => {
     // WebKit can finish a smooth scroll at the old end after a live append.
@@ -325,6 +390,15 @@ export function LogViewer({
   // A prepend or filter change can replace the visible rows without a scroll event.
   useLayoutEffect(reportViewedTime, [reportViewedTime, rows, virtualRows])
 
+  function refreshFromBottom() {
+    if (refreshAction && !refreshAction.disabled && refreshState === 'offered') {
+      keepRefreshAtBottom.current = true
+      viewport.current?.focus({ preventScroll: true })
+      setRefreshState('loading')
+      refreshAction.onLoad()
+    }
+  }
+
   function navigate(element: HTMLDivElement, direction: HistoryDirection, newScroll = false) {
     if (direction === 'older' && olderAction) {
       if (element.scrollTop <= 1) {
@@ -334,6 +408,19 @@ export function LogViewer({
         } else {
           setOlderReveal(followRequest)
           onScrolledUpChange?.(true)
+        }
+      }
+
+      return
+    }
+
+    if (direction === 'newer' && refreshAction) {
+      if (atLogBottom(element)) {
+        intent.current = null
+        if (newScroll && refreshState === 'offered') {
+          refreshFromBottom()
+        } else if (refreshState === undefined) {
+          setRefreshState('offered')
         }
       }
 
@@ -383,6 +470,13 @@ export function LogViewer({
   function startScroll(element: HTMLDivElement, direction: HistoryDirection) {
     interruptFollowScroll(element)
     intent.current = direction
+    if (direction === 'older') {
+      keepRefreshAtBottom.current = false
+      if (refreshState === 'offered') {
+        setRefreshState(undefined)
+      }
+    }
+
     // Block a live append between the first wheel/key event and the actual scroll.
     movingUp.current = direction === 'older' && element.scrollHeight > element.clientHeight
     navigate(element, direction, true)
@@ -518,6 +612,13 @@ export function LogViewer({
 
         const direction = element.scrollTop < previous ? 'older' : 'newer'
         const away = !atLogBottom(element)
+        if (away && direction === 'older' && intent.current === 'drag') {
+          keepRefreshAtBottom.current = false
+          if (refreshState === 'offered') {
+            setRefreshState(undefined)
+          }
+        }
+
         if (!browsing && away !== scrolledUp && (!away || direction === 'older')) {
           onScrolledUpChange?.(away)
         }
@@ -553,28 +654,18 @@ export function LogViewer({
     >
       <div
         className='log-rows shrink-0'
-        style={{ height: list.getTotalSize() }}
+        style={{ height: rowsHeight }}
       >
         {olderRow && (
-          <button
-            type='button'
-            className='log-row absolute inset-x-0 top-0 h-8 cursor-pointer text-left text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default'
-            disabled={olderRow.disabled}
-            aria-busy={olderRow.loading}
+          <LogEdgeRow
+            action={olderRow}
+            edge='top'
             onClick={() => {
               // Keep the new page visible even when it exhausts the cursor and removes this row.
               setKeepHistoryStart(followRequest)
               olderRow.onLoad()
             }}
-          >
-            <span className='col-span-full flex min-w-0 items-center gap-2'>
-              <RefreshCw
-                className={cn('size-3.5 shrink-0', olderRow.loading && 'motion-safe:animate-spin')}
-                aria-hidden='true'
-              />
-              <span className='truncate'>{olderRow.label}</span>
-            </span>
-          </button>
+          />
         )}
         {virtualRows.map((row) => {
           const line = rows[row.index]
@@ -620,6 +711,17 @@ export function LogViewer({
         })}
       </div>
       {empty}
+      {showRefreshRow && refreshAction && (
+        <LogEdgeRow
+          action={{
+            ...refreshAction,
+            label: refreshState === 'loading' ? 'Refreshing logs…' : refreshAction.label,
+            loading: refreshState === 'loading'
+          }}
+          edge='bottom'
+          onClick={refreshFromBottom}
+        />
+      )}
       {sourceDisplay === 'icon' && (
         <Tooltip handle={sourceTooltip}>
           {({ payload }) => (

@@ -144,11 +144,13 @@ test('preserves the live preview until a timeline interval is selected and scope
     count: 1
   }
 
+  const recent = timestampedLog('current-error', older.timestamp)
+  const olderLog = timestampedLog('older-error', '2026-12-14T09:10:00Z')
   invoke.mockResolvedValueOnce({
-    entries: [entry],
+    entries: [recent],
     older
   }).mockResolvedValueOnce({
-    entries: [timestampedLog('older-error', '2026-12-14T09:10:00Z')],
+    entries: [olderLog],
     older: {
       timestamp: '2026-12-14T09:10:00Z',
       count: 1
@@ -157,7 +159,7 @@ test('preserves the live preview until a timeline interval is selected and scope
 
   await cloud.loadInterval(firstPane, clickedInterval)
   expect(selection().timeline?.interval).toEqual(clickedInterval)
-  expect(selection().snapshot?.entries).toMatchObject([entry])
+  expect(selection().snapshot?.entries).toMatchObject([recent])
   expect(selection().mode).toBe('timeline')
   expect(selection().streaming).toBe(false)
   const args = {
@@ -199,12 +201,14 @@ test('preserves the live preview until a timeline interval is selected and scope
   await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
   expect(selection().timeline?.interval).toEqual(clickedInterval)
   expect(selection().timeline?.counts).toBe(counts)
-  expect(selection().snapshot?.entries).toMatchObject([fresh])
-  expect(selection().history).toBeUndefined()
+  expect(selection().snapshot?.entries).toMatchObject([recent, fresh])
+  expect(selection().history?.snapshot.entries).toMatchObject([olderLog, recent, fresh])
+  expect(selection().history?.snapshot.entries[0]).toBe(history?.snapshot.entries[0])
+  expect(selection().history?.snapshot.entries.at(-1)).toMatchObject({ id: selection().snapshot?.entries.at(-1)?.id })
   await cloud.loadOlder(firstPane)
   expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
     ...args,
-    before: newCursor
+    before: history?.older
   })
 
   cloud.setTimeline(firstPane, false)
@@ -215,6 +219,125 @@ test('preserves the live preview until a timeline interval is selected and scope
     viewName: errors.name,
     range: 'week'
   })
+})
+
+test('fills a short timeline selection with preceding pages and keeps the selected bar', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  invoke.mockResolvedValueOnce(counts).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.counts).toEqual(counts))
+
+  const interval = {
+    start: Date.parse('2026-12-14T11:00:00Z'),
+    end: Date.parse('2026-12-14T12:00:00Z')
+  }
+
+  const selected = timestampedLog('selected', '2026-12-14T11:30:00Z')
+  const preceding = timestampedLog('preceding', '2026-12-14T10:30:00Z')
+  const older = {
+    timestamp: '2026-12-14T10:30:00Z',
+    count: 1
+  }
+
+  invoke.mockResolvedValueOnce({
+    entries: [selected],
+    older: null
+  })
+
+  await cloud.loadInterval(firstPane, interval)
+  invoke.mockClear()
+  await cloud.loadOlder(firstPane)
+  expect(invoke).not.toHaveBeenCalled()
+
+  invoke.mockResolvedValueOnce({
+    entries: [preceding],
+    older
+  }).mockResolvedValueOnce(emptyPage)
+
+  const args = {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    interval: {
+      start: counts.interval.start,
+      end: interval.start
+    }
+  }
+
+  await cloud.loadOlder(firstPane, true)
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
+    ...args,
+    before: null
+  })
+
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual([preceding.key, selected.key])
+  expect(selection().timeline?.interval).toEqual(interval)
+  await cloud.loadOlder(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
+    ...args,
+    before: older
+  })
+
+  expect(cloudOlderLogSource(selection(), undefined, true)).toBeUndefined()
+
+  const fresh = timestampedLog('new-error', '2026-12-14T11:50:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [fresh]
+  })
+
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
+  expect(selection().history?.context).toEqual(args.interval)
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual([preceding.key, selected.key, fresh.key])
+})
+
+test('fills an empty cached interval from preceding cached logs while offline', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce(emptyPage)
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('offline'))
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce(counts)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.cached).toBe(true))
+
+  const interval = {
+    start: Date.parse('2026-12-14T11:00:00Z'),
+    end: Date.parse('2026-12-14T12:00:00Z')
+  }
+
+  invoke.mockClear().mockResolvedValueOnce(emptyPage).mockResolvedValueOnce({
+    entries: [timestampedLog('preceding', '2026-12-14T10:45:00Z')],
+    older: null
+  })
+
+  await cloud.loadInterval(firstPane, interval)
+  await cloud.loadOlder(firstPane, true)
+  expect(invoke.mock.calls.map(([command]) => command)).toEqual(['read_cached_cloud_logs', 'read_cached_cloud_logs'])
+  expect(invoke).toHaveBeenLastCalledWith('read_cached_cloud_logs', {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    interval: {
+      start: timelineStart,
+      end: interval.start
+    },
+    before: null
+  })
+
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual(['preceding'])
+  expect(selection().timeline?.interval).toEqual(interval)
+  cloud.clear(firstPane)
+  expect(cloudOlderLogSource(selection(), {
+    kind: 'offline',
+    message: 'Offline'
+  }, true)).toBeUndefined()
 })
 
 test('keeps cached interval logs through a failed refresh and recovers after signing in', async () => {
@@ -284,7 +407,7 @@ test('keeps cached interval logs through a failed refresh and recovers after sig
   await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
   expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', args)
   expect(selection().timeline?.intervalError).toBeUndefined()
-  expect(selection().snapshot?.entries).toMatchObject([fresh])
+  expect(selection().snapshot?.entries).toMatchObject([entry, fresh])
   expect(selection().cached).toBe(false)
   expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
 })
@@ -1150,8 +1273,33 @@ test('loads older entries in the selected split while both live streams stay ind
   expect(cloud.getSnapshot().selections.first?.history).toBe(first!.history)
   expect(cloud.getSnapshot().selections.second).toBe(second)
 
+  const polled = timestampedLog('polled', '2026-12-21T12:15:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [polled]
+  })
+
+  cloud.refresh(firstPane, false)
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.loading).toBe(false))
+  expect(cloud.getSnapshot().selections.first?.history).toBe(first!.history)
+
+  const fresh = timestampedLog('fresh', '2026-12-21T12:30:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [polled, fresh]
+  })
+
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.loading).toBe(false))
+  expect(cloud.getSnapshot().selections.first?.history?.snapshot.entries.map(({ key }) => key)).toEqual([
+    older.key, recent.key, live.key, polled.key, fresh.key
+  ])
+
+  expect(cloud.getSnapshot().selections.first?.history?.older).toBeNull()
+  expect(cloud.getSnapshot().selections.second).toBe(second)
+
   cloud.returnToLive(firstPane)
-  expect(cloud.getSnapshot().selections.first?.snapshot?.entries.map(({ key }) => key)).toEqual([recent.key, live.key])
+  expect(cloud.getSnapshot().selections.first?.snapshot?.entries.map(({ key }) => key)).toEqual([recent.key, live.key, polled.key, fresh.key])
   expect(cloud.getSnapshot().selections.first?.history).toBeUndefined()
   cloud.close(firstPane)
   expect(cloud.getSnapshot().selections.second).toBe(second)

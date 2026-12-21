@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronDown, Info, RefreshCw } from 'lucide-react'
 
 import type { LogSummaryFields } from './cloud-logging'
@@ -39,8 +39,14 @@ interface CloudProjectLogsProps {
   onChangeViewer: (change: Exclude<ViewerChange, { kind: 'files' }>) => void
   onClear: () => void
   onLoadInterval: (interval: CloudLogInterval) => void
-  onLoadOlder: () => void
+  onLoadOlder: (fill?: boolean) => void
   onReturnToLive: () => void
+}
+
+interface IntervalFillAttempt {
+  snapshot: CloudProjectSelection['snapshot']
+  missingHeight: number
+  precedingInterval: boolean
 }
 
 export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeRange, onChangeViewer, onClear, onLoadInterval, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
@@ -49,6 +55,7 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   const [scrolledUp, setScrolledUp] = useState(false)
   const [followRequest, setFollowRequest] = useState(0)
   const [viewedTime, setViewedTime] = useState<number | null>()
+  const fillAttempt = useRef<IntervalFillAttempt>(null)
   const { follow, wrapLines, showTimeline, sourceDisplay } = viewer
   const error = selection.error || (connection.kind === 'offline' ? connection.message : '')
   const interval = timeline?.interval
@@ -76,12 +83,17 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   const paused = scrolledUp || history !== undefined
   const following = !interval && follow && !paused
   const canLoadOlder = Boolean(cloudOlderLogSource(selection, connection))
+  const canFillInterval = timeline?.contextStart !== undefined && snapshot && !busy && !loadingOlder && !loadingInterval && !loadError
+    && Boolean(cloudOlderLogSource(selection, connection, true))
+
   const latestTime = parseLogTimestamp(lines.at(-1)?.cloudEntry.timestamp).milliseconds
   const currentTime = viewedTime === undefined && Number.isFinite(latestTime) ? latestTime : viewedTime
 
   let emptyMessage: string | undefined
   if (interval) {
-    if (!loadingInterval && !loadError) {
+    if (loadingOlder) {
+      emptyMessage = 'Loading older logs…'
+    } else if (!loadingInterval && !loadError) {
       emptyMessage = cached ? 'No cached entries in this interval.' : 'No matching entries in this interval.'
     }
   } else if (!error && !loading) {
@@ -126,6 +138,23 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
       kind: 'follow',
       enabled: !follow
     })
+  }
+
+  function fillInterval(missingHeight: number) {
+    const precedingInterval = !canLoadOlder
+    const previous = fillAttempt.current
+    // A page of entries can leave the same number of visible rows when traces are grouped.
+    if (previous?.snapshot === snapshot && previous.precedingInterval === precedingInterval && missingHeight >= previous.missingHeight) {
+      return
+    }
+
+    fillAttempt.current = {
+      snapshot,
+      missingHeight,
+      precedingInterval
+    }
+
+    onLoadOlder(true)
   }
 
   return (
@@ -284,14 +313,21 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
         scrolledUp={scrolledUp}
         onScrolledUpChange={setScrolledUp}
         onViewedTimeChange={showTimeline && !interval ? setViewedTime : undefined}
+        onUnderfill={canFillInterval ? fillInterval : undefined}
         olderAction={canLoadOlder
           ? {
             label: olderLabel,
             disabled: !!loadingOlder || loadingInterval || busy,
             loading: !!loadingOlder,
-            onLoad: onLoadOlder
+            onLoad: () => onLoadOlder()
           }
           : undefined}
+        refreshAction={{
+          label: 'Refresh logs',
+          disabled: busy || loading || loadingInterval,
+          loading: loading || loadingInterval,
+          onLoad: onRefreshLogs
+        }}
         emptyMessage={emptyMessage}
         onLoadHistory={canLoadOlder && !busy && !loadingInterval && !historyError
           ? (direction) => {

@@ -64,7 +64,7 @@ export function CloudLogPane({ workspace, pane, source, project, shortcutsEnable
         workspace.activatePane(pane)
         void cloud.loadInterval(pane, interval)
       }}
-      onLoadOlder={() => void cloud.loadOlder(pane)}
+      onLoadOlder={(fill) => void cloud.loadOlder(pane, fill)}
       onReturnToLive={() => cloud.returnToLive(pane)}
     />
   )
