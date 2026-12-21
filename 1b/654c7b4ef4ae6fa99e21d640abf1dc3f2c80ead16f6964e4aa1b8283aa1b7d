@@ -1,0 +1,37 @@
+src/styles.css
+  s_1c6f9160c52cee::t_82d59c67a39df1 130-141
+  s_1c6f9160c52cee::t_7045e65b9b6c04 109-112
+  s_1c6f9160c52cee::t_e31f16a99d3563 113-129,142-144
+src/features/sidebar/sidebar-skeleton.tsx
+  s_1c6f9160c52cee::t_7045e65b9b6c04 18
+src/features/sidebar/worktree-row.tsx
+  s_1c6f9160c52cee::t_a37315ecd027a4 9,63-67,72-97
+src/features/sidebar/other-worktrees.tsx
+  s_1c6f9160c52cee::t_7045e65b9b6c04 8,56-69
+src/features/sidebar/sidebar-row-actions.tsx
+  s_1c6f9160c52cee::t_bf755e38dfca8c 1-51
+src/features/sidebar/__tests__/project-section.test.ts
+  s_1c6f9160c52cee::t_d7c8a963a7411d 95-96
+src/features/sidebar/worktree-actions.tsx
+  s_1c6f9160c52cee::t_bf755e38dfca8c 3-5,19-28
+src/features/sidebar/sidebar-row.tsx
+  s_1c6f9160c52cee::t_a37315ecd027a4 1-57
+src/features/sidebar/worktree-group.tsx
+  s_1c6f9160c52cee::t_7045e65b9b6c04 24,26,28-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b654c7b4ef4ae6fa99e21d640abf1dc3f2c80ead16f6964e4aa1b8283aa1b7d",
+  "prompts": {},
+  "sessions": {
+    "s_1c6f9160c52cee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e2-3ce9-7292-b7ef-ee191bb0a48c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
