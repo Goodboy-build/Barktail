@@ -1,0 +1,506 @@
+src-tauri/crates/barktail-reader/src/tail/history.rs
+  s_1c6f9160c52cee::t_38762588719215 127
+src/features/logs/__tests__/log-reveal.test.ts
+  s_1c6f9160c52cee::t_d3f6b223926078 138
+  s_1c6f9160c52cee::t_12a31612f31e1e 5,108-137,139-143
+  s_1c6f9160c52cee::t_dd39fb31025ae9 144
+src-tauri/src/cloud_logging/projects/cache.rs
+  s_1c6f9160c52cee::t_88bfdfe9d756cb 20,109-113
+  s_1c6f9160c52cee::t_97c1b2cd559009 24
+  s_1c6f9160c52cee::t_98ac60e657bd95 186-188,199-200,202,204-210,218-220,223-225
+  s_1c6f9160c52cee::t_760da9dc8e6207 2-3,10,21-22,68-72,80-81,84-106,277,279-280,284-285,287,291-293
+  s_422eaa9a1663e0::t_c4e2e07dd3493d 7,11-13,15,17,19,23,25,27,29-41,44-45,48-52,56,60-67,73-75,78-79,82-83,107-108,114-135,139-170,173,176,179-185,201,203,211-217,221-222,227-242,245-254,257-261,263,283,286
+  s_1c6f9160c52cee::t_5c130f11f90a88 1,4
+  s_1c6f9160c52cee::t_8608a4866ec13a 53-55
+  s_1c6f9160c52cee::t_0dae10d7d23d9c 189-195,197-198
+  s_422eaa9a1663e0::t_5e89119d2da124 6,136,226
+  s_1c6f9160c52cee::t_3bf542961df5fb 281-282,288-290,294-295
+src/features/logs/cloud-log-details.tsx
+  s_b8bf9918d5df01::t_65417883c7e4cb 84-90
+  s_b8bf9918d5df01::t_72485d9db2cd61 3-4,11,20,23
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_1c6f9160c52cee::t_35c152d902ae5f 162-163,168-180,185,187-203,208,210-211,216,218-229
+  s_1c6f9160c52cee::t_d9c7b97ce0635f 1167-1168,1197,1219
+  s_1c6f9160c52cee::t_0a3f4d386e8405 164-167,181-184,186,204-207,209,212-215,217
+  s_1c6f9160c52cee::t_6feec7a1f78f1d 24,36,806-810,827,834,845,1179-1183,1186-1189,1252,1261
+src-tauri/crates/barktail-reader/src/command.rs
+  s_1c6f9160c52cee::t_e07be14261ea57 98,112,167,169-171,175,177
+  s_1c6f9160c52cee::t_7553637da0c94b 4-5,53,91,96-97,99-108,113-114,116-117,120,122-132,146,157-166,168,172-174,176,178-196,272-274,276-279,281,283,288-292
+  s_1c6f9160c52cee::t_bb1a7e73a48944 58-61
+  s_1c6f9160c52cee::t_85bca9948cc753 8,21-50,66,293
+  s_1c6f9160c52cee::t_b0cdb0ae1354ba 294
+src/features/logs/__tests__/log-value-filter.test.ts
+  s_1c6f9160c52cee::t_c10bde6e271727 58-85
+  s_b8bf9918d5df01::t_9468664c12b34c 1-26,39-57,86-93,99,101
+  s_b8bf9918d5df01::t_4b0b825f2f068b 27-38,94-98,100
+src/features/logs/cloud-log-pane.tsx
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 14,17,49
+  s_1c6f9160c52cee::t_51408779cc7bef 51
+  s_1c6f9160c52cee::t_27256b070e5eb3 42-45,53-56,58-59,63-66
+  s_4501a8fe5c070a::t_bcc9602b516a1b 41
+  s_b676c927ea1188::t_7d84c324e32162 39-40,46-47
+src-tauri/src/commands.rs
+  s_1c6f9160c52cee::t_98db50848ebbd7 208
+  s_422eaa9a1663e0::t_7de249cdfb4236 3,7,129,131,135
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 4,6,96,110,117,128,136-152,154-156,258,267-270
+  s_1c6f9160c52cee::t_bb1a7e73a48944 99
+  s_1c6f9160c52cee::t_e0ca06dc1f0045 153
+  s_b676c927ea1188::t_17b8c209ee0939 259-266
+  s_1c6f9160c52cee::t_8528dd90cdcd52 271
+src/features/logs/log-row-search.ts
+  s_4501a8fe5c070a::t_2373bafc341f85 1-4,6-14,16,18,20-25,27-29,31-37,40-41,43-45,47-48,50,52-54,56-58,72
+  s_b676c927ea1188::t_ca269cde011baa 5,15,38
+  s_4501a8fe5c070a::t_b54542f0394fc0 17,19,26,30,39,42,51,55,59-71
+  s_1c6f9160c52cee::t_e6d1b250948638 49
+  s_4501a8fe5c070a::t_bcc9602b516a1b 46
+src/features/logs/log-pane.tsx
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 55,59,88,97
+src-tauri/src/settings/layout.rs
+  s_b676c927ea1188::t_17b8c209ee0939 27-29
+src/features/logs/log-row.tsx
+  s_b676c927ea1188::t_e0cc868ec2c73f 1,8,11,74-75,244,260-265,267-268,270-274
+  s_4501a8fe5c070a::t_bcc9602b516a1b 3,9,16,239-242
+  s_b8bf9918d5df01::t_72485d9db2cd61 5,7,73,81,293
+  s_4501a8fe5c070a::t_4b373077d8cf09 17-18,48,76,84,222,236,269
+src/features/logs/log-trace-groups.ts
+  s_b676c927ea1188::t_7d84c324e32162 1-5,7-32,41-48,52-54,56-57,59,64-90,95-96,100-112,118-123
+  s_b676c927ea1188::t_621ecf23d58b73 99
+  s_b676c927ea1188::t_9dc992aea3bc9b 33-39,49-51,55,58,60-63,113-116
+  s_1c6f9160c52cee::t_7446188e67f332 94
+  s_1c6f9160c52cee::t_54876a5217da3f 6
+  s_1c6f9160c52cee::t_7acb8f704648b5 91-93,98
+  s_4501a8fe5c070a::t_bcc9602b516a1b 97
+  s_1c6f9160c52cee::t_6debea67773348 40,117
+src-tauri/src/tail.rs
+  s_1c6f9160c52cee::t_8fcb98afa96fa4 13-14,24
+src/features/logs/__tests__/summary-fields.test.ts
+  s_1c6f9160c52cee::t_ff6569a4891960 46
+  s_1c6f9160c52cee::t_6ef60bf78a7679 10,28-33,47-54
+  s_1c6f9160c52cee::t_c10bde6e271727 59
+  s_1c6f9160c52cee::t_d9c7b97ce0635f 7,25,103-104,121
+  s_1c6f9160c52cee::t_1cb362fa586f6d 5,79
+  s_b8bf9918d5df01::t_9468664c12b34c 86-87
+  s_b676c927ea1188::t_ca269cde011baa 66,80,144-153
+  s_1c6f9160c52cee::t_261009abda4cc6 55-58,60-63
+  s_1c6f9160c52cee::t_bfeffdb1853fa3 26-27,64-65,154
+src/styles.css
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 266-272
+  s_1c6f9160c52cee::t_e7abc8fdd5c82c 233-236
+  s_1c6f9160c52cee::t_938e45fab30fd7 90,197-198
+  s_1c6f9160c52cee::t_1f36c6aad2cf6d 273
+src-tauri/crates/barktail-reader/src/command/tests.rs
+  s_1c6f9160c52cee::t_b8553122c7d75d 56,95-120,125-131
+  s_1c6f9160c52cee::t_85bca9948cc753 57-69,132
+  s_1c6f9160c52cee::t_e07be14261ea57 121-124
+src-tauri/src/cloud_logging.rs
+  s_b676c927ea1188::t_a1af190c59fa1c 31-32,191-194,202,220
+src/features/logs/log-timeline.tsx
+  s_1c6f9160c52cee::t_fc5816b32c6044 130
+  s_1c6f9160c52cee::t_bcaea7b174acb5 103-107,112-113,162-164,170
+  s_1c6f9160c52cee::t_6feec7a1f78f1d 12-19,21-22,109,119,157
+  s_1c6f9160c52cee::t_fbe4244ac56423 2-4,6-9,11,20,23-86,88-91,108,110,121,129,132-133,137,139,143-155,171,176-182,189-214,219-233,238-249,255,257,259-261,266-269,271-288,296-298,300-306
+  s_1c6f9160c52cee::t_938e45fab30fd7 136,138,183,215-218
+  s_1c6f9160c52cee::t_28bf8c61a23e07 5,87,92-95,97,99-102,114-118,128,158-161,165-169,172-175,184-188,234,237,250,252-253,258,262,264-265,270,299
+  s_1c6f9160c52cee::t_d586fae0bee76a 96
+  s_1c6f9160c52cee::t_c779b919046ce0 1,10,98,111,120,124-127,236,251,254,256,263,289-295
+  s_1c6f9160c52cee::t_f8ef59d070b800 134-135
+  s_1c6f9160c52cee::t_8c081a247e040a 122-123,140-142,235
+  s_1c6f9160c52cee::t_a90a4bf661ee0f 131,156
+src/features/logs/log-trace-row.tsx
+  s_b8bf9918d5df01::t_72485d9db2cd61 4,27
+  s_4501a8fe5c070a::t_4b373077d8cf09 14,26,43,83,93
+  s_b676c927ea1188::t_ca269cde011baa 90
+  s_1c6f9160c52cee::t_51070a0f64fd0a 34,78
+  s_b676c927ea1188::t_e0cc868ec2c73f 61,88
+  s_4501a8fe5c070a::t_bcc9602b516a1b 6,8,13,24-25,32,35,51-57,73,77
+  s_b676c927ea1188::t_621ecf23d58b73 1-3,5,7,9-12,15-23,28-31,33,36-42,44-50,58-60,62-72,74-76,79-82,84-87,92,94-98
+  s_b676c927ea1188::t_9dc992aea3bc9b 89,91
+src-tauri/crates/barktail-reader/src/tail/tests.rs
+  s_1c6f9160c52cee::t_53ee171a702d33 57,260,534-547,556-558,594-596,604-609,611-617,621-623
+src-tauri/src/cloud_logging/projects/api.rs
+  s_1c6f9160c52cee::t_8edda50b0c32f7 131-133
+  s_1c6f9160c52cee::t_5b2e64825ab8cc 14
+  s_1c6f9160c52cee::t_bb1a7e73a48944 1-4,109-112,138-139
+  s_1c6f9160c52cee::t_85bca9948cc753 5-6,12-13,15-53,55-108,121,141,158-159
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 54
+  s_1c6f9160c52cee::t_668c80a79dac61 7-11,113-120,122-130,134-137,140,142-157,160-162
+src/features/logs/__tests__/log-timeline-data.test.ts
+  s_1c6f9160c52cee::t_2386012643014a 135-136,142,147-148,154
+  s_1c6f9160c52cee::t_12a31612f31e1e 145
+  s_1c6f9160c52cee::t_c4f3ccd04eb979 14
+  s_1c6f9160c52cee::t_73490c83fb7089 1-4,6-13,15-134,157
+  s_1c6f9160c52cee::t_7b305a0b9be968 5,137,143-144,146,149,155-156
+  s_1c6f9160c52cee::t_fc5816b32c6044 138-141,150-153
+src/features/projects/workspace-panes.ts
+  s_1c6f9160c52cee::t_51408779cc7bef 272,337
+  s_1c6f9160c52cee::t_81e3db693ae4c6 483-486
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 91
+src/features/logs/log-reveal.ts
+  s_1c6f9160c52cee::t_e7abc8fdd5c82c 68-72
+  s_1c6f9160c52cee::t_951cfa1121e51c 8-14,20-22,24-27,73
+  s_1c6f9160c52cee::t_d3f6b223926078 15-19,23
+src/features/logs/log-timestamp.ts
+  s_1c6f9160c52cee::t_2989ee4ec46e3e 1-16
+src-tauri/src/settings/cloud_projects/tests.rs
+  s_b676c927ea1188::t_3368ce4ea09dbd 205,208-245,257-258,282-288,292,300,311-317
+  s_b676c927ea1188::t_bbc12ca278052c 260-262
+  s_1c6f9160c52cee::t_421f6b58396bb5 197-199,201-204,259
+  s_1c6f9160c52cee::t_d1d21fc27be0bb 99,146-196,200
+  s_4501a8fe5c070a::t_d320621a55fb9e 206-207,318
+src-tauri/src/cloud_logging/projects/history/tests.rs
+  s_1c6f9160c52cee::t_b8553122c7d75d 31-34,41,54,93-105,108-118,121-128
+  s_1c6f9160c52cee::t_97c1b2cd559009 63,76-77,85,106-107,119-120
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 24,28,45-53
+  s_1c6f9160c52cee::t_dc7d2aec37a9c5 55
+src-tauri/src/settings.rs
+  s_b676c927ea1188::t_17b8c209ee0939 191
+  s_1c6f9160c52cee::t_e0ca06dc1f0045 163-166
+  s_1c6f9160c52cee::t_e8bd5f6d4102b3 39,180-181,183,186-190,192
+src/features/logs/workspace-layout.tsx
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 15,30,47
+src-tauri/crates/barktail-agent/src/stream/tests.rs
+  s_1c6f9160c52cee::t_a3f359319a535c 24-25,36-38,64-66
+  s_1c6f9160c52cee::t_bac5680d7b128d 88,99,129,137
+src-tauri/src/remote/tail/tests.rs
+  s_1c6f9160c52cee::t_99bc37db9885c3 64,70-75,79-95,121
+src/features/logs/log-search-bar.tsx
+  s_4501a8fe5c070a::t_2373bafc341f85 1-93
+src/features/logs/log-types.ts
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 14,20
+src-tauri/src/main.rs
+  s_b676c927ea1188::t_17b8c209ee0939 110
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 102
+src/features/logs/__tests__/log-row-search.test.ts
+  s_4501a8fe5c070a::t_15679eae619e89 1-6,8-13,24-26,28-38,40-42,53-67,73-78,81-82,85-86
+  s_1c6f9160c52cee::t_2126da2d085d3f 43-51
+  s_4501a8fe5c070a::t_e4d7d88286637f 39
+  s_4501a8fe5c070a::t_064caeebe7f223 14-23,68-72
+  s_b676c927ea1188::t_ca269cde011baa 52,79,83
+  s_4501a8fe5c070a::t_b54542f0394fc0 7,27,80,84
+src/features/projects/use-cloud-projects.ts
+  s_1c6f9160c52cee::t_e8c8a5a3d78598 31-33,39
+  s_1c6f9160c52cee::t_5948913aba4f8d 37,41,53-57
+  s_469bc6c947d891::t_355fae4c05f19b 58
+src-tauri/src/cloud_logging/projects/cache/tests.rs
+  s_1c6f9160c52cee::t_a33092951b8d49 204-208,214-238,240-249,251-253,255-256,258-267,304
+  s_1c6f9160c52cee::t_fef141f33d7339 209-213,239,250,254,257
+  s_422eaa9a1663e0::t_542351aefc5169 10-17,111-132,162-193,199-203,268-303
+  s_1c6f9160c52cee::t_6d1fad493e6c0d 52-65,67-70,81-83,85-96,98-110
+  s_1c6f9160c52cee::t_baf318e48eab21 66,71-80,84,97,133-161
+  s_1c6f9160c52cee::t_9d2d56f50ff114 194-198
+src/features/logs/__tests__/worktree-log-panel.test.ts
+  s_1c6f9160c52cee::t_6feec7a1f78f1d 16,25,131-136
+  s_1c6f9160c52cee::t_0d961138a036d9 73
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 68
+  s_1c6f9160c52cee::t_617e6ccfe6efc3 137
+src/features/logs/log-timeline-data.ts
+  s_1c6f9160c52cee::t_8c081a247e040a 99,109-115,117
+  s_1c6f9160c52cee::t_fbe4244ac56423 1-2,5-10,12-27,34-64,66-68,71-82,88,95-98
+  s_1c6f9160c52cee::t_c779b919046ce0 105-108,116
+  s_1c6f9160c52cee::t_64e3fabf800975 3-4,28-33
+  s_1c6f9160c52cee::t_d586fae0bee76a 100-104
+  s_1c6f9160c52cee::t_28bf8c61a23e07 11,65,69-70,83-87,89-94
+src/features/logs/use-log-streams.ts
+  s_1c6f9160c52cee::t_b59e752fa2d013 286,292
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 46,49
+src/features/logs/log-controls.tsx
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 30,38,69-75
+  s_1c6f9160c52cee::t_938e45fab30fd7 97
+  s_1c6f9160c52cee::t_bcaea7b174acb5 52,56
+  s_b676c927ea1188::t_7d84c324e32162 2,21-25,31,43,77-85
+  s_1c6f9160c52cee::t_28bf8c61a23e07 36,59
+  s_1c6f9160c52cee::t_44a9396b5bfe1c 76
+src-tauri/src/settings/tests.rs
+  s_1c6f9160c52cee::t_8caf26cc7fc067 497-499,505,519,535-546,555,565,597,605,617
+src-tauri/src/cloud_logging/projects/tests.rs
+  s_1c6f9160c52cee::t_32a2833d5386b5 114
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 107,112
+src-tauri/src/cloud_logging/projects/timeline/cache.rs
+  s_1c6f9160c52cee::t_e0ca06dc1f0045 1,3-20,25-33,35-38,40,43-49,51,56-72,76-87,90-104,106,111
+  s_1c6f9160c52cee::t_aa1bb6093ecd08 2,21-24,34,39,41-42,50,105,107-110
+  s_1c6f9160c52cee::t_0bbe8c5bd08f71 73-75
+  s_1c6f9160c52cee::t_5c130f11f90a88 52-55,88-89
+src/features/logs/log-search-text.tsx
+  s_4501a8fe5c070a::t_422e4327455b93 1-32
+src/features/logs/cloud-project-logs.tsx
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 34,216,268
+  s_1c6f9160c52cee::t_643b16a957f10c 7,16,41,47,71-73,85,88,90-91,208,238,249-250,267,292
+  s_b676c927ea1188::t_7d84c324e32162 5,32,212,293
+  s_1c6f9160c52cee::t_91a510b14fc4d3 55,57,69-70,83-84,246
+  s_1c6f9160c52cee::t_c1ef5c2fb5faf1 277
+  s_1c6f9160c52cee::t_317e1488a0736b 56,63,86-87,89,163,172,217,237,242-245,264
+  s_1c6f9160c52cee::t_716705edd92744 52,211,225
+  s_1c6f9160c52cee::t_d586fae0bee76a 17,51,65-66,222-224,272
+  s_1c6f9160c52cee::t_059152f15bbc9f 36-37,46,54,58-60,169
+  s_422eaa9a1663e0::t_8c90410f944385 12,64
+  s_1c6f9160c52cee::t_084c2f691d7b5a 67
+  s_1c6f9160c52cee::t_bcaea7b174acb5 239-241,247-248
+  s_1c6f9160c52cee::t_83ada5539e9602 61
+src/features/logs/log-viewer.tsx
+  s_1c6f9160c52cee::t_c1ef5c2fb5faf1 13,33,71,74,229,323-325,475-478,532-537,539-545
+  s_4501a8fe5c070a::t_15679eae619e89 173
+  s_1c6f9160c52cee::t_4f3c2060dca71f 434-435
+  s_b8bf9918d5df01::t_e9981f3a9314fb 4,6,10,15,24-25,62-67,72,78,458-459,512-515,586,606,620-644,670
+  s_b676c927ea1188::t_ba11903e348b5f 2,19-20,49,59,115-119,121-122,125-128,130,135-172,174-181,392-398,400-409,420,422-423,425,429,442-444,446-451,561,581,609-619,653
+  s_1c6f9160c52cee::t_bcaea7b174acb5 647-650
+  s_1c6f9160c52cee::t_716705edd92744 21,51,384,390-391,424,605,607-608,645-646,651-652,676
+  s_1c6f9160c52cee::t_e6d1b250948638 260
+  s_4501a8fe5c070a::t_b54542f0394fc0 18,28,123-124,131-134,468
+  s_b676c927ea1188::t_e6c3c86ecaf145 1,22-23,52,69,76,85-88,91-98,110-114,182-191,223,315,399,549-558,562-568,579-580
+  s_1c6f9160c52cee::t_f4e0ee281ef9d3 11,578,654-660,668-669,671-675
+  s_1c6f9160c52cee::t_e7abc8fdd5c82c 16,120,410-419,421,426-428,430-433,436-441,445
+  s_1c6f9160c52cee::t_951cfa1121e51c 44,58,73,235-238,251,256-259,263,316-318,460,470,548
+  s_b676c927ea1188::t_9dc992aea3bc9b 383,385-389
+  s_b8bf9918d5df01::t_65417883c7e4cb 661-667
+  s_b676c927ea1188::t_ca269cde011baa 129
+  s_b676c927ea1188::t_889e8630583bde 559-560,598
+  s_1c6f9160c52cee::t_e4784cd657b476 452,677
+src-tauri/Cargo.toml
+  s_422eaa9a1663e0::t_2f9978c6730432 28
+src/features/logs/log-row-summary.tsx
+  s_b676c927ea1188::t_e0cc868ec2c73f 210-219,226-247
+  s_1c6f9160c52cee::t_443a9776a55a76 12,81-82,87-88,187-188
+  s_b676c927ea1188::t_ca269cde011baa 149,171
+  s_b676c927ea1188::t_621ecf23d58b73 1,3,5-7,9,11,13-21,23-43,73-79,96-100,102-103,105-116,118-120,131-138,140-146,150-155,159-163,167-170,172-177,179-180,182-183,186,189-193,195-201,203,205-209
+  s_4501a8fe5c070a::t_bcc9602b516a1b 2,8,44-72
+  s_b676c927ea1188::t_2caa26ea14eb77 220-225
+  s_b8bf9918d5df01::t_72485d9db2cd61 4,178,181,184-185,194,202
+  s_b676c927ea1188::t_9dc992aea3bc9b 22
+  s_4501a8fe5c070a::t_b2d67816a445e9 10,80,83-86,89-95,101,104,117,121-130,139,147-148,156-158,164-166,204
+src/features/logs/cloud-logging.ts
+  s_1c6f9160c52cee::t_e9226ad719a3eb 7-8,53,111-113
+  s_1c6f9160c52cee::t_f4e0ee281ef9d3 117
+  s_422eaa9a1663e0::t_eb58e1a1bb654e 30,32-36,40,51,61,88,91-97,102,108-109,118-119
+  s_b676c927ea1188::t_7d84c324e32162 31,37-39
+  s_1a8c8d0c185fe7::t_c5e608ae835351 41
+src-tauri/src/cloud_logging/projects.rs
+  s_1c6f9160c52cee::t_3c0ec6b2b6d0e3 18,22,132-133,135,137
+  s_1c6f9160c52cee::t_0bbe8c5bd08f71 331-337
+  s_1c6f9160c52cee::t_aa1bb6093ecd08 340-350
+  s_1c6f9160c52cee::t_f396aa2dafd8be 338-339,351-352
+src/lib/bindings.ts
+  s_1c6f9160c52cee::t_642e52dbb39397 55
+  s_1c6f9160c52cee::t_3d5abbae19e02b 85,89,91
+  s_1c6f9160c52cee::t_9987c9d0972245 23,31-34,37-38,43-44,47
+src/features/projects/cloud-projects.ts
+  s_422eaa9a1663e0::t_6a682222243ec3 4,51,53,89-98,392,603,658,668-670,775-777,783-787,789,797-799,816,818,820-828,834-854,856-859,869-870,877-878,882-884
+  s_1c6f9160c52cee::t_e8c8a5a3d78598 33,35-36,39-42,52,58,100,584-585,589-602,604-606,611-612,614-625,627-636,641-657,659-660,665-667,671-690,781,1021
+  s_1c6f9160c52cee::t_51408779cc7bef 3,117-123,135,914-928,930,932-939,941-956,978-983,985-991,994-1003,1031
+  s_1c6f9160c52cee::t_b7b2de6e8c8f12 414
+  s_1c6f9160c52cee::t_bdbc392bb1b123 12-18,124-125,127-131,133-134,161-162,714-731,734,782,863-864,866
+  s_4501a8fe5c070a::t_bcc9602b516a1b 99,692,959-974,976,1034
+  s_1c6f9160c52cee::t_2989ee4ec46e3e 7,113,126,132,163,637-640
+  s_1c6f9160c52cee::t_643b16a957f10c 586-588,613,661-664
+  s_1c6f9160c52cee::t_5948913aba4f8d 1024,1032
+  s_1c6f9160c52cee::t_fc5816b32c6044 477-479,481
+  s_1c6f9160c52cee::t_c1ef5c2fb5faf1 788,860-862,867-868,874,876,881
+  s_1c6f9160c52cee::t_a4b352fdefafbb 817,819,865
+  s_1c6f9160c52cee::t_c779e0776876d0 413,415-476,480,482-483,491-496,526-545,551-569,572,607-610,626
+  s_1c6f9160c52cee::t_4887dfb38a60a4 34,37-38,110,205-214
+  s_422eaa9a1663e0::t_183c3f0dc45313 158-160
+  s_1c6f9160c52cee::t_28a36f883ff3f6 359-370,374-382,399-406,484-490,546-550
+  s_1c6f9160c52cee::t_f62811853073e0 691,790-796,800-806,829-833,855
+  s_1c6f9160c52cee::t_5cd1025723d7f7 101,693
+src/features/settings/__tests__/terminal-defaults-dialog.test.ts
+  s_1c6f9160c52cee::t_6feec7a1f78f1d 19,23-24,33,41-42
+src/features/settings/terminal-defaults-dialog.tsx
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 2,29-33
+  s_1c6f9160c52cee::t_21e134a5db45a2 34
+src-tauri/src/bindings.rs
+  s_422eaa9a1663e0::t_1a5f354aa34cb1 26-27
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 29,32
+src/features/logs/log-text.tsx
+  s_1c6f9160c52cee::t_325b5a647d4a3b 148,187-189,193,196
+  s_4501a8fe5c070a::t_b2d67816a445e9 152,154,179
+  s_4501a8fe5c070a::t_422e4327455b93 1,5-6,136-140,142-143,153,157-163,169-170,180,206-207
+  s_1c6f9160c52cee::t_b64683edd1e936 181-182
+src-tauri/src/cloud_logging/projects/history.rs
+  s_1c6f9160c52cee::t_3c0ec6b2b6d0e3 10,25-46,49,55-58,80,88,91,98-103,186,212,233
+  s_1c6f9160c52cee::t_e07be14261ea57 118,121,123,129,132,140,147-148,150,152,168-169
+  s_422eaa9a1663e0::t_1a5f354aa34cb1 234-235,237-242
+  s_1c6f9160c52cee::t_97c1b2cd559009 117,119-120,130-131,133-139,141-146,170-178,189,224,236
+  s_1c6f9160c52cee::t_bb1a7e73a48944 47-48,50-54
+src-tauri/src/cloud_logging/projects/timeline.rs
+  s_1c6f9160c52cee::t_e0ca06dc1f0045 11,13,187
+  s_1c6f9160c52cee::t_5b2e64825ab8cc 110,112-113
+  s_1c6f9160c52cee::t_e0a2ed17138a54 1,3-10,14,16-28,30-31,33-71,77-82,125-131,140-154,160-176,178-186,188-192
+  s_1c6f9160c52cee::t_668c80a79dac61 2,29,32,83-89,91-104,106-109,111,116-124,132-139,177
+  s_1c6f9160c52cee::t_a26fb7c091fcee 15
+  s_1c6f9160c52cee::t_0ceb24ec0c2bde 90
+  s_1c6f9160c52cee::t_8edda50b0c32f7 114-115
+  s_1c6f9160c52cee::t_bb1a7e73a48944 72-76,155-159
+  s_1c6f9160c52cee::t_aa1bb6093ecd08 12
+  s_1c6f9160c52cee::t_f5f974b7c4d332 105
+src-tauri/src/cloud_logging/projects/cache/legacy.rs
+  s_422eaa9a1663e0::t_1a5f354aa34cb1 3-6,8-10,15,17-19,21-27,33-34,46-47,49
+  s_1c6f9160c52cee::t_0bbe8c5bd08f71 2,20
+  s_1c6f9160c52cee::t_054f30124c66e0 7,16,28,31-32,35-37,48
+  s_1c6f9160c52cee::t_3450328740fe8d 11-14
+  s_422eaa9a1663e0::t_483524288b63a1 1,29-30,38-45
+src/features/logs/__tests__/cloud-project-logs.test.ts
+  s_1c6f9160c52cee::t_e43cae1d8af81b 84,98,110-113
+  s_1c6f9160c52cee::t_5c84e1c6508445 47-48
+  s_1c6f9160c52cee::t_cdb92bc11a38c7 115
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 45
+  s_b676c927ea1188::t_9dc992aea3bc9b 68-80,119
+  s_1c6f9160c52cee::t_7b305a0b9be968 81,83,90,92,96,114,116-117
+  s_1c6f9160c52cee::t_6feec7a1f78f1d 22-25,41,63,85-86,103-109
+  s_1c6f9160c52cee::t_36e26d4893b42c 52,82,87-89,91,93-95,97,99-102,118
+  s_1c6f9160c52cee::t_abfd665fefb98e 120
+src/features/logs/worktree-log-panel.tsx
+  s_1c6f9160c52cee::t_716705edd92744 77,235,245-248
+  s_b8bf9918d5df01::t_e9981f3a9314fb 260-268,270-274
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 58,64,239,269
+docs/usage.md
+  s_1c6f9160c52cee::t_f4e0ee281ef9d3 145
+  s_1c6f9160c52cee::t_6feec7a1f78f1d 67,89,94,109
+  s_4501a8fe5c070a::t_15679eae619e89 133,136,138
+  s_422eaa9a1663e0::t_837b03d0fc4980 73-74
+  s_4501a8fe5c070a::t_d19df00eb120ab 135,137
+  s_b676c927ea1188::t_7ea5a93943d6b7 71
+  s_1c6f9160c52cee::t_a6a8d40a8bb7a8 57
+  s_b8bf9918d5df01::t_9468664c12b34c 147
+  s_b676c927ea1188::t_ca269cde011baa 69
+  s_1c6f9160c52cee::t_36e26d4893b42c 59,65,93
+  s_1c6f9160c52cee::t_f27db8d1498953 75
+  s_1c6f9160c52cee::t_a69abc9623d1b4 83
+  s_1c6f9160c52cee::t_694a30a603a462 61
+  s_1c6f9160c52cee::t_87aca47cddd8a0 60,66,68,84,134,146
+src/features/logs/log-value-filter.ts
+  s_422eaa9a1663e0::t_eb58e1a1bb654e 1-2,4-20,23-40,42-62,74-78
+  s_b8bf9918d5df01::t_4b0b825f2f068b 3,41
+  s_1c6f9160c52cee::t_a9fd5c455141ac 63-73
+  s_1c6f9160c52cee::t_ff6569a4891960 21-22
+src-tauri/src/cloud_logging/projects/api/tests.rs
+  s_1c6f9160c52cee::t_2e7fd031806f3d 1-42
+src/features/logs/__tests__/log-trace-groups.test.ts
+  s_b676c927ea1188::t_ca269cde011baa 115-116,124,141-143
+  s_1c6f9160c52cee::t_1678b824a8f811 119,139
+  s_b676c927ea1188::t_cc697cf8790d4b 1-4,7-9,11-29,52-114,117-118,120-123,125-129,131-133,136-138,169
+  s_b676c927ea1188::t_7ea5a93943d6b7 5-6,10,30-51,130,135,140,144-168
+  s_1c6f9160c52cee::t_291d00546005f8 134
+AGENTS.md
+  s_1c6f9160c52cee::t_f4e0ee281ef9d3 55
+  s_1c6f9160c52cee::t_7b305a0b9be968 51
+  s_1c6f9160c52cee::t_f5de98542b54bb 49-50
+src-tauri/src/cloud_logging/tests.rs
+  s_b676c927ea1188::t_cd68d501b5c4ae 18-21
+  s_b676c927ea1188::t_a1af190c59fa1c 7,26,56,59,62
+src/barktail-app.tsx
+  s_4501a8fe5c070a::t_dffc3d2cdf31dd 293
+src/features/projects/__tests__/cloud-projects.test.ts
+  s_422eaa9a1663e0::t_183c3f0dc45313 694
+  s_1c6f9160c52cee::t_2386012643014a 181,228-229,231-232,242-243,276,282
+  s_1c6f9160c52cee::t_f62811853073e0 207-211,651-660,674-683,692,1065-1068
+  s_1c6f9160c52cee::t_dfa9521e107aed 290,302-325
+  s_1c6f9160c52cee::t_206763e65b8ef4 1031,1040,1049,1054,1059,1112
+  s_1c6f9160c52cee::t_442425c8320ab8 1025-1029,1069-1070,1075-1076,1118
+  s_1c6f9160c52cee::t_28a36f883ff3f6 106-110,184-188,237-241,247-250,264-271,293-297
+  s_1c6f9160c52cee::t_ed89c7141967bd 1,62-76,93,97-100,133-140,287-289,387-421,600,776-899,1120,1151,1153
+  s_1c6f9160c52cee::t_d9c7b97ce0635f 3,541-599
+  s_1c6f9160c52cee::t_36e26d4893b42c 4,46-61,101-102,104-105,119,126-132,141-152,157-168,178-180,182-183,195,197-198,200-201,212-214,216-219,227
+  s_1c6f9160c52cee::t_9e7710f32a3e6e 1020-1024,1030,1032-1039,1041-1048,1050-1053,1055-1058,1061,1063-1064,1077-1083,1085-1093,1100-1111,1113,1117,1119
+  s_422eaa9a1663e0::t_b8b173c40009fd 701,704,729-730,735,737-739,748-754,773-775
+  s_1c6f9160c52cee::t_41bea48b2380b5 103,111-118,120-125,153-156,169-177,189-194,196,199,230,233-236,244-246,251-263,272-275,277-281,283-286,291-292,298-301
+  s_b676c927ea1188::t_7ea5a93943d6b7 602-625
+  s_422eaa9a1663e0::t_a43a1b759ea3d0 705,709,713-720,723-728,731-734,736,740-747,755-772
+  s_1c6f9160c52cee::t_298d8d6454a7eb 202-206,215,220-226
+  s_422eaa9a1663e0::t_7e12e5821d57ee 6,94-96,684-691,693,695-698
+  s_1c6f9160c52cee::t_ada62724acbae1 1060,1062,1071-1074,1084,1094-1099,1114-1116
+  s_1c6f9160c52cee::t_617e1318d4d0f4 422,601,1121
+src/features/logs/cloud-log-tree.tsx
+  s_b8bf9918d5df01::t_72485d9db2cd61 1,26,70,78-81
+  s_422eaa9a1663e0::t_c7340f673dfc04 82
+src-tauri/src/settings/cloud_projects.rs
+  s_b676c927ea1188::t_bbc12ca278052c 304-306
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 329
+  s_b676c927ea1188::t_17b8c209ee0939 32-33,112-145,239,298-303,307-309,311
+  s_1c6f9160c52cee::t_e8bd5f6d4102b3 4,52-61,71-111,283,310
+  s_4501a8fe5c070a::t_fcfa8c7877b887 312
+src/features/projects/use-workspace.ts
+  s_1c6f9160c52cee::t_51408779cc7bef 176,181,186-188,193-195,344
+  s_4501a8fe5c070a::t_bcc9602b516a1b 345
+src/features/logs/log-value-filter-items.tsx
+  s_422eaa9a1663e0::t_6506d9a7a5ad49 1-16
+src-tauri/src/settings/viewer.rs
+  s_1c6f9160c52cee::t_dc8ebe1405fab3 12,21,37-38,52,67,109-111,153
+src-tauri/src/tail/tests.rs
+  s_1c6f9160c52cee::t_18c8d09f126301 13
+src-tauri/src/cloud_logging/projects/timeline/tests.rs
+  s_1c6f9160c52cee::t_bb1a7e73a48944 19-21,39-42,49-50,53-59,68-70,78-79
+  s_1c6f9160c52cee::t_b500898f1409fc 105-121,127-128,130-131,134,201
+  s_1c6f9160c52cee::t_5b2e64825ab8cc 34-37,64-66
+  s_1c6f9160c52cee::t_8e7712d94ce411 135-143
+  s_1c6f9160c52cee::t_2e7fd031806f3d 2-3,67,71,83-95,97-103,123-126,145-200
+  s_1c6f9160c52cee::t_ebfda10cbccd0e 1,4-18,22-26,32-33,38,43-48,51-52,60-63,72,74-75,77,80-82,104
+  s_1c6f9160c52cee::t_e0ca06dc1f0045 122,129,132-133,144
+  s_1c6f9160c52cee::t_ecb7fa1ce31653 27-31,73,76,96
+src-tauri/crates/barktail-reader/src/tail.rs
+  s_1c6f9160c52cee::t_072e251b9c7966 72-74,319,489,491-493,661-667,723,740,773-777,781
+src-tauri/Cargo.lock
+  s_422eaa9a1663e0::t_4f30ec8140835f 123,871-882,1361-1369,1376-1384,1970-1980,2843-2867,3245-3256,4123-4128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7974e75ca38fc30dccbbf9714714b449ce1ff7036f205cf1fe31516191b9fadb",
+  "prompts": {},
+  "sessions": {
+    "s_1a8c8d0c185fe7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2996c-5e44-7e32-a80c-a767bd782bfe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_1c6f9160c52cee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e2-3ce9-7292-b7ef-ee191bb0a48c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_422eaa9a1663e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299ae-4813-7de3-ad5a-2b8b86301532",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_4501a8fe5c070a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299bb-3de4-7ee2-a650-c36b39f168c5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_469bc6c947d891": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29982-826d-7253-b756-466c2c8589ae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_b676c927ea1188": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2999e-9727-7c11-a205-251c12278ec8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_b8bf9918d5df01": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299ba-a116-7cb2-9357-7cfceedb3d24",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
