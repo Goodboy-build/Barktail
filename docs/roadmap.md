@@ -10,26 +10,13 @@ When several worktrees run side by side, each has its own copy of the same log p
 
 ## Future ideas
 
-### Register worktrees from the CLI
+Discuss these proposals and track their progress in [GitHub Issues](https://github.com/Goodboy-build/Barktail/issues).
 
-Give AI agents a non-interactive `barktail add` command they can run when they create a worktree. The command should use the current checkout by default, accept an explicit worktree path, and let agents specify where their processes will write logs. The worktree should appear in Barktail’s sidebar even if its logs haven’t been created yet.
-
-```sh
-barktail add --worktree /path/to/worktree --log-dir tmp/logs
-```
-
-### Share log settings in `bark.json`
-
-Let teams check a `bark.json` file into the repository root to define the default log directory for each worktree. An agent can read it before starting services and write their logs to the configured path relative to its worktree. Barktail reads the same setting to find those logs.
-
-### Filter more of the stream
-
-Add text search across log messages and log level filtering. Include and exclude patterns could also let a worktree follow custom filenames and archived logs.
-
-### Show Docker service logs
-
-Detect Docker and running containers or Compose services associated with each worktree. Add a Docker icon to the log viewer that users can toggle to include those service logs alongside local log files. Keep Docker logs off by default and disable the icon when Docker is unavailable or no running services match the worktree.
-
-### Tunnel worktree services through a custom domain
-
-Let developers reach a service running in a worktree through a domain they own. Barktail could map a hostname to the service’s local port through a built-in tunnel or an ngrok integration.
+- [Register worktrees from the CLI](https://github.com/Goodboy-build/Barktail/issues/22)
+- [Share log directory defaults in bark.json](https://github.com/Goodboy-build/Barktail/issues/23)
+- [Search log messages and filter by severity](https://github.com/Goodboy-build/Barktail/issues/24)
+- [Follow custom log filenames and open archived logs](https://github.com/Goodboy-build/Barktail/issues/25)
+- [Show Docker service logs for a worktree](https://github.com/Goodboy-build/Barktail/issues/26)
+- [Tunnel worktree services through a custom domain](https://github.com/Goodboy-build/Barktail/issues/27)
+- [Add a Google Cloud Logging project connection](https://github.com/Goodboy-build/Barktail/issues/28)
+- [Tail logs from Cloud Run services, Cloud Functions, and Cloud Run jobs](https://github.com/Goodboy-build/Barktail/issues/29)
