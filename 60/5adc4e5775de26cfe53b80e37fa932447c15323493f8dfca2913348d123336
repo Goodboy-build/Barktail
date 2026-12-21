@@ -1,0 +1,19 @@
+docs/roadmap.md
+  s_e8946e3098e212::t_4686a78e1a706f 13-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "605adc4e5775de26cfe53b80e37fa932447c15323493f8dfca2913348d123336",
+  "prompts": {},
+  "sessions": {
+    "s_e8946e3098e212": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28ed4-ee44-7062-a12c-c6d6899bf274",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
