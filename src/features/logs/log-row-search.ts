@@ -1,10 +1,10 @@
 import type { SummaryFieldPath } from './cloud-logging'
-import type { TraceRow } from './log-trace-groups'
+import type { LogTraceGroup, TraceRow } from './log-trace-groups'
 
 import { previewSummaryFields } from './cloud-logging'
 import { logTimestampDisplay, previewHttpUserAgent } from './log-row-summary'
 import { plainLogText } from './log-text'
-import { traceSummary, traceSummaryFields } from './log-trace-groups'
+import { traceSources, traceSummary, traceSummaryFields } from './log-trace-groups'
 
 interface LogRowSearchOptions {
   showSource: boolean
@@ -12,61 +12,125 @@ interface LogRowSearchOptions {
   summaryPaths?: SummaryFieldPath[]
 }
 
-export function createLogRowMatcher(pattern: RegExp, { showSource, showDate, summaryPaths }: LogRowSearchOptions) {
-  const matches = (text: string | undefined) => text !== undefined && text.search(pattern) >= 0
-  const cached = new WeakMap<TraceRow, boolean>()
+interface LogRowMatch {
+  row: TraceRow
+  group?: LogTraceGroup
+}
 
-  function matchesRow(row: TraceRow): boolean {
+export function createLogRowSearch(pattern: RegExp, { showSource, showDate, summaryPaths }: LogRowSearchOptions) {
+  const cached = new WeakMap<TraceRow, string[]>()
+
+  function* searchableText(row: TraceRow) {
     const group = 'trace' in row
     const trace = group ? traceSummary(row.entries) : undefined
     const entry = group ? undefined : row.cloudEntry
     const summary = trace ?? entry
 
-    if (!group && (showSource && matches(row.source) || !entry && matches(plainLogText(row.text)))) {
-      return true
+    if (showSource) {
+      if (group) {
+        yield* traceSources(row.entries)
+      } else {
+        yield row.source
+      }
     }
 
     if (!summary) {
-      return false
+      if (!group) {
+        yield plainLogText(row.text)
+      }
+
+      return
     }
 
     const request = summary.httpRequest
     if (request) {
       const { method, status, userAgent, url } = request
-      if (matches(method) || status !== undefined && matches(String(status))
-        || userAgent && matches(previewHttpUserAgent(userAgent))
-        || url && matches(plainLogText(url))) {
-        return true
-      }
-    } else if (summary.message && matches(plainLogText(summary.message))) {
-      return true
+      yield method
+      yield status?.toString()
+      yield userAgent && previewHttpUserAgent(userAgent)
+      yield url && plainLogText(url)
+    } else if (summary.message) {
+      yield plainLogText(summary.message)
     }
 
     const timestamp = trace?.firstTimestamp ?? entry?.timestamp
-    const end = trace?.endTimestamp
-    if (matches(summary.severity)
-      || timestamp && matches(logTimestampDisplay(timestamp, group || showDate).label)
-      || end && matches(logTimestampDisplay(end, trace?.showEndDate).label)
-      || group && matches(`· ${row.entries.length} events`)) {
-      return true
+    yield summary.severity
+    yield timestamp && logTimestampDisplay(timestamp, group || showDate).label
+    yield group ? row.trace : entry?.trace
+    if (trace?.endTimestamp) {
+      yield logTimestampDisplay(trace.endTimestamp, trace.showEndDate).label
     }
 
-    if (!summaryPaths?.length) {
-      return false
+    if (group) {
+      yield `· ${row.entries.length} events`
     }
 
-    const fields = group ? traceSummaryFields(row.entries, summaryPaths) : previewSummaryFields(row.text, summaryPaths)
-    return fields.some(({ value }) => matches(value))
+    if (summaryPaths?.length) {
+      const fields = group ? traceSummaryFields(row.entries, summaryPaths) : previewSummaryFields(row.text, summaryPaths)
+      for (const { value } of fields) {
+        yield value
+      }
+    }
   }
 
-  return (row: TraceRow) => {
+  function matchedText(row: TraceRow) {
     const previous = cached.get(row)
-    if (previous !== undefined) {
+    if (previous) {
       return previous
     }
 
-    const match = matchesRow(row)
-    cached.set(row, match)
-    return match
+    const matches = []
+    for (const text of searchableText(row)) {
+      if (text !== undefined && text.search(pattern) >= 0) {
+        matches.push(text)
+      }
+    }
+
+    cached.set(row, matches)
+    return matches
   }
+
+  return (rows: readonly TraceRow[], expanded?: ReadonlySet<number>) => {
+    const matches: LogRowMatch[] = []
+    for (const row of rows) {
+      const summary = matchedText(row)
+      if (summary.length) {
+        matches.push({ row })
+      }
+
+      if ('trace' in row) {
+        // A collapsed group represents matches in text shared with its members.
+        const shown = expanded?.has(row.id) ? undefined : new Set(summary)
+        for (const entry of row.entries) {
+          if (matchedText(entry).some((text) => !shown?.has(text))) {
+            matches.push({
+              row: entry,
+              group: row
+            })
+          }
+        }
+      }
+    }
+
+    return matches
+  }
+}
+
+export function nextLogRowMatch(matches: LogRowMatch[], rows: TraceRow[], current: number, top: number, direction: -1 | 1) {
+  if (!matches.length) {
+    return
+  }
+
+  let next = current + direction
+  if (current < 0) {
+    const positions = new Map(rows.map((row, index) => [row, index]))
+    const start = matches.findIndex(({ row, group }) => {
+      const position = positions.get(row) ?? (group && positions.get(group))
+      return position !== undefined && position >= top
+    })
+
+    next = Math.max(0, start) + Math.min(direction, 0)
+  }
+
+  return matches[(next + matches.length) % matches.length]
 }

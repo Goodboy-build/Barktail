@@ -1,4 +1,5 @@
 use super::*;
+use std::os::unix::fs::symlink;
 use tempfile::tempdir;
 
 fn entry(second: u32) -> CloudProjectLog {
@@ -13,6 +14,18 @@ fn cutoff() -> OffsetDateTime {
 
 fn load(store: &SettingsStore, target: &CloudLogTarget) -> Vec<CloudProjectLog> {
     read(store, target, cutoff(), None, None).unwrap().entries
+}
+
+#[test]
+fn rejects_a_database_symlink_without_creating_its_target() {
+    let fixture = tempdir().unwrap();
+    let directory = fixture.path().join("cache");
+    fs::create_dir(&directory).unwrap();
+    let target = fixture.path().join("other.sqlite3");
+    symlink(&target, directory.join(DATABASE_FILE)).unwrap();
+
+    assert!(open(&directory).is_err());
+    assert!(!target.exists());
 }
 
 #[test]
@@ -130,6 +143,26 @@ fn imports_legacy_entries_on_first_read_and_removes_the_file_after_commit() {
 
     write(&store, &target, &[entry(2)]).unwrap();
     assert_eq!(load(&store, &target).len(), 2);
+}
+
+#[test]
+fn honors_the_original_json_cache_size_limit() {
+    const LIMIT: usize = 8 * 1024 * 1024;
+    for (size, accepted) in [(LIMIT, true), (LIMIT + 1, false)] {
+        let fixture = tempdir().unwrap();
+        let store = SettingsStore::new(fixture.path().to_owned());
+        store.add_cloud_project("sample-project").unwrap();
+        let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
+        let directory = store.cloud_log_cache();
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join(format!("sample-project-{}.json", query_key(&target)));
+        let mut contents = format!("[{}]", entry(1).text).into_bytes();
+        contents.resize(size, b' ');
+        fs::write(&path, contents).unwrap();
+
+        assert_eq!(load(&store, &target).len(), usize::from(accepted));
+        assert_eq!(path.exists(), !accepted);
+    }
 }
 
 #[test]

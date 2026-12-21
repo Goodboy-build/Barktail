@@ -54,7 +54,7 @@ If you see **No route to host** for a nearby device, check the network or VPN co
 
 Hover over a Cloud Logging project to reveal the **…** menu inside the right edge of its row and choose **Add log view…** to save a name and a filter. Paste or type a Cloud Logging query, for example `severity >= ERROR`, and choose **Save view**. Saved views appear beneath their project and use the same row spacing and menu placement as worktrees. Queries can contain multiple lines and timestamp conditions. The project entry opens all logs within the selected time range and each saved view applies its filter within that range. Use the saved view’s **…** menu to edit or remove it. You can also reach the menus with Tab. [Cloud Logging query language](https://docs.cloud.google.com/logging/docs/view/logging-query-language)
 
-Use the time range to the left of the log controls to choose **Last 24 hours**, **Last 7 days**, **Last 14 days**, or **Last 30 days**. With **Timeline** enabled, Barktail requests timestamps across that range using the saved Cloud Logging filter. Busy ranges can use a sample and show **Estimated**. If your filter already samples by `insertId` and the timeline reaches its counting limit, choose a shorter range or narrow the filter. Opening the timeline highlights the interval in view and keeps your place in the log list. Click a bar to browse that interval’s logs. Choose **Refresh Cloud timeline** for updated counts. If you’ve selected an interval, hide the timeline to resume live logs.
+Use the time range to the left of the log controls to choose **Last 24 hours**, **Last 7 days**, **Last 14 days**, or **Last 30 days**. With **Timeline** enabled, Barktail requests timestamps across that range using the saved Cloud Logging filter. Busy ranges can use a sample and show **Estimated**. If your filter already samples by `insertId` and the timeline reaches its counting limit, choose a shorter range or narrow the filter. Opening the timeline highlights the interval in view and keeps your place in the log list. Choose **Refresh Cloud timeline** for updated counts in live view. Click a bar to browse its logs and use **Refresh Cloud interval logs** to fetch that interval again. Hide the timeline to resume live logs.
 
 Scroll all the way to the top to find **Load older logs** in the log list. Choose it to bring older entries into view, or keep scrolling up to fetch them as you browse. In a timeline interval, older pages stay inside that interval. If the entries fit in the pane, scroll up or press **Home** in the log output to reveal the action. In live mode, choose **Follow latest** to return to the newest entries. Barktail keeps the range for each pane when you reopen the app.
 
@@ -68,7 +68,7 @@ Cloud panels have the same **Log filenames**, **Follow latest**, **Wrap lines**,
 
 In a saved Cloud view such as **Security**, turn on **Group by trace** to fold consecutive entries with the same trace into one row. Barktail remembers the setting for each saved view. The group shows its first timestamp, event count, and the full request URL when available. It also shows the last timestamp when it falls in a different second. Expand the group to see each event's date and time and open or copy its original JSON.
 
-With **Log filenames** set to **Icon**, the group uses the file icon for one source and stacked files for multiple sources. Hover over that icon for the source names and over the blue trace icon for the full trace ID. Each summary badge uses the newest event in the group that contains its field. Hover over the badge to see the field path and the contributing event's timestamp.
+With **Log filenames** set to **Text**, the filename column lists the group's distinct sources. In **Icon** mode, hover over the file or stacked files icon for the source names. Hover over the blue trace icon for the full trace ID. Each summary badge uses the newest event in the group that contains its field. Hover over the badge to see the field path and the contributing event's timestamp.
 
 Barktail stores Google Cloud log entries in `~/.barktail/cloud-logs/logs.sqlite3`. The database has a 512 MiB limit, shared across Cloud projects and saved views. Barktail imports entries from the previous JSON cache when it first opens the database and evicts the oldest entries as the cache fills.
 
@@ -134,7 +134,7 @@ Barktail reports a log directory as unavailable if its path contains a symlink.
 
 Press **⌘F** to search the loaded rows in the active worktree or Cloud log pane. Barktail highlights matches as you type and ignores letter case. Use **Enter** and **Shift+Enter** to move between matching rows. Press **Esc** to close the search and remove the highlights.
 
-Search includes log messages and displayed summary fields. Expand a trace group to search its individual events. Moving to a match pauses **Follow latest** while new logs continue to arrive.
+Search includes log messages, displayed summary fields, and trace IDs. Navigating to a matching event in a collapsed trace opens its group. Clearing the search closes groups that Find opened and keeps groups you opened yourself. Moving to a match pauses **Follow latest** while new logs continue to arrive.
 
 ### Structured entries
 

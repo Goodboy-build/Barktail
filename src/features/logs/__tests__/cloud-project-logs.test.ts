@@ -135,3 +135,35 @@ test('keeps the older logs action out of the initial render even when more entri
   expect(html).toContain('aria-label="Log output"')
   expect(html).not.toContain('Load older logs')
 })
+
+test.each([
+  ['Refresh', undefined],
+  ['Retry', 'Could not load Cloud logs.']
+] as const)('offers %s for the selected Cloud interval', (action, intervalError) => {
+  const html = renderToStaticMarkup(createElement(CloudProjectLogs, {
+    ...logProps,
+    connection: { kind: 'connected' },
+    selection: {
+      ...logProps.selection,
+      mode: 'timeline',
+      cached: false,
+      timeline: {
+        id: 2,
+        cached: false,
+        counts: null,
+        loading: false,
+        intervalError,
+        interval: {
+          start: Date.parse('2026-12-21T11:00:00Z'),
+          end: Date.parse('2026-12-21T12:00:00Z')
+        }
+      }
+    },
+    viewer: {
+      ...logProps.viewer,
+      showTimeline: true
+    }
+  }))
+
+  expect(html).toContain(`aria-label="${action} Cloud interval logs"`)
+})

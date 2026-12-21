@@ -17,6 +17,14 @@ export interface LogTraceGroup {
 
 export type TraceRow = LogEntry | LogTraceGroup
 
+export function logRowKey(row: TraceRow) {
+  return 'trace' in row ? `trace-${row.id}` : row.id
+}
+
+export function traceSources(entries: LogEntry[]) {
+  return [...new Set(entries.map(({ source }) => source))]
+}
+
 export function groupTraceEntries(lines: LogEntry[]): TraceRow[] {
   const rows: TraceRow[] = []
   for (let start = 0; start < lines.length;) {
@@ -44,12 +52,12 @@ export function groupTraceEntries(lines: LogEntry[]): TraceRow[] {
   return rows
 }
 
-export function expandTraceGroups(groups: TraceRow[], expanded: ReadonlySet<number>) {
+export function expandTraceGroups(groups: TraceRow[], expanded: ReadonlySet<number>, searchGroup?: number) {
   const children = new Set<number>()
   const rows: TraceRow[] = []
   for (const row of groups) {
     rows.push(row)
-    if ('trace' in row && expanded.has(row.id)) {
+    if ('trace' in row && (row.id === searchGroup || expanded.has(row.id))) {
       for (const line of row.entries) {
         children.add(line.id)
         rows.push(line)

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { CloudLogDetails } from './cloud-log-details'
 import { type CloudLogDetail, type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogInspection, type LogSummaryFields, previewSummaryFields, severityClass } from './cloud-logging'
 import { getLogHeaderScrollOffset } from './log-reveal'
-import { HttpRequestSummary, LogSourceIcon, LogSummaryBadges, LogTimestamp, LogTraceBadge } from './log-row-summary'
+import { HttpRequestSummary, LogSource, LogSummaryBadges, LogTimestamp, LogTraceBadge } from './log-row-summary'
 import { LogSearchText } from './log-search-text'
 import { LogText, plainLogText } from './log-text'
 import { useClipboardCopy } from './use-clipboard-copy'
@@ -229,18 +229,11 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
         ref={expanded ? row : undefined}
         onClick={entry ? toggleDetails : undefined}
       >
-        {sourceDisplay === 'text' && (
-          <span
-            className='log-source'
-            title={line.source}
-          ><LogSearchText text={line.source} /></span>
-        )}
-        {sourceDisplay === 'icon' && (
-          <LogSourceIcon
-            sources={[line.source]}
-            tooltip={sourceTooltip}
-          />
-        )}
+        <LogSource
+          sources={[line.source]}
+          display={sourceDisplay}
+          tooltip={sourceTooltip}
+        />
         <span className={cn('log-message', traceChild && 'border-s-2 border-border ps-2')}>
           {entry
             ? (

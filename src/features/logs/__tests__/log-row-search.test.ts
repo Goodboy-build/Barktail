@@ -4,10 +4,11 @@ import { expect, test } from 'vitest'
 
 import type { LogEntry } from '../log-types'
 
-import { createLogRowMatcher } from '../log-row-search'
+import { createLogRowSearch, nextLogRowMatch } from '../log-row-search'
+import { LogTraceBadge } from '../log-row-summary'
 import { createLogSearchPattern, LogSearchPattern } from '../log-search-text'
 import { LogText } from '../log-text'
-import { groupTraceEntries } from '../log-trace-groups'
+import { expandTraceGroups, groupTraceEntries, logRowKey } from '../log-trace-groups'
 
 test('finds literal text across ANSI runs in loaded rows', () => {
   const rows = [
@@ -24,7 +25,7 @@ test('finds literal text across ANSI runs in loaded rows', () => {
   ]
 
   const pattern = createLogSearchPattern('item[0]')!
-  expect(rows.filter(createLogRowMatcher(pattern, { showSource: false }))).toEqual([rows[1]])
+  expect(createLogRowSearch(pattern, { showSource: false })(rows)).toEqual([{ row: rows[1] }])
   expect(createLogSearchPattern('')).toBeUndefined()
 })
 
@@ -77,10 +78,78 @@ test('finds the full HTTP URL and summary values in trace groups', () => {
   }
 
   for (const query of ['ERROR', '503', 'https://example.test/jobs?internal=true', '/jobs', 'request-[7]']) {
-    expect(groups.filter(createLogRowMatcher(createLogSearchPattern(query)!, options))).toEqual(groups)
+    expect(createLogRowSearch(createLogSearchPattern(query)!, options)(groups)).toEqual([{ row: groups[0] }])
   }
 
   for (const query of ['requests', 'Hidden payload']) {
-    expect(groups.filter(createLogRowMatcher(createLogSearchPattern(query)!, options))).toEqual([])
+    expect(createLogRowSearch(createLogSearchPattern(query)!, options)(groups)).toEqual([])
   }
+})
+
+const trace = 'projects/sample-project/traces/trace-a'
+
+function traceEntry(id: number, message: string, group = trace, source = 'requests'): LogEntry {
+  return {
+    id,
+    source,
+    text: JSON.stringify({ textPayload: message }),
+    cloudEntry: {
+      message,
+      trace: group
+    }
+  }
+}
+
+test('finds and highlights a trace ID and finds sources shown in a grouped filename column', () => {
+  const first = traceEntry(1, 'First log')
+  const second = traceEntry(2, 'Last log', trace, 'audit')
+  const groups = groupTraceEntries([first, second])
+  const pattern = createLogSearchPattern('TRACES/TRACE-A')!
+  const search = createLogRowSearch(pattern, { showSource: true })
+  expect(search([first])).toEqual([{ row: first }])
+  expect(search(groups)).toEqual([{ row: groups[0] }])
+
+  const html = renderToStaticMarkup(createElement(LogSearchPattern, { value: pattern }, createElement(LogTraceBadge, { trace })))
+  expect(html).toContain(`aria-label="Trace ${trace}"`)
+  expect(html).toContain('<mark class="log-search-match">traces/trace-a</mark>')
+
+  const filename = createLogSearchPattern('audit')!
+  expect(createLogRowSearch(filename, { showSource: true })(groups)).toEqual([{ row: groups[0] }])
+  expect(createLogRowSearch(filename, { showSource: false })(groups)).toEqual([])
+})
+
+test('keeps unique member matches and counts shared text once while a trace is collapsed', () => {
+  const first = traceEntry(1, 'Cache lookup failed')
+  const second = traceEntry(2, 'Request failed')
+  const groups = groupTraceEntries([first, second])
+  const search = createLogRowSearch(createLogSearchPattern('failed')!, { showSource: false })
+  expect(search(groups).map(({ row }) => logRowKey(row))).toEqual(['trace-1', 1])
+  expect(search(groups, new Set([1])).map(({ row }) => logRowKey(row))).toEqual(['trace-1', 1, 2])
+})
+
+test('navigates collapsed trace members in order and keeps manual expansions when search clears', () => {
+  const first = traceEntry(1, 'needle one')
+  const second = traceEntry(2, 'needle two')
+  const traceTail = traceEntry(3, 'Trace finished')
+  const manual = [traceEntry(4, 'Something else', 'trace-b'), traceEntry(5, 'Finished', 'trace-b')]
+  const regular = traceEntry(6, 'needle three', 'trace-c')
+  const groups = groupTraceEntries([first, second, traceTail, ...manual, regular])
+  const manuallyExpanded = new Set([4])
+  const searchRows = createLogRowSearch(createLogSearchPattern('needle')!, { showSource: false })
+  const matches = searchRows(groups, manuallyExpanded)
+  const collapsed = expandTraceGroups(groups, manuallyExpanded).rows
+  const next = nextLogRowMatch(matches, collapsed, -1, 0, 1)
+  expect(next).toEqual({
+    row: first,
+    group: groups[0]
+  })
+
+  const { rows } = expandTraceGroups(groups, manuallyExpanded, next?.group?.id)
+  expect(rows).toEqual([groups[0], first, second, traceTail, groups[1], ...manual, regular])
+  expect(nextLogRowMatch(matches, rows, 0, 1, 1)?.row).toBe(second)
+  expect(nextLogRowMatch(matches, rows, 1, 2, -1)?.row).toBe(first)
+  expect(nextLogRowMatch(matches, rows, 2, 7, 1)?.row).toBe(first)
+  expect(nextLogRowMatch(matches, rows, -1, 2, 1)?.row).toBe(second)
+  expect(searchRows(groups, manuallyExpanded)).toEqual(matches)
+  expect(expandTraceGroups(groups, manuallyExpanded).rows).toEqual([groups[0], groups[1], ...manual, regular])
 })

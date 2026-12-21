@@ -38,6 +38,7 @@ interface CloudTimelineSelection {
   error?: string
   interval?: CloudLogInterval
   loadingInterval?: boolean
+  intervalError?: string
 }
 
 export interface CloudProjectSelection {
@@ -567,52 +568,71 @@ export function createCloudWorkspace() {
     }
   }
 
-  function refresh(pane: string, retryTail = true) {
+  function refresh(pane: string, manual = true) {
     const selection = getSnapshot().selections[pane]
-    if (selection && !selection.loading && !selection.timeline?.interval) {
-      updateSelection(pane, selection.id, (current) => ({
-        ...current,
-        loading: true,
-        mode: retryTail && current.mode !== 'tail' ? 'pending' : current.mode,
-        liveMessage: retryTail ? undefined : current.liveMessage
-      }))
-
-      void readSelected()
-    }
-  }
-
-  async function loadInterval(pane: string, interval: CloudLogInterval) {
-    const selection = getSnapshot().selections[pane]
-    const timeline = selection?.timeline
-    const bounds = timeline?.counts?.interval
-    if (!selection || !timeline || !bounds || timeline.loadingInterval
-      || interval.start >= interval.end || interval.start < bounds.start || interval.end > bounds.end) {
+    if (!selection || selection.loading) {
       return
     }
 
+    if (selection.timeline?.interval) {
+      if (manual) {
+        void loadInterval(pane)
+      }
+
+      return
+    }
+
+    updateSelection(pane, selection.id, (current) => ({
+      ...current,
+      loading: true,
+      mode: manual && current.mode !== 'tail' ? 'pending' : current.mode,
+      liveMessage: manual ? undefined : current.liveMessage
+    }))
+
+    void readSelected()
+  }
+
+  async function loadInterval(pane: string, interval?: CloudLogInterval) {
+    const selection = getSnapshot().selections[pane]
+    const timeline = selection?.timeline
+    const selected = interval ?? timeline?.interval
+    if (!selection || !timeline || !selected || timeline.loadingInterval) {
+      return
+    }
+
+    // Chart bounds can move after a bar was selected from cached counts.
+    const bounds = timeline.counts?.interval
+    if (interval && (!bounds || interval.start >= interval.end || interval.start < bounds.start || interval.end > bounds.end)) {
+      return
+    }
+
+    const refreshing = interval === undefined
+    const visible = selection.history?.snapshot ?? selection.snapshot
     const { id, projectId, viewName, range } = selection
     const request = Symbol()
     const check = accessChecks.get(projectId)
     const accessRequest = ++nextRequest
     historyReads.set(pane, request)
-    cleared.delete(id)
     updateSelection(pane, id, (current) => ({
       ...current,
-      snapshot: null,
-      older: null,
-      cachedOlder: undefined,
-      history: undefined,
-      historyError: undefined,
+      ...(!refreshing && {
+        snapshot: null,
+        older: null,
+        cachedOlder: undefined,
+        history: undefined,
+        historyError: undefined,
+        cached: false
+      }),
       loadingOlder: false,
       loading: false,
       streaming: false,
       mode: 'timeline',
       error: '',
-      cached: false,
       timeline: {
         ...timeline,
-        interval,
-        loadingInterval: true
+        interval: selected,
+        loadingInterval: true,
+        intervalError: undefined
       }
     }))
 
@@ -620,10 +640,11 @@ export function createCloudWorkspace() {
       projectId,
       viewName,
       range,
-      interval
+      interval: selected
     }
 
-    let cached = getSnapshot().projects.find((project) => project.projectId === projectId)?.connection.kind === 'offline'
+    let cached = !refreshing && getSnapshot().projects.find((project) => project.projectId === projectId)?.connection.kind === 'offline'
+    let intervalError: string | undefined
     try {
       let page: CloudLogPage = {
         entries: [],
@@ -647,6 +668,10 @@ export function createCloudWorkspace() {
             reportFailure(projectId, check, accessRequest, failure)
           }
 
+          if (refreshing && visible?.entries.length) {
+            throw error
+          }
+
           cached = true
         }
       }
@@ -662,30 +687,29 @@ export function createCloudWorkspace() {
           updateConnection(projectId, check, accessRequest, { kind: 'connected' })
         }
 
+        cleared.delete(id)
         updateSelection(pane, id, (current) => ({
           ...current,
           cached,
-          snapshot: mergeEntries(current, cachedPage?.entries ?? page.entries),
+          snapshot: mergeEntries({
+            ...current,
+            snapshot: null
+          }, cachedPage?.entries ?? page.entries),
+          history: undefined,
+          historyError: undefined,
           older: page.older,
           cachedOlder: cachedPage?.older
         }))
       }
     } catch (error) {
-      if (historyReads.get(pane) === request) {
-        updateSelection(pane, id, (current) => ({
-          ...current,
-          historyError: projectError(error).message
-        }))
-      }
+      intervalError = projectError(error).message
     } finally {
       if (historyReads.get(pane) === request) {
         historyReads.delete(pane)
-        updateSelection(pane, id, (current) => ({
+        updateTimeline(pane, timeline.id, (current) => ({
           ...current,
-          timeline: current.timeline && {
-            ...current.timeline,
-            loadingInterval: false
-          }
+          loadingInterval: false,
+          intervalError
         }))
       }
     }
@@ -751,7 +775,13 @@ export function createCloudWorkspace() {
         history: undefined,
         loadingOlder: false,
         historyError: undefined,
-        cached: false
+        cached: false,
+        timeline: current.timeline?.loadingInterval
+          ? {
+            ...current.timeline,
+            loadingInterval: false
+          }
+          : current.timeline
       }))
     }
   }
@@ -774,7 +804,7 @@ export function createCloudWorkspace() {
   async function loadOlder(pane: string) {
     const workspace = getSnapshot()
     const selection = workspace.selections[pane]
-    if (!selection || selection.loadingOlder) {
+    if (!selection || selection.loadingOlder || selection.timeline?.loadingInterval) {
       return
     }
 
@@ -900,7 +930,7 @@ export function createCloudWorkspace() {
 
   function returnToLive(pane: string) {
     const selection = getSnapshot().selections[pane]
-    if (selection?.history || selection?.loadingOlder || selection?.historyError) {
+    if (selection && !selection.timeline?.interval && (selection.history || selection.loadingOlder || selection.historyError)) {
       historyReads.delete(pane)
       updateSelection(pane, selection.id, (current) => ({
         ...current,

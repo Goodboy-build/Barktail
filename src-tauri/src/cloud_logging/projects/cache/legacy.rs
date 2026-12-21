@@ -1,4 +1,4 @@
-use super::{insert_logs, parse_log, CacheResult, MAX_PAGE_BYTES};
+use super::{insert_logs, parse_log, CacheResult};
 use crate::cloud_logging::projects::json_cache_key;
 use rusqlite::Connection;
 use serde_json::value::RawValue;
@@ -7,6 +7,9 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
 };
+
+// Size limit of the original JSON cache, including the array delimiters.
+const MAX_LEGACY_CACHE_BYTES: usize = 8 * 1024 * 1024;
 
 pub(super) fn import(
     connection: &Connection,
@@ -25,14 +28,15 @@ pub(super) fn import(
         }
 
         let mut bytes = Vec::new();
-        if let Err(error) = File::open(&path)
-            .and_then(|file| file.take(MAX_PAGE_BYTES as u64 + 1).read_to_end(&mut bytes))
-        {
+        if let Err(error) = File::open(&path).and_then(|file| {
+            file.take(MAX_LEGACY_CACHE_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+        }) {
             eprintln!("Could not read a legacy Google Cloud cache file ({error}).");
             pending = true;
             continue;
         }
-        if bytes.len() > MAX_PAGE_BYTES {
+        if bytes.len() > MAX_LEGACY_CACHE_BYTES {
             continue;
         }
         let Ok(entries) = serde_json::from_slice::<Vec<&RawValue>>(&bytes) else {

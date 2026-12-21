@@ -1,13 +1,14 @@
-import { Fragment, memo, useId } from 'react'
+import { Fragment, memo, useContext, useId } from 'react'
 import { Files, FileText } from 'lucide-react'
 
 import type { SummaryFieldPreview } from './cloud-logging'
+import type { LogSourceDisplay } from './log-types'
 import type { CloudHttpRequest } from '@/lib/bindings'
 
 import { type DropdownMenuHandle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
 
-import { LogSearchText } from './log-search-text'
+import { LogSearchPattern, LogSearchText } from './log-search-text'
 import { LogText } from './log-text'
 import { parseLogTimestamp } from './log-timestamp'
 
@@ -43,12 +44,33 @@ const statusColors: Partial<Record<number, string>> = {
   5: 'text-(--error)',
 }
 
-interface LogSourceIconProps {
+interface LogSourceProps {
   sources: string[]
+  display: LogSourceDisplay
   tooltip: TooltipHandle<string>
 }
 
-export function LogSourceIcon({ sources, tooltip }: LogSourceIconProps) {
+export function LogSource({ sources, display, tooltip }: LogSourceProps) {
+  if (display === 'hidden') {
+    return null
+  }
+
+  if (display === 'text') {
+    return (
+      <span
+        className='log-source'
+        title={sources.join(', ')}
+      >
+        {sources.map((source, index) => (
+          <Fragment key={source}>
+            {index > 0 && ', '}
+            <LogSearchText text={source} />
+          </Fragment>
+        ))}
+      </span>
+    )
+  }
+
   const multiple = sources.length > 1
   const Icon = multiple ? Files : FileText
   return (
@@ -213,6 +235,8 @@ interface LogTraceBadgeProps {
 }
 
 export function LogTraceBadge({ trace }: LogTraceBadgeProps) {
+  const pattern = useContext(LogSearchPattern)
+  const matched = pattern && trace.search(pattern) >= 0
   return (
     <>
       <Tooltip>
@@ -224,18 +248,24 @@ export function LogTraceBadge({ trace }: LogTraceBadgeProps) {
             />
           )}
           aria-label={`Trace ${trace}`}
-          className='inline-flex h-[18px] w-[30px] cursor-help items-center justify-center rounded-full border border-(--debug)/35 bg-(--debug)/25 align-middle text-foreground focus-visible:outline-2 focus-visible:outline-ring'
+          className={matched
+            ? 'cursor-help rounded-sm text-(--debug) focus-visible:outline-2 focus-visible:outline-ring'
+            : 'inline-flex h-[18px] w-[30px] cursor-help items-center justify-center rounded-full border border-(--debug)/35 bg-(--debug)/25 align-middle text-foreground focus-visible:outline-2 focus-visible:outline-ring'}
           onClick={(event) => event.stopPropagation()}
         >
-          <span
-            aria-hidden='true'
-            className='grid w-3 gap-px'
-          >
-            <span className='h-px w-2 rounded-full bg-current' />
-            <span className='ml-auto h-px w-2 rounded-full bg-current' />
-            <span className='h-px w-2 rounded-full bg-current' />
-            <span className='ml-auto h-px w-1.5 rounded-full bg-current' />
-          </span>
+          {matched
+            ? <LogSearchText text={trace} />
+            : (
+              <span
+                aria-hidden='true'
+                className='grid w-3 gap-px'
+              >
+                <span className='h-px w-2 rounded-full bg-current' />
+                <span className='ml-auto h-px w-2 rounded-full bg-current' />
+                <span className='h-px w-2 rounded-full bg-current' />
+                <span className='ml-auto h-px w-1.5 rounded-full bg-current' />
+              </span>
+            )}
         </TooltipTrigger>
         <TooltipContent className='block max-w-[min(32rem,var(--available-width,100vw))] font-mono wrap-anywhere'>
           {trace}

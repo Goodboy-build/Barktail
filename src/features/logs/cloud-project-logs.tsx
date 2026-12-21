@@ -52,12 +52,26 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   const { follow, wrapLines, showTimeline, sourceDisplay } = viewer
   const error = selection.error || (connection.kind === 'offline' ? connection.message : '')
   const interval = timeline?.interval
+  const intervalError = timeline?.intervalError
+  const loadError = intervalError || historyError
   const loadingInterval = timeline?.loadingInterval ?? false
   const timelineError = timeline?.error
-  const refreshTimeline = showTimeline && (interval !== undefined || !error)
-  const refreshing = refreshTimeline ? timeline?.loading : loading
-  const refreshError = refreshTimeline ? timelineError : error
-  const refreshLabel = `${refreshError ? 'Retry' : 'Refresh'} ${refreshTimeline ? 'Cloud timeline' : 'Cloud logs'}`
+  let refreshTarget = 'Cloud logs'
+  let refreshError = error
+  let refreshing = loading
+  let onRefresh = onRefreshLogs
+  if (interval) {
+    refreshTarget = 'Cloud interval logs'
+    refreshError = intervalError || error
+    refreshing = loadingInterval
+  } else if (showTimeline && !error) {
+    refreshTarget = 'Cloud timeline'
+    refreshError = timelineError ?? ''
+    refreshing = timeline?.loading ?? false
+    onRefresh = onRefreshTimeline
+  }
+
+  const refreshLabel = `${refreshError ? 'Retry' : 'Refresh'} ${refreshTarget}`
 
   const paused = scrolledUp || history !== undefined
   const following = !interval && follow && !paused
@@ -67,7 +81,7 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
 
   let emptyMessage: string | undefined
   if (interval) {
-    if (!loadingInterval && !historyError) {
+    if (!loadingInterval && !loadError) {
       emptyMessage = cached ? 'No cached entries in this interval.' : 'No matching entries in this interval.'
     }
   } else if (!error && !loading) {
@@ -83,7 +97,7 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   if (interval) {
     if (loadingInterval) {
       status = 'Loading interval logs…'
-    } else if (historyError && !snapshot) {
+    } else if (intervalError && !snapshot) {
       status = 'Interval logs unavailable'
     } else {
       status = cached ? 'Showing cached logs' : 'Viewing selected interval'
@@ -166,7 +180,7 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
               )}
               aria-label={refreshLabel}
               className='text-muted-foreground aria-disabled:opacity-50 @max-[14rem]/log-viewer:size-6'
-              onClick={refreshTimeline ? onRefreshTimeline : onRefreshLogs}
+              onClick={onRefresh}
             >
               <RefreshCw
                 className={cn(refreshing && 'motion-safe:animate-spin')}
@@ -254,11 +268,11 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
           role='alert'
         >{error}</p>
       )}
-      {historyError && (
+      {loadError && loadError !== error && (
         <p
           className='notice m-2 max-h-32 overflow-auto whitespace-pre-line'
           role='alert'
-        >{historyError}</p>
+        >{loadError}</p>
       )}
       <LogViewer
         key={interval && `${interval.start}:${interval.end}`}
@@ -273,13 +287,13 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
         olderAction={canLoadOlder
           ? {
             label: olderLabel,
-            disabled: !!loadingOlder || busy,
+            disabled: !!loadingOlder || loadingInterval || busy,
             loading: !!loadingOlder,
             onLoad: onLoadOlder
           }
           : undefined}
         emptyMessage={emptyMessage}
-        onLoadHistory={canLoadOlder && !busy && !historyError
+        onLoadHistory={canLoadOlder && !busy && !loadingInterval && !historyError
           ? (direction) => {
             if (direction === 'older') {
               onLoadOlder()

@@ -147,7 +147,13 @@ test('preserves the live preview until a timeline interval is selected and scope
   invoke.mockResolvedValueOnce({
     entries: [entry],
     older
-  }).mockResolvedValueOnce(emptyPage)
+  }).mockResolvedValueOnce({
+    entries: [timestampedLog('older-error', '2026-12-14T09:10:00Z')],
+    older: {
+      timestamp: '2026-12-14T09:10:00Z',
+      count: 1
+    }
+  })
 
   await cloud.loadInterval(firstPane, clickedInterval)
   expect(selection().timeline?.interval).toEqual(clickedInterval)
@@ -168,6 +174,39 @@ test('preserves the live preview until a timeline interval is selected and scope
     before: older
   })
 
+  const history = selection().history
+  const pending = deferred<CloudLogPage>()
+  invoke.mockClear().mockReturnValueOnce(pending.promise)
+  cloud.refresh(firstPane, false)
+  expect(invoke).not.toHaveBeenCalled()
+  cloud.refresh(firstPane)
+  await cloud.loadOlder(firstPane)
+  expect(invoke.mock.calls).toEqual([['read_cloud_project', args]])
+  expect(selection().timeline?.loadingInterval).toBe(true)
+  expect(selection().history).toBe(history)
+
+  const fresh = timestampedLog('new-error', '2026-12-14T09:45:00Z')
+  const newCursor = {
+    timestamp: '2026-12-14T09:45:00Z',
+    count: 1
+  }
+
+  pending.resolve({
+    entries: [fresh],
+    older: newCursor
+  })
+
+  await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
+  expect(selection().timeline?.interval).toEqual(clickedInterval)
+  expect(selection().timeline?.counts).toBe(counts)
+  expect(selection().snapshot?.entries).toMatchObject([fresh])
+  expect(selection().history).toBeUndefined()
+  await cloud.loadOlder(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
+    ...args,
+    before: newCursor
+  })
+
   cloud.setTimeline(firstPane, false)
   await vi.waitFor(() => expect(selection().mode).toBe('tail'))
   expect(selection().timeline).toBeUndefined()
@@ -178,7 +217,7 @@ test('preserves the live preview until a timeline interval is selected and scope
   })
 })
 
-test('uses cached logs for the selected timeline interval while offline', async () => {
+test('keeps cached interval logs through a failed refresh and recovers after signing in', async () => {
   const cloud = createCloudWorkspace()
   cloud.restore([saved])
   invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce({
@@ -224,6 +263,107 @@ test('uses cached logs for the selected timeline interval while offline', async 
   expect(invoke).toHaveBeenLastCalledWith('read_cached_cloud_logs', {
     ...args,
     before: cachedCursor
+  })
+
+  const { snapshot, history } = selection()
+  invoke.mockClear().mockRejectedValueOnce(authFailure)
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().timeline?.intervalError).toBe(authFailure.message))
+  expect(invoke.mock.calls).toEqual([['read_cloud_project', args]])
+  expect(selection().snapshot).toBe(snapshot)
+  expect(selection().history).toBe(history)
+  expect(selection().cached).toBe(true)
+
+  const fresh = timestampedLog('new-error', '2026-12-14T09:45:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [fresh]
+  })
+
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', args)
+  expect(selection().timeline?.intervalError).toBeUndefined()
+  expect(selection().snapshot?.entries).toMatchObject([fresh])
+  expect(selection().cached).toBe(false)
+  expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
+})
+
+test('refreshes an interval selected from cached counts after fresh counts move the bounds', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  const pending = deferred<CloudLogTimeline>()
+  invoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(counts)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.cached).toBe(true))
+  await cloud.loadInterval(firstPane, clickedInterval)
+
+  pending.resolve({
+    ...counts,
+    interval: {
+      start: counts.interval.start + 1,
+      end: counts.interval.end
+    }
+  })
+
+  await vi.waitFor(() => expect(selection().timeline?.cached).toBe(false))
+  invoke.mockClear()
+  await cloud.loadInterval(firstPane, {
+    ...clickedInterval,
+    end: clickedInterval.end + 1
+  })
+
+  expect(invoke).not.toHaveBeenCalled()
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
+  expect(invoke.mock.calls).toEqual([['read_cloud_project', {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    interval: clickedInterval
+  }]])
+
+  expect(selection().timeline?.interval).toEqual(clickedInterval)
+})
+
+test('can clear the interval during refresh without restoring rows from the canceled request', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  invoke.mockResolvedValueOnce(counts).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.counts).toBe(counts))
+  const page = {
+    ...emptyPage,
+    entries: [entry]
+  }
+
+  invoke.mockResolvedValueOnce(page)
+  await cloud.loadInterval(firstPane, clickedInterval)
+  const pending = deferred<CloudLogPage>()
+  invoke.mockReturnValueOnce(pending.promise)
+  cloud.refresh(firstPane)
+  expect(selection().timeline?.loadingInterval).toBe(true)
+  cloud.clear(firstPane)
+  pending.resolve(page)
+  await pending.promise
+
+  expect(selection().timeline?.loadingInterval).toBe(false)
+  expect(selection().snapshot?.entries).toEqual([])
+  invoke.mockRejectedValueOnce(authFailure).mockResolvedValueOnce(page)
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().snapshot?.entries).toMatchObject([entry]))
+  expect(selection().cached).toBe(true)
+  expect(invoke).toHaveBeenLastCalledWith('read_cached_cloud_logs', {
+    projectId,
+    viewName: errors.name,
+    range: 'week',
+    interval: clickedInterval
   })
 })
 

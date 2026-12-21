@@ -10,10 +10,10 @@ import type { TooltipHandle } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 import { severityClass } from './cloud-logging'
-import { HttpRequestSummary, LogSourceIcon, LogSummaryBadges, LogTimestamp, LogTraceBadge } from './log-row-summary'
+import { HttpRequestSummary, LogSource, LogSummaryBadges, LogTimestamp, LogTraceBadge } from './log-row-summary'
 import { LogSearchText } from './log-search-text'
 import { LogText } from './log-text'
-import { traceSummary, traceSummaryFields } from './log-trace-groups'
+import { traceSources, traceSummary, traceSummaryFields } from './log-trace-groups'
 
 interface LogTraceRowProps {
   group: LogTraceGroup
@@ -32,7 +32,6 @@ interface LogTraceRowProps {
 export const LogTraceRow = memo(function LogTraceRow({ group, index, offset, measure, expanded, sourceDisplay, sourceTooltip, currentSearchMatch, summaryMenu, summaryFields, onToggle }: LogTraceRowProps) {
   const { id, trace, entries } = group
   const { firstTimestamp, endTimestamp, showEndDate, severity, httpRequest, message } = traceSummary(entries)
-  const sources = sourceDisplay === 'icon' ? [...new Set(entries.map(({ source }) => source))] : undefined
   const paths = summaryFields?.paths
   const preview = useMemo(() => paths?.length ? traceSummaryFields(entries, paths) : [], [entries, paths])
 
@@ -48,13 +47,14 @@ export const LogTraceRow = memo(function LogTraceRow({ group, index, offset, mea
         className='log-row cursor-pointer bg-card/60'
         onClick={() => onToggle(id)}
       >
-        {sources && (
-          <LogSourceIcon
-            sources={sources}
+        {sourceDisplay !== 'hidden' && (
+          <LogSource
+            sources={traceSources(entries)}
+            display={sourceDisplay}
             tooltip={sourceTooltip}
           />
         )}
-        <span className={cn('log-message', !sources && 'col-span-full')}>
+        <span className={cn('log-message', sourceDisplay === 'hidden' && 'col-span-full')}>
           <button
             type='button'
             className='mr-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring'

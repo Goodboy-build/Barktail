@@ -15,11 +15,11 @@ import { cn } from '@/lib/utils'
 import { formatLogFieldPath } from './cloud-logging'
 import { atLogBottom, getLogHeaderScrollOffset, getLogMatchScrollOffset, type PendingLogReveal, revealInspectedLogs, viewedLogTime } from './log-reveal'
 import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
-import { createLogRowMatcher } from './log-row-search'
+import { createLogRowSearch, nextLogRowMatch } from './log-row-search'
 import { LogSearchBar } from './log-search-bar'
 import { createLogSearchPattern, LogSearchPattern } from './log-search-text'
 import { LogTimeline } from './log-timeline'
-import { expandTraceGroups, groupTraceEntries } from './log-trace-groups'
+import { expandTraceGroups, groupTraceEntries, logRowKey } from './log-trace-groups'
 import { LogTraceRow } from './log-trace-row'
 import { createLogValueMatcher, type LogValueFilter } from './log-value-filter'
 import { LogValueFilterItems } from './log-value-filter-items'
@@ -89,13 +89,6 @@ export function LogViewer({
   }
 
   const groupedRows = useMemo(() => groupByTrace ? groupTraceEntries(lines) : lines, [groupByTrace, lines])
-  const { rows, children } = useMemo(() => groupByTrace && expandedTraces.size
-    ? expandTraceGroups(groupedRows, expandedTraces)
-    : {
-      rows: groupedRows,
-      children: undefined
-    }, [groupByTrace, groupedRows, expandedTraces])
-
   const viewport = useRef<HTMLDivElement>(null)
   const previousTop = useRef(0)
   const intent = useRef<HistoryDirection | 'drag' | null>(null)
@@ -107,32 +100,38 @@ export function LogViewer({
   const pendingReveals = useRef(new Map<number, PendingLogReveal>())
 
   const measuredWrapLines = useRef(wrapLines)
-  const getItemKey = useCallback((index: number) => {
-    const row = rows[index]
-    return 'trace' in row ? `trace-${row.id}` : row.id
-  }, [rows])
 
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchTarget, setSearchTarget] = useState<{ key: string | number } | null>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
+  const scrolledSearchTarget = useRef<typeof searchTarget>(null)
   const revealedSearchMatch = useRef<{ target: NonNullable<typeof searchTarget>, source: HTMLElement | null }>(null)
   const pattern = useMemo(() => searchOpen ? createLogSearchPattern(searchQuery) : undefined, [searchOpen, searchQuery])
   const summaryPaths = summaryFields?.paths
-  const matchesSearch = useMemo(() => pattern
-    ? createLogRowMatcher(pattern, {
+  const searchRows = useMemo(() => pattern
+    ? createLogRowSearch(pattern, {
       showSource: sourceDisplay === 'text',
       showDate: groupByTrace,
       summaryPaths
     })
     : undefined, [groupByTrace, pattern, sourceDisplay, summaryPaths])
 
-  const matches = useMemo(() => matchesSearch
-    ? rows.flatMap((row, index) => matchesSearch(row) ? [index] : [])
-    : [], [matchesSearch, rows])
+  const matches = useMemo(() => searchRows?.(groupedRows, expandedTraces) ?? [], [searchRows, groupedRows, expandedTraces])
+  const currentMatch = searchTarget ? matches.findIndex(({ row }) => logRowKey(row) === searchTarget.key) : -1
+  const selectedMatch = matches[currentMatch]
+  const searchGroup = selectedMatch?.group?.id
+  const { rows, children } = useMemo(() => groupByTrace && (expandedTraces.size || searchGroup !== undefined)
+    ? expandTraceGroups(groupedRows, expandedTraces, searchGroup)
+    : {
+      rows: groupedRows,
+      children: undefined
+    }, [groupByTrace, groupedRows, expandedTraces, searchGroup])
 
-  const currentMatch = matches.findIndex((index) => getItemKey(index) === searchTarget?.key)
+  const getItemKey = useCallback((index: number) => logRowKey(rows[index]), [rows])
+  const currentSearchRow = selectedMatch ? rows.indexOf(selectedMatch.row) : -1
+  const currentSearchTarget = currentSearchRow >= 0 ? searchTarget : null
 
   function closeSearch() {
     setSearchOpen(false)
@@ -180,7 +179,16 @@ export function LogViewer({
   }
 
   const toggleTrace = useCallback((id: number) => {
+    const revealedBySearch = id === searchGroup
+    if (revealedBySearch) {
+      setSearchTarget(null)
+    }
+
     setExpandedTraces((current) => {
+      if (revealedBySearch && !current.has(id)) {
+        return current
+      }
+
       const next = new Set(current)
       if (!next.delete(id)) {
         next.add(id)
@@ -188,7 +196,7 @@ export function LogViewer({
 
       return next
     })
-  }, [])
+  }, [searchGroup])
 
   const updateDetails = useCallback((lineId: number, update: LogDetailsUpdate) => {
     setExpanded((current) => {
@@ -380,13 +388,17 @@ export function LogViewer({
     navigate(element, direction, true)
   }
 
+  function prepareLogJump(element: HTMLDivElement) {
+    interruptFollowScroll(element)
+    intent.current = null
+    setKeepHistoryStart(undefined)
+    onScrolledUpChange?.(true)
+  }
+
   function jumpToEntry(index: number) {
     const element = viewport.current
     if (element) {
-      interruptFollowScroll(element)
-      intent.current = null
-      setKeepHistoryStart(undefined)
-      onScrolledUpChange?.(true)
+      prepareLogJump(element)
       list.scrollToIndex(index, { align: 'start' })
       previousTop.current = element.scrollTop
     }
@@ -394,21 +406,35 @@ export function LogViewer({
 
   function moveSearch(direction: -1 | 1) {
     const element = viewport.current
-    if (!matches.length || !element) {
+    if (!element) {
       return
     }
 
     const top = list.getVirtualItemForOffset(element.scrollTop)?.index ?? 0
-    const start = Math.max(0, matches.findIndex((index) => index >= top))
-    const next = currentMatch >= 0 ? currentMatch + direction : start + Math.min(direction, 0)
-    const index = matches[(next + matches.length) % matches.length]
-    setSearchTarget({ key: getItemKey(index) })
-    jumpToEntry(index)
+    const next = nextLogRowMatch(matches, rows, currentMatch, top, direction)
+    if (next) {
+      prepareLogJump(element)
+      setSearchTarget({ key: logRowKey(next.row) })
+    }
   }
 
   useLayoutEffect(() => {
+    const element = viewport.current
+    if (!element || currentSearchTarget === scrolledSearchTarget.current) {
+      return
+    }
+
+    scrolledSearchTarget.current = currentSearchTarget
+    if (currentSearchTarget) {
+      // The selected member must be part of the virtual list before scrolling to its index.
+      list.scrollToIndex(currentSearchRow, { align: 'start' })
+      previousTop.current = element.scrollTop
+    }
+  }, [currentSearchRow, currentSearchTarget, list])
+
+  useLayoutEffect(() => {
     const revealed = revealedSearchMatch.current
-    if (searchTarget === (revealed?.target ?? null)) {
+    if (currentSearchTarget === (revealed?.target ?? null)) {
       return
     }
 
@@ -418,7 +444,7 @@ export function LogViewer({
 
     revealedSearchMatch.current = null
     const element = viewport.current
-    if (!element || !searchTarget) {
+    if (!element || !currentSearchTarget) {
       return
     }
 
@@ -437,7 +463,7 @@ export function LogViewer({
     }
 
     revealedSearchMatch.current = {
-      target: searchTarget,
+      target: currentSearchTarget,
       source
     }
 
@@ -555,10 +581,10 @@ export function LogViewer({
                 index={row.index}
                 offset={row.start}
                 measure={list.measureElement}
-                expanded={expandedTraces.has(line.id)}
+                expanded={expandedTraces.has(line.id) || line.id === searchGroup}
                 sourceDisplay={sourceDisplay}
                 sourceTooltip={sourceTooltip}
-                currentSearchMatch={matches[currentMatch] === row.index}
+                currentSearchMatch={currentSearchRow === row.index}
                 summaryMenu={summaryMenu}
                 summaryFields={summaryFields}
                 onToggle={toggleTrace}
@@ -578,7 +604,7 @@ export function LogViewer({
               summaryMenu={summaryMenu}
               showDate={groupByTrace}
               traceChild={children?.has(line.id)}
-              currentSearchMatch={matches[currentMatch] === row.index}
+              currentSearchMatch={currentSearchRow === row.index}
               details={expanded.get(line.id)}
               summaryFields={summaryFields}
               onOpenDetails={openDetails}

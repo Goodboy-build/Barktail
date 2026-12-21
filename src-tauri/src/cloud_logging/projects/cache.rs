@@ -51,16 +51,23 @@ fn open(directory: &Path) -> CacheResult<Connection> {
         .mode(0o700)
         .create(directory)?;
     // macOS paths such as /var can contain system symlinks. Resolve the
-    // directory before opening the database itself with NOFOLLOW.
+    // directory before creating or opening the database itself.
     let path = directory.canonicalize()?.join(DATABASE_FILE);
-    OpenOptions::new()
+    // Create the private file without following a symlink. SQLite checks the
+    // existing file with NOFOLLOW and only opens files already on disk.
+    match OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(false)
+        .create_new(true)
         .mode(0o600)
-        .open(&path)?;
-    let mut connection =
-        Connection::open_with_flags(path, OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+        .open(&path)
+    {
+        Ok(_) => {}
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error.into()),
+    }
+    let flags = OpenFlags::default().difference(OpenFlags::SQLITE_OPEN_CREATE)
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW;
+    let mut connection = Connection::open_with_flags(path, flags)?;
     connection.busy_timeout(Duration::from_secs(5))?;
     let page_size = pragma(&connection, "page_size")?;
     connection.pragma_update(None, "max_page_count", MAX_DATABASE_BYTES / page_size)?;

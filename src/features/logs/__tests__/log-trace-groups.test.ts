@@ -165,5 +165,11 @@ test('uses one file icon for a single source and stacked files for distinct sour
   const mixedSources = renderTraceGroup([first, second, third], 'icon')
   expect(mixedSources).toContain('aria-label="2 log sources"')
   expect(mixedSources).toContain('lucide-files')
-  expect(renderTraceGroup([first, third], 'hidden')).not.toContain('lucide-files')
+
+  const textSources = renderTraceGroup([first, second, third], 'text')
+  expect(textSources).toContain('<span class="log-source" title="requests, app">requests, app</span>')
+
+  const hiddenSources = renderTraceGroup([first, third], 'hidden')
+  expect(hiddenSources).not.toContain('lucide-files')
+  expect(hiddenSources).not.toContain('class="log-source"')
 })
