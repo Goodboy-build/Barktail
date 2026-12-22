@@ -1,0 +1,72 @@
+src/features/projects/cloud-projects.ts
+  s_94c9a777828c57::t_9f6c725e4e9513 977,983
+  s_94c9a777828c57::t_e241133e7f952e 8
+src-tauri/src/settings/cloud_projects/tests.rs
+  s_94c9a777828c57::t_94a3d79c49d489 9-16,18,35,156,179-184,187,198,216
+  s_94c9a777828c57::t_1e234738cbc983 25,28,36-39,51,84,94,98,116,141,162,165,188-190,244,247
+  s_94c9a777828c57::t_c6c95cc311005f 2
+  s_94c9a777828c57::t_bb96cbe24a1685 185-186
+src/features/projects/__tests__/cloud-projects.test.ts
+  s_94c9a777828c57::t_a51eea7c6c96f3 1067
+  s_94c9a777828c57::t_94a3d79c49d489 1039,1046,1049,1054,1059,1062-1065,1068-1070,1074,1079
+  s_b75025e6e78fd1::t_1e98f476a05cc1 1066
+src/features/projects/__tests__/workspace-panes.test.ts
+  s_94c9a777828c57::t_94a3d79c49d489 39,810-811
+DEVELOPMENT.md
+  s_94c9a777828c57::t_c8a24a39a264a9 76
+src/features/logs/__tests__/worktree-log-panel.test.ts
+  s_94c9a777828c57::t_94a3d79c49d489 27
+src-tauri/src/bindings.rs
+  s_94c9a777828c57::t_4f252c1b617f90 34
+src-tauri/src/settings.rs
+  s_94c9a777828c57::t_c8a24a39a264a9 7,161,165,169
+src-tauri/src/settings/cloud_projects.rs
+  s_94c9a777828c57::t_4f252c1b617f90 1,44,51,53-59,199-200
+src-tauri/src/cloud_logging/projects/cache/tests.rs
+  s_94c9a777828c57::t_1e234738cbc983 40,58
+src/features/projects/workspace-panes.ts
+  s_94c9a777828c57::t_9f6c725e4e9513 54,61,105
+src-tauri/src/cloud_logging/projects/timeline/tests.rs
+  s_94c9a777828c57::t_1e234738cbc983 113,185
+src-tauri/src/settings/viewer.rs
+  s_94c9a777828c57::t_4f252c1b617f90 99,188-191
+src/features/logs/log-file-search.ts
+  s_94c9a777828c57::t_9f6c725e4e9513 10-11
+src-tauri/src/settings/tests.rs
+  s_94c9a777828c57::t_1e234738cbc983 393-396,606-609
+  s_94c9a777828c57::t_d85deb334d4ebb 3,275,291,298-308,368,389,459,467,518,576,664-668,670-673
+src/features/logs/use-log-streams.ts
+  s_94c9a777828c57::t_9f6c725e4e9513 10,61,90,101,311-315,324,326,332,340,343,349,359
+src-tauri/src/main.rs
+  s_94c9a777828c57::t_c8a24a39a264a9 64
+src/features/logs/log-file-selection.ts
+  s_94c9a777828c57::t_9f6c725e4e9513 1
+src-tauri/src/commands.rs
+  s_94c9a777828c57::t_4f252c1b617f90 10-12,225
+src/lib/bindings.ts
+  s_94c9a777828c57::t_3faba145687b44 47,49,51,53,65,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2adcda58df07d90ddfaa98ac58d10b94b66b3bbed052e385b67dccfdf79222fc",
+  "prompts": {},
+  "sessions": {
+    "s_94c9a777828c57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c86-e301-7b70-af65-d11a74cdb34a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_b75025e6e78fd1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29dd1-f6bf-7143-bf8b-7b78bb1340bc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
