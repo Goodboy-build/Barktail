@@ -487,6 +487,58 @@ test('continues reading later cached pages if Cloud access expires while browsin
   expect(cloudNewerLogSource(selection(), cloud.getSnapshot().projects[0].connection)).toBeUndefined()
 })
 
+test('keeps later cached pages available after reconnecting when Cloud history is exhausted', async () => {
+  const { cloud, selection } = await openCloudTimeline(null)
+  const selected = timestampedLog('selected', '2026-12-14T09:30:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [selected]
+  })
+
+  await cloud.loadInterval(firstPane, clickedInterval)
+  await cloud.loadNewer(firstPane)
+  expect(selection().timeline?.newer?.cursor).toBeNull()
+
+  invoke.mockRejectedValueOnce(authFailure)
+  await cloud.checkConnections()
+
+  const first = timestampedLog('first-cached', '2026-12-15T12:00:00.123456789Z')
+  const last = timestampedLog('last-cached', '2026-12-16T12:00:00Z')
+  const newer = {
+    timestamp: first.cloudEntry.timestamp,
+    key: first.key
+  }
+
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [first],
+    newer
+  })
+
+  await cloud.loadNewer(firstPane)
+  await cloud.checkConnections()
+  const connection = cloud.getSnapshot().projects[0].connection
+  expect(connection.kind).toBe('connected')
+  expect(cloudNewerLogSource(selection(), connection)).toBe('cache')
+
+  invoke.mockClear().mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [last]
+  })
+
+  await cloud.loadNewer(firstPane)
+  expect(invoke.mock.calls).toEqual([['read_cached_cloud_logs', {
+    projectId,
+    viewName: null,
+    range: 'week',
+    interval: counts.interval,
+    after: newer
+  }]])
+
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual(['selected', 'first-cached', 'last-cached'])
+  expect(cloudNewerLogSource(selection(), connection)).toBeUndefined()
+})
+
 test('reloads evicted timeline entries after scrolling in the opposite direction', async () => {
   const { cloud, selection } = await openCloudTimeline(null)
   const payload = ' '.repeat(3 * 1024 * 1024)

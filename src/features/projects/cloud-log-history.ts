@@ -95,11 +95,14 @@ export function cloudNewerLogSource(selection: CloudProjectSelection, connection
     return
   }
 
-  if (offlineSelection(selection, connection)) {
-    return newer.cachedCursor === null ? undefined : 'cache'
+  const offline = offlineSelection(selection, connection)
+  if (!offline && newer.cursor !== null) {
+    return 'cloud'
   }
 
-  return newer.cursor === null ? undefined : 'cloud'
+  if (newer.cachedCursor || (offline && newer.cachedCursor === undefined)) {
+    return 'cache'
+  }
 }
 
 function uncachedCursor(timestamp: string): CloudLogCursor {
