@@ -335,7 +335,6 @@ export function useWorkspace(suspendRefresh: boolean) {
     cloudPanes,
     error,
     forgetCloud: panes.forgetCloud,
-    getViewerDefaults: panes.getViewerDefaults,
     layout,
     movePane: (source: LogPaneId, target: LogPaneId, zone: PaneDropZone) => void runAction(() => panes.move(source, target, zone)),
     openSplit,

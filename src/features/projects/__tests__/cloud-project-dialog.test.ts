@@ -15,25 +15,31 @@ function renderViewDialog(view: CloudLogView | null) {
     },
     busy: false,
     error: '',
-    defaults: {
-      follow: true,
-      wrapLines: true,
-      showTimeline: false,
-      sourceDisplay: 'text',
-      cloudRange: 'week'
-    },
     onClose: vi.fn(),
     onSave: vi.fn()
   }))
 }
 
-test('edits the saved Cloud range and starts new views at the Terminal default', () => {
+test('asks for a name and Cloud Logging filter when adding a view', () => {
+  const html = renderViewDialog(null)
+
+  expect(html).toContain('Add log view')
+  expect(html).toContain('View name')
+  expect(html).toContain('Cloud Logging filter')
+  expect(html).not.toMatch(/Options|Cloud log time range|Show timeline|Group by trace/)
+})
+
+test('shows the saved name and filter when editing a view', () => {
   const saved = renderViewDialog({
     name: 'Errors',
     filter: 'severity >= ERROR',
-    range: 'fortnight'
+    range: 'fortnight',
+    showTimeline: true,
+    groupByTrace: true
   })
 
-  expect(saved).toContain('<option value="fortnight" selected="">Last 14 days</option>')
-  expect(renderViewDialog(null)).toContain('<option value="week" selected="">Last 7 days</option>')
+  expect(saved).toContain('Edit log view')
+  expect(saved).toContain('value="Errors"')
+  expect(saved).toContain('severity &gt;= ERROR')
+  expect(saved).not.toMatch(/Options|Cloud log time range|Show timeline|Group by trace/)
 })

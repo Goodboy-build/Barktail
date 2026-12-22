@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { CloudLogView, CloudLogViewOptions, TerminalDefaults } from '@/lib/bindings'
+import type { CloudLogView } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { CloudLogRangeField } from '@/features/logs/cloud-log-range-field'
 
 export type CloudProjectDialogTarget =
   | { kind: 'connect' }
@@ -15,17 +13,15 @@ interface CloudProjectDialogProps {
   target: CloudProjectDialogTarget
   busy: boolean
   error: string
-  defaults: TerminalDefaults
   onClose: () => void
-  onSave: (name: string, filter: string, options: CloudLogViewOptions) => void
+  onSave: (name: string, filter: string) => void
 }
 
-export function CloudProjectDialog({ target, busy, error, defaults, onClose, onSave }: CloudProjectDialogProps) {
+export function CloudProjectDialog({ target, busy, error, onClose, onSave }: CloudProjectDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const connecting = target.kind === 'connect'
   const [name, setName] = useState(connecting ? '' : target.view?.name ?? '')
   const [filter, setFilter] = useState(connecting ? '' : target.view?.filter ?? '')
-  const [options, setOptions] = useState<CloudLogViewOptions>({})
   const viewTitle = !connecting && target.view ? 'Edit log view' : 'Add log view'
   const title = connecting ? 'Add Google Cloud project' : viewTitle
   const saveLabel = connecting ? 'Connect' : 'Save view'
@@ -56,7 +52,7 @@ export function CloudProjectDialog({ target, busy, error, defaults, onClose, onS
         onSubmit={(event) => {
           event.preventDefault()
           if (!busy && complete) {
-            onSave(name.trim(), filter, options)
+            onSave(name.trim(), filter)
           }
         }}
       >
@@ -110,43 +106,6 @@ export function CloudProjectDialog({ target, busy, error, defaults, onClose, onS
               onChange={(event) => setFilter(event.target.value)}
             />
           </div>
-        )}
-        {!connecting && (
-          <fieldset>
-            <legend className='mb-2 text-sm font-medium'>Options</legend>
-            <div className='divide-y divide-border rounded-lg border border-border bg-background px-3 text-sm'>
-              <CloudLogRangeField
-                value={options.range ?? target.view?.range ?? defaults.cloudRange}
-                disabled={busy}
-                onChange={(range) => setOptions((current) => ({
-                  ...current,
-                  range
-                }))}
-              />
-              <label className='flex cursor-pointer items-center justify-between gap-3 py-3'>
-                Show timeline
-                <Checkbox
-                  checked={options.showTimeline ?? target.view?.showTimeline ?? target.view?.viewer?.showTimeline ?? defaults.showTimeline}
-                  disabled={busy}
-                  onCheckedChange={(showTimeline) => setOptions((current) => ({
-                    ...current,
-                    showTimeline
-                  }))}
-                />
-              </label>
-              <label className='flex cursor-pointer items-center justify-between gap-3 py-3'>
-                Group by trace
-                <Checkbox
-                  checked={options.groupByTrace ?? target.view?.groupByTrace ?? false}
-                  disabled={busy}
-                  onCheckedChange={(groupByTrace) => setOptions((current) => ({
-                    ...current,
-                    groupByTrace
-                  }))}
-                />
-              </label>
-            </div>
-          </fieldset>
         )}
         {error && (
           <p

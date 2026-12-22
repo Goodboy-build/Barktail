@@ -520,7 +520,6 @@ export function createWorkspacePanes(readers: LogReaders) {
     getSnapshot: view.getSnapshot,
     subscribe: view.subscribe,
     restore,
-    getViewerDefaults: () => viewerDefaults,
     saveViewerDefaults,
     restoreRemote,
     forgetRemote,
