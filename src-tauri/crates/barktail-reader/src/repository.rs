@@ -1,21 +1,13 @@
+use crate::command::run_with_timeout;
 use rayon::{prelude::*, ThreadPool, ThreadPoolBuilder};
-use rustix::{
-    event::{poll, PollFd, PollFlags, Timespec},
-    fs::{fcntl_getfl, fcntl_setfl, OFlags},
-    io::Errno,
-    process::{kill_process_group, Pid, Signal},
-};
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsStr,
     fs,
-    io::{self, PipeReader, PipeWriter, Read},
-    os::unix::process::CommandExt,
     path::{Path, PathBuf},
-    process::{Child, Command, Output, Stdio},
+    process::Command,
     sync::LazyLock,
-    thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -54,7 +46,7 @@ pub struct WorktreeList {
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeEntry {
     pub root: PathBuf,
@@ -86,7 +78,7 @@ fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
     command.current_dir(folder).args(args);
     let output = GIT_POOL
-        .install(|| run_with_timeout(command, GIT_TIMEOUT))
+        .install(|| run_with_timeout(command, GIT_TIMEOUT, usize::MAX))
         .map_err(|error| format!("Could not run Git in {}: {error}", folder.display()))?;
 
     if !output.status.success() {
@@ -100,111 +92,6 @@ fn run_git(folder: &Path, args: &[&OsStr]) -> Result<Vec<u8>, String> {
         return Err(message);
     }
     Ok(output.stdout)
-}
-
-fn run_with_timeout(mut command: Command, timeout: Duration) -> io::Result<Output> {
-    let (stdout, child_stdout) = nonblocking_pipe()?;
-    let (stderr, child_stderr) = nonblocking_pipe()?;
-    let mut child = command
-        .process_group(0)
-        .stdin(Stdio::null())
-        .stdout(child_stdout)
-        .stderr(child_stderr)
-        .spawn()?;
-    // The command retains its copies of the pipe writers for future spawns.
-    drop(command);
-
-    let result = read_output(&mut child, stdout, stderr, timeout);
-    if let Err(error) = &result {
-        stop_command(child).map_err(|cleanup| {
-            io::Error::new(
-                error.kind(),
-                format!("{error}. Could not stop Git: {cleanup}"),
-            )
-        })?;
-    }
-    result
-}
-
-fn nonblocking_pipe() -> io::Result<(PipeReader, PipeWriter)> {
-    let (reader, writer) = io::pipe()?;
-    fcntl_setfl(&reader, fcntl_getfl(&reader)? | OFlags::NONBLOCK)?;
-    Ok((reader, writer))
-}
-
-fn read_output(
-    child: &mut Child,
-    stdout: PipeReader,
-    stderr: PipeReader,
-    timeout: Duration,
-) -> io::Result<Output> {
-    let started = Instant::now();
-    let mut readers = [Some(stdout), Some(stderr)];
-    let mut output = [Vec::new(), Vec::new()];
-    let mut chunk = [0; 16 * 1024];
-    loop {
-        let remaining = timeout.saturating_sub(started.elapsed());
-        if remaining.is_zero() {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("it took longer than {timeout:?}"),
-            ));
-        }
-
-        let mut fds = readers
-            .iter()
-            .flatten()
-            .map(|pipe| PollFd::new(pipe, PollFlags::IN))
-            .collect::<Vec<_>>();
-        if fds.is_empty() {
-            // Until both pipes close, leave the child unreaped so its PID
-            // still identifies the process group if it times out.
-            if let Some(status) = child.try_wait()? {
-                let [stdout, stderr] = output;
-                return Ok(Output {
-                    status,
-                    stdout,
-                    stderr,
-                });
-            }
-            thread::sleep(remaining.min(Duration::from_millis(20)));
-            continue;
-        }
-
-        let wait = Timespec::try_from(remaining).expect("Git timeout fits in a timespec");
-        match poll(&mut fds, Some(&wait)) {
-            Ok(0) | Err(Errno::INTR) => continue,
-            Ok(_) => {}
-            Err(error) => return Err(error.into()),
-        }
-
-        // Read at most one chunk per pipe before checking the deadline again.
-        for (reader, bytes) in readers.iter_mut().zip(&mut output) {
-            let Some(pipe) = reader else { continue };
-            match pipe.read(&mut chunk) {
-                Ok(0) => *reader = None,
-                Ok(len) => bytes.extend_from_slice(&chunk[..len]),
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) => {}
-                Err(error) => return Err(error),
-            }
-        }
-    }
-}
-
-fn stop_command(mut child: Child) -> io::Result<()> {
-    let group = kill_process_group(Pid::from_child(&child), Signal::KILL);
-    if group.is_err() {
-        child.kill()?;
-    }
-    child.wait()?;
-    match group {
-        Ok(()) | Err(Errno::SRCH) => Ok(()),
-        Err(error) => Err(error.into()),
-    }
 }
 
 pub fn open(folder: &Path) -> Result<Repository, String> {

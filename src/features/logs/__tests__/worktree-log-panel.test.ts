@@ -13,7 +13,7 @@ import { WorktreeLogPanel } from '../worktree-log-panel'
 
 vi.mock('../log-viewer', { spy: true })
 
-function toolbar(history: LogHistory | null, follow: boolean, scrolledUp = false) {
+function toolbar(history: LogHistory | null, follow: boolean, scrolledUp = false, showTimeline = false) {
   const stream: Stream = {
     worktree: {
       commonDir: '/demo/.git',
@@ -22,9 +22,9 @@ function toolbar(history: LogHistory | null, follow: boolean, scrolledUp = false
       viewer: {
         follow,
         wrapLines: true,
+        showTimeline,
         sourceDisplay: 'text',
-        selectedFiles: null,
-        disabledFiles: []
+        selectedFiles: null
       }
     },
     ready: true,
@@ -64,12 +64,12 @@ function toolbar(history: LogHistory | null, follow: boolean, scrolledUp = false
   const html = renderToStaticMarkup(createElement(WorktreeLogPanel, {
     stream,
     busy: false,
-    clearShortcutEnabled: false,
+    shortcutsEnabled: false,
     onChangeViewer: vi.fn(),
     onClear: vi.fn()
   }))
 
-  return html.split('aria-label="Log controls"')[1].split('</section>')[0]
+  return html.split('aria-label="Log controls"')[1]
 }
 
 function followButton(html: string) {
@@ -126,4 +126,11 @@ test('empty history shows a failed read once and offers a retry', () => {
     ...history,
     loading: 'older'
   }, true)).not.toContain('Retry loading older logs')
+})
+
+test('shows the timeline over worktree output only when the pane setting is enabled', () => {
+  expect(toolbar(null, true)).not.toContain('aria-label="Log timeline"')
+  const html = toolbar(null, true, false, true)
+  expect(html).toMatch(/aria-label="Timeline"[^>]*aria-pressed="true"/)
+  expect(html).toMatch(/aria-label="Log timeline".*aria-label="Log output"/)
 })

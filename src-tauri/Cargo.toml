@@ -25,10 +25,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 barktail-reader.workspace = true
+rusqlite = { version = "0.39", features = ["bundled"] }
 rustix = { version = "1", features = ["event"] }
 semver = "1"
 serde.workspace = true
-serde_json = { workspace = true, features = ["arbitrary_precision"] }
+serde_json = { workspace = true, features = ["arbitrary_precision", "raw_value"] }
 sha2 = "0.11"
 tauri = { version = "2", features = [] }
 tauri-plugin-clipboard-manager = "2"

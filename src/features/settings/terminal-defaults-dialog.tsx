@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, FileText, TextWrap } from 'lucide-react'
+import { ArrowDownToLine, ChartNoAxesColumnIncreasing, FileText, TextWrap } from 'lucide-react'
+
+import type { TerminalDefaults } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { logSourceDisplays, type ViewerDefaults } from '@/features/logs/log-types'
+import { CloudLogRangeField } from '@/features/logs/cloud-log-range-field'
+import { logSourceDisplays } from '@/features/logs/log-types'
 
 interface TerminalDefaultsDialogProps {
-  defaults: ViewerDefaults
+  defaults: TerminalDefaults
   busy: boolean
   error: string
   onClose: () => void
-  onSave: (defaults: ViewerDefaults) => void
+  onSave: (defaults: TerminalDefaults) => void
 }
 
 const toggles = [
@@ -26,12 +29,19 @@ const toggles = [
     label: 'Wrap lines',
     description: 'Fit long lines to the width of the pane.'
   },
+  {
+    key: 'showTimeline',
+    Icon: ChartNoAxesColumnIncreasing,
+    label: 'Show timeline',
+    description: 'Show log activity over time above the output.'
+  },
 ] as const
 
 export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave }: TerminalDefaultsDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(defaults)
   const changed = draft.sourceDisplay !== defaults.sourceDisplay
+    || draft.cloudRange !== defaults.cloudRange
     || toggles.some(({ key }) => draft[key] !== defaults[key])
 
   useEffect(() => {
@@ -71,7 +81,7 @@ export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave 
           <p
             className='mt-1 text-sm text-muted-foreground'
             id='terminal-defaults-description'
-          >New panes use these defaults unless the worktree has saved settings. Open panes won’t change.</p>
+          >New panes use these defaults unless the log source has saved settings. Open panes keep their current settings.</p>
         </div>
         <div className='divide-y divide-border rounded-lg border border-border bg-background px-3 text-sm'>
           <div className='flex items-center justify-between gap-3 py-3'>
@@ -140,6 +150,14 @@ export function TerminalDefaultsDialog({ defaults, busy, error, onClose, onSave 
               />
             </label>
           ))}
+          <CloudLogRangeField
+            value={draft.cloudRange}
+            disabled={busy}
+            onChange={(cloudRange) => setDraft({
+              ...draft,
+              cloudRange
+            })}
+          />
         </div>
         {error && <p
           className='notice'

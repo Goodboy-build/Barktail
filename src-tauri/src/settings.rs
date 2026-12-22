@@ -1,14 +1,14 @@
+pub(super) mod cloud_projects;
 pub(super) mod layout;
-mod migration;
 pub(super) mod viewer;
 pub(super) mod window_placement;
 
 use crate::remote;
-use layout::deserialize_workspace_view;
-pub(crate) use layout::{Selection, WorkspaceView};
+pub(crate) use layout::WorkspaceView;
 use viewer::ViewerOverrides;
-pub(crate) use viewer::{ViewerChange, ViewerDefaults, ViewerSettings};
+pub(crate) use viewer::{TerminalDefaults, ViewerChange, ViewerSettings};
 
+use barktail_reader::repository::{WorktreeEntry, WorktreeList};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -24,7 +24,6 @@ const CONFIG_NAME: &str = "config.json";
 #[derive(Clone)]
 pub struct SettingsStore {
     directory: PathBuf,
-    previous_directory: Option<PathBuf>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -32,10 +31,10 @@ pub struct SettingsStore {
 struct SettingsFile {
     repositories: BTreeMap<PathBuf, RepositorySettings>,
     projects: Vec<SavedProject>,
-    selection: Option<Selection>,
-    #[serde(deserialize_with = "deserialize_workspace_view")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cloud_projects: Vec<cloud_projects::CloudProject>,
     view: Option<WorkspaceView>,
-    viewer_defaults: ViewerDefaults,
+    viewer_defaults: TerminalDefaults,
     viewers: BTreeMap<PathBuf, BTreeMap<PathBuf, ViewerOverrides>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     worktree_preferences: WorktreePreferencesByProject,
@@ -69,14 +68,15 @@ impl SettingsFile {
             .and_then(|directories| directories.get(&log_directory))
             .cloned()
             .unwrap_or_default();
-        Ok((log_directory, viewer.resolve(self.viewer_defaults)))
+        Ok((log_directory, viewer.resolve(self.viewer_defaults.viewer)))
     }
 }
 
 pub struct SavedWorkspace {
     pub projects: Vec<SavedProject>,
-    pub selection: Option<Selection>,
+    pub cloud_projects: Vec<cloud_projects::CloudProject>,
     pub view: Option<WorkspaceView>,
+    pub viewer_defaults: TerminalDefaults,
     pub worktree_preferences: WorktreePreferencesByProject,
 }
 
@@ -87,6 +87,8 @@ pub struct SavedProject {
     // Display metadata only. The destination in common_dir remains the SSH identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh_user: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cached_worktrees: Vec<WorktreeEntry>,
 }
 
 pub type WorktreePreferencesByProject = BTreeMap<PathBuf, BTreeMap<PathBuf, WorktreePreferences>>;
@@ -147,40 +149,24 @@ pub(crate) struct OverrideChange {
 }
 
 impl SettingsStore {
-    pub fn new(directory: PathBuf) -> Self {
-        Self {
-            directory,
-            previous_directory: None,
-        }
+    pub(crate) fn cloud_log_cache(&self) -> PathBuf {
+        self.directory.join("cloud-logs")
     }
 
-    pub fn with_previous_directory(mut self, previous_directory: PathBuf) -> Self {
-        self.previous_directory = Some(previous_directory);
-        self
+    pub(crate) fn cloud_timeline_cache(&self) -> PathBuf {
+        self.directory.join("cloud-timelines")
+    }
+
+    pub fn new(directory: PathBuf) -> Self {
+        Self { directory }
     }
 
     fn load(&self) -> Result<SettingsFile, String> {
-        if let Some(settings) = self.read_config(CONFIG_NAME)? {
-            return Ok(settings);
-        }
-
-        if let Some(previous_directory) = &self.previous_directory {
-            self.migrate(previous_directory)?;
-            if let Some(settings) = self.read_config(CONFIG_NAME)? {
-                return Ok(settings);
-            }
-        }
-
-        Ok(self.load_legacy_config()?.unwrap_or_default())
-    }
-
-    fn read_config(&self, name: &str) -> Result<Option<SettingsFile>, String> {
-        let path = self.directory.join(name);
+        let path = self.directory.join(CONFIG_NAME);
         match File::open(&path) {
             Ok(file) => serde_json::from_reader(io::BufReader::new(file))
-                .map(Some)
                 .map_err(|error| format!("Could not read settings in {}: {error}", path.display())),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(SettingsFile::default()),
             Err(error) => Err(format!(
                 "Could not open settings in {}: {error}",
                 path.display()
@@ -219,8 +205,9 @@ impl SettingsStore {
         let settings = self.load()?;
         Ok(SavedWorkspace {
             projects: settings.projects,
-            selection: settings.selection,
+            cloud_projects: settings.cloud_projects,
             view: settings.view,
+            viewer_defaults: settings.viewer_defaults,
             worktree_preferences: settings.worktree_preferences,
         })
     }
@@ -230,6 +217,7 @@ impl SettingsStore {
         common_dir: &Path,
         name: &str,
         ssh_user: Option<&str>,
+        cached_worktrees: Option<&[WorktreeEntry]>,
     ) -> Result<(), String> {
         self.update(|settings| {
             if let Some(project) = settings
@@ -241,21 +229,34 @@ impl SettingsStore {
                 if let Some(user) = ssh_user {
                     project.ssh_user = Some(user.to_owned());
                 }
+                if let Some(worktrees) = cached_worktrees {
+                    project.cached_worktrees = worktrees.to_vec();
+                }
             } else {
                 settings.projects.push(SavedProject {
                     common_dir: common_dir.to_owned(),
                     name: name.to_owned(),
                     ssh_user: ssh_user.map(str::to_owned),
+                    cached_worktrees: cached_worktrees.unwrap_or_default().to_vec(),
                 });
             }
             Ok(())
         })
     }
 
-    pub fn remember_ssh_user(&self, common_dir: &Path, user: &str) -> Result<(), String> {
+    pub fn cache_ssh_listing(
+        &self,
+        common_dir: &Path,
+        listing: &WorktreeList,
+    ) -> Result<(), String> {
         // Avoid rewriting the configuration on every focus refresh.
         if !self.load()?.projects.iter().any(|project| {
-            project.common_dir == common_dir && project.ssh_user.as_deref() != Some(user)
+            project.common_dir == common_dir
+                && (project.cached_worktrees != listing.worktrees
+                    || listing
+                        .ssh_user
+                        .as_ref()
+                        .is_some_and(|user| project.ssh_user.as_ref() != Some(user)))
         }) {
             return Ok(());
         }
@@ -267,7 +268,10 @@ impl SettingsStore {
                 .iter_mut()
                 .find(|project| project.common_dir == common_dir)
             {
-                project.ssh_user = Some(user.to_owned());
+                project.cached_worktrees.clone_from(&listing.worktrees);
+                if let Some(user) = &listing.ssh_user {
+                    project.ssh_user = Some(user.clone());
+                }
             }
             Ok(())
         })
@@ -278,13 +282,6 @@ impl SettingsStore {
             settings
                 .projects
                 .retain(|project| project.common_dir != common_dir);
-            if settings
-                .selection
-                .as_ref()
-                .is_some_and(|selection| selection.common_dir == common_dir)
-            {
-                settings.selection = None;
-            }
             if let Some(view) = &mut settings.view {
                 for pane in view.panes.values_mut() {
                     if pane

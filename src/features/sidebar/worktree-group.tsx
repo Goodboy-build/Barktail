@@ -21,13 +21,15 @@ export function WorktreeGroup({ label, showLabel, listLabel, entries, render, ch
           {label}
         </h3>
       )}
-      {entries.length > 0 && (
+      {(entries.length > 0 || !!children) && (
         <ul
-          className={cn('space-y-px', !showLabel && 'pt-1')}
+          className={cn('sidebar-row-list', !showLabel && 'pt-1')}
           aria-label={showLabel ? undefined : listLabel}
-        >{entries.map(render)}</ul>
+        >
+          {entries.map(render)}
+          {children}
+        </ul>
       )}
-      {children}
     </section>
   )
 }

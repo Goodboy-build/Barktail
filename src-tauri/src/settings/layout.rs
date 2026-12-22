@@ -1,4 +1,5 @@
-use super::{SettingsStore, ViewerSettings};
+use super::{viewer::ViewerPreferences, SettingsStore, ViewerSettings};
+use crate::cloud_logging::{projects::history::CloudLogRange, CloudLogFieldPath};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -13,6 +14,20 @@ pub(crate) struct Selection {
     pub(super) log_directory: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) viewer: Option<ViewerSettings>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CloudPaneSelection {
+    pub(super) project_id: String,
+    pub(super) view_name: Option<String>,
+    #[cfg_attr(test, ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) range: Option<CloudLogRange>,
+    #[cfg_attr(test, ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) viewer: Option<ViewerPreferences>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -60,80 +75,17 @@ impl PaneLayout {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkspaceView {
     pub(super) layout: PaneLayout,
     pub(super) active_pane: String,
     pub(super) panes: BTreeMap<String, Option<Selection>>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-enum LegacyLogLayout {
-    Single,
-    SideBySide,
-    Stacked,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LegacyWorkspaceView {
-    layout: LegacyLogLayout,
-    leading_pane: String,
-    active_pane: String,
-    split_percent: u8,
-    first: Option<Selection>,
-    second: Option<Selection>,
-}
-
-pub(super) fn deserialize_workspace_view<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<WorkspaceView>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum SavedView {
-        Current(WorkspaceView),
-        Legacy(Box<LegacyWorkspaceView>),
-    }
-
-    Ok(
-        Option::<SavedView>::deserialize(deserializer)?.map(|view| match view {
-            SavedView::Current(view) => view,
-            SavedView::Legacy(view) => {
-                let mut panes =
-                    BTreeMap::from([("first".into(), view.first), ("second".into(), view.second)]);
-                let leaf = |id: String| PaneLayout::Pane { id };
-                let direction = match view.layout {
-                    LegacyLogLayout::Single => None,
-                    LegacyLogLayout::SideBySide => Some(SplitLayout::SideBySide),
-                    LegacyLogLayout::Stacked => Some(SplitLayout::Stacked),
-                };
-                let layout = if let Some(direction) = direction {
-                    let trailing = if view.leading_pane == "first" {
-                        "second"
-                    } else {
-                        "first"
-                    };
-                    PaneLayout::Split {
-                        id: "original-split".into(),
-                        direction,
-                        percent: view.split_percent.clamp(25, 75),
-                        first: Box::new(leaf(view.leading_pane)),
-                        second: Box::new(leaf(trailing.into())),
-                    }
-                } else {
-                    panes.retain(|pane, _| pane == &view.active_pane);
-                    leaf(view.active_pane.clone())
-                };
-                WorkspaceView {
-                    layout,
-                    active_pane: view.active_pane,
-                    panes,
-                }
-            }
-        }),
-    )
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) summary_fields: Option<BTreeMap<String, Vec<CloudLogFieldPath>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) cloud_panes: Option<BTreeMap<String, CloudPaneSelection>>,
 }
 
 impl SettingsStore {
@@ -147,9 +99,23 @@ impl SettingsStore {
                     *pane = None;
                 }
             }
+            if let Some(cloud_panes) = &mut view.cloud_panes {
+                cloud_panes.retain(|pane, selection| {
+                    view.panes.contains_key(pane)
+                        && settings.cloud_projects.iter().any(|project| {
+                            project.project_id == selection.project_id
+                                && selection
+                                    .view_name
+                                    .as_deref()
+                                    .is_none_or(|name| project.filter(name).is_ok())
+                        })
+                });
+                for pane in cloud_panes.keys() {
+                    view.panes.insert(pane.clone(), None);
+                }
+            }
             view.layout.clamp_dividers();
             settings.view = Some(view);
-            settings.selection = None;
             Ok(())
         })
     }

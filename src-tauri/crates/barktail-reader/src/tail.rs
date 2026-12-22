@@ -69,6 +69,9 @@ pub struct Line {
     pub source: String,
     pub text: String,
     pub position: LogPosition,
+    // History pages and older agents omit this field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live: Option<bool>,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
@@ -313,7 +316,7 @@ impl TrackedLog {
         path: &Path,
         line_limit: usize,
         remaining: &mut u64,
-    ) -> io::Result<(Vec<(LogPosition, String)>, bool)> {
+    ) -> io::Result<(Vec<FileLine>, bool)> {
         while let Some(mut old) = self.rotated.pop_front() {
             let mut reopened;
             let file = if let Some(file) = &mut old.handle {
@@ -483,10 +486,11 @@ impl Tail {
                         continue;
                     }
                     let source = relative(path);
-                    lines.extend(new_lines.into_iter().map(|(position, text)| Line {
+                    lines.extend(new_lines.into_iter().map(|line| Line {
                         source: source.clone(),
-                        text,
-                        position,
+                        text: line.text,
+                        position: line.position,
+                        live: Some(line.live),
                     }));
                 }
                 Err(error) => {
@@ -654,6 +658,13 @@ fn scan_log_directory(
     Ok(())
 }
 
+#[derive(Debug)]
+struct FileLine {
+    position: LogPosition,
+    text: String,
+    live: bool,
+}
+
 struct FileTail {
     initial_end: Option<u64>,
     retired_end: Option<u64>,
@@ -709,7 +720,7 @@ impl FileTail {
         file: &mut File,
         line_limit: usize,
         remaining: &mut u64,
-    ) -> io::Result<(Vec<(LogPosition, String)>, bool)> {
+    ) -> io::Result<(Vec<FileLine>, bool)> {
         let metadata = file.metadata()?;
         let end = self
             .retired_end
@@ -726,6 +737,7 @@ impl FileTail {
 
         // A newly discovered file may wait for its turn in a large scan.
         // Apply the history cap only to bytes that predate the subscription.
+        let live = self.initial_end.is_none();
         let available = end.saturating_sub(self.offset);
         let window = self.initial_end.map_or(READ_BYTES, |end| end - self.offset);
         let limit = available.min(window).min(*remaining);
@@ -758,11 +770,15 @@ impl FileTail {
                     end,
                     check: line_check(&self.pending),
                 };
-                lines.push((position, line_text(&self.pending, self.line_truncated)));
+                lines.push(FileLine {
+                    position,
+                    text: line_text(&self.pending, self.line_truncated),
+                    live,
+                });
                 self.line_start = end;
                 self.pending.clear();
                 self.line_truncated = false;
-                if self.initial_end.is_none() && lines.len() == line_limit {
+                if live && lines.len() == line_limit {
                     break;
                 }
             }

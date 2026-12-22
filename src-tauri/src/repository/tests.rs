@@ -10,6 +10,7 @@ fn restores_a_remote_project_without_attempting_to_connect() {
         common_dir: path.clone(),
         name: "demo".into(),
         ssh_user: Some("dev".into()),
+        cached_worktrees: Vec::new(),
     });
     assert_eq!(project.common_dir, path);
     assert_eq!(project.name, "demo");
@@ -34,6 +35,7 @@ fn restores_in_saved_order_even_when_one_repository_is_unavailable() {
             common_dir,
             name: "example".into(),
             ssh_user: None,
+            cached_worktrees: Vec::new(),
         })
     });
     assert!(repositories[0].unavailable.is_some());

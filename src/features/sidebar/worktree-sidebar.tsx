@@ -9,6 +9,7 @@ import { BarktailMark } from '@/components/barktail-mark'
 import { createTooltipHandle } from '@/components/ui/tooltip'
 import { AddRepositorySplitButton } from '@/features/projects/add-repository-button'
 
+import { CloudProjectsSection, type CloudProjectsSectionProps } from './cloud-projects-section'
 import { ProjectSection } from './project-section'
 import { SidebarSkeleton } from './sidebar-skeleton'
 import { useHeldPlacement } from './use-held-placement'
@@ -22,9 +23,11 @@ interface WorktreeSidebarProps {
   activeRepositoryId: string | null
   selectedRoot?: string
   busy: boolean
+  cloud: Omit<CloudProjectsSectionProps, 'busy'>
   onActivityLoadedChange: (loaded: boolean) => void
   onAdd: () => void
   onAddRemote: () => void
+  onAddCloud: () => void
   onSelect: (repositoryId: string, root: string) => void
   onRename: (repositoryId: string, entry: WorktreeEntry) => void
   onPin: (repositoryId: string, root: string, pinned: boolean) => void
@@ -43,9 +46,11 @@ export function WorktreeSidebar({
   activeRepositoryId,
   selectedRoot,
   busy,
+  cloud,
   onActivityLoadedChange,
   onAdd,
   onAddRemote,
+  onAddCloud,
   onSelect,
   onRename,
   onPin,
@@ -113,6 +118,10 @@ export function WorktreeSidebar({
                       />
                     )
                   })}
+                  <CloudProjectsSection
+                    {...cloud}
+                    busy={busy}
+                  />
                 </ScrollArea.Content>
               </ScrollArea.Viewport>
               <ScrollArea.Scrollbar className='w-2 px-px py-0.5 opacity-0 motion-safe:transition-opacity data-hovering:opacity-100'>
@@ -128,6 +137,7 @@ export function WorktreeSidebar({
           busy={busy}
           onAdd={onAdd}
           onAddRemote={onAddRemote}
+          onAddCloud={onAddCloud}
         />
       </div>
     </aside>

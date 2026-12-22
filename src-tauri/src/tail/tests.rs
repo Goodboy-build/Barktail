@@ -10,6 +10,7 @@ fn preserves_structured_log_text_and_adds_the_cloud_summary() {
         source: "services/api.log".into(),
         position: Default::default(),
         text: text.into(),
+        live: None,
     });
     assert_eq!(
         serde_json::to_value(line).unwrap(),

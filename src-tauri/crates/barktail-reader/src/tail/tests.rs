@@ -54,6 +54,7 @@ fn disabled_logs_are_listed_without_opening_or_advancing_them() {
     let (_, lines) = tail.poll(root);
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0].text, "partial");
+    assert_eq!(lines[0].live, Some(false));
     tail.set_files(None);
     let (_, lines) = tail.poll(root);
     assert_eq!(lines.len(), RECENT_LINES + 1);
@@ -256,7 +257,7 @@ fn a_symlink_swapped_in_for_a_directory_cannot_redirect_the_scan() {
     .unwrap();
     assert_eq!(scan.paths, [directory.join("nested/app.log")]);
     assert_eq!(lines.len(), 1);
-    assert_eq!(lines[0].1, "inside");
+    assert_eq!(lines[0].text, "inside");
 }
 
 #[test]
@@ -531,6 +532,20 @@ fn catches_up_in_bounded_batches_when_a_replacement_appears_after_a_gap() {
 }
 
 #[test]
+fn the_first_append_to_an_empty_log_is_live() {
+    let dir = temp_log_directory();
+    let log = dir.path().join("app.log");
+    fs::write(&log, "").unwrap();
+    let mut tail = Tail::default();
+    assert!(tail.poll(dir.path()).1.is_empty());
+
+    fs::write(&log, "first line\n").unwrap();
+    let lines = tail.poll(dir.path()).1;
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].live, Some(true));
+}
+
+#[test]
 fn reads_a_live_burst_when_the_directory_did_not_exist_at_startup() {
     let dir = temp_log_directory();
     let logs = dir.path().join("logs");
@@ -538,7 +553,9 @@ fn reads_a_live_burst_when_the_directory_did_not_exist_at_startup() {
     assert_eq!(tail.poll(&logs).0, Status::WaitingForDirectory);
     fs::create_dir(&logs).unwrap();
     fs::write(logs.join("api.log"), "request\n".repeat(200)).unwrap();
-    assert_eq!(tail.poll(&logs).1.len(), 200);
+    let lines = tail.poll(&logs).1;
+    assert_eq!(lines.len(), 200);
+    assert!(lines.iter().all(|line| line.live == Some(true)));
     assert!(!tail.has_backlog());
 }
 
@@ -574,7 +591,9 @@ fn a_deferred_initial_read_only_limits_preexisting_lines() {
     }
     let last = dir.path().join("z.log");
     fs::write(&last, "old\n".repeat(200)).unwrap();
-    tail.poll(dir.path());
+    let initial = tail.poll(dir.path()).1;
+    assert!(!initial.is_empty());
+    assert!(initial.iter().all(|line| line.live == Some(false)));
     assert!(tail.has_backlog());
     OpenOptions::new()
         .append(true)
@@ -582,14 +601,26 @@ fn a_deferred_initial_read_only_limits_preexisting_lines() {
         .unwrap()
         .write_all("live\n".repeat(200).as_bytes())
         .unwrap();
+    OpenOptions::new()
+        .append(true)
+        .open(dir.path().join("0.log"))
+        .unwrap()
+        .write_all(b"another live line\n")
+        .unwrap();
 
-    let old = tail.poll(dir.path()).1;
-    assert_eq!(old.len(), RECENT_LINES);
-    assert!(old.iter().all(|line| line.text == "old"));
+    let mixed = tail.poll(dir.path()).1;
+    assert_eq!(mixed.len(), RECENT_LINES + 1);
+    assert!(mixed[..RECENT_LINES]
+        .iter()
+        .all(|line| line.text == "old" && line.live == Some(false)));
+    assert_eq!(mixed[RECENT_LINES].text, "another live line");
+    assert_eq!(mixed[RECENT_LINES].live, Some(true));
     assert!(tail.has_backlog());
     let live = tail.poll(dir.path()).1;
     assert_eq!(live.len(), 200);
-    assert!(live.iter().all(|line| line.text == "live"));
+    assert!(live
+        .iter()
+        .all(|line| line.text == "live" && line.live == Some(true)));
     assert!(!tail.has_backlog());
 }
 

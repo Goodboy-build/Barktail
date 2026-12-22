@@ -87,7 +87,7 @@
     background: var(--scrollbar-thumb) padding-box;
   }
 
-  :where(.log-viewport, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+  :where(.viewer, .log-viewport, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
     @apply motion-safe:transition-[--scrollbar-thumb];
     /* Nested scroll areas reveal their own thumbs independently. */
     --scrollbar-thumb: transparent;
@@ -106,8 +106,57 @@
     --border: var(--popover-border);
   }
 
+  .sidebar-row-list {
+    @apply flex flex-col gap-px;
+  }
+
+  .sidebar-row {
+    @apply relative rounded-md hover:bg-accent data-selected:bg-accent;
+  }
+
+  /* The action overlays the worktree age while the row keeps its width. */
+  .sidebar-row-action {
+    @apply pointer-events-none absolute top-0 right-0 bg-accent text-muted-foreground opacity-0 duration-0;
+  }
+
+  .sidebar-row:hover > .sidebar-row-action:enabled,
+  .sidebar-row-action[data-popup-open]:enabled {
+    @apply pointer-events-auto opacity-100;
+  }
+
+  .sidebar-row:has(> :focus-visible, > .sidebar-row-action[data-popup-open]) {
+    @apply bg-accent;
+  }
+
+  @supports selector(:focus-visible) {
+    .sidebar-row-button:focus-visible ~ .sidebar-row-action:enabled,
+    .sidebar-row-action:focus-visible:enabled {
+      @apply pointer-events-auto opacity-100;
+    }
+  }
+
+  @supports not selector(:focus-visible) {
+    .sidebar-row:focus-within {
+      @apply bg-accent;
+
+      > .sidebar-row-action:enabled {
+        @apply pointer-events-auto opacity-100;
+      }
+    }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .sidebar-row-action:enabled {
+      @apply pointer-events-auto opacity-100;
+    }
+  }
+
   .viewer {
-    @apply flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
+    @apply flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[10px] border border-border bg-background shadow-md shadow-black/25;
+
+    > :not(.log-viewport) {
+      @apply shrink-0;
+    }
 
     /* Log rows paint over an outline on the scroller itself, leaving only a sliver beside the scroll bar. */
     &:has(.log-viewport:focus-visible) {
@@ -145,7 +194,8 @@
   }
 
   .log-viewport {
-    @apply flex-1 overflow-auto outline-none;
+    /* Keep log rows usable when the controls and chart fill a short pane. */
+    @apply min-h-16 flex-1 overflow-auto outline-none;
     container-name: logs;
     container-type: size;
     overflow-anchor: none;
@@ -180,9 +230,17 @@
     @apply truncate text-muted-foreground;
   }
 
+  [data-current-search-match] .log-source:has(.log-search-match) {
+    @apply text-clip;
+  }
+
   .log-message {
     @apply whitespace-pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .log-badge {
+    @apply inline-block max-w-full rounded-full px-2 align-baseline text-[0.6875rem] leading-4;
   }
 
   /* In narrow splits, give wrapped messages the full width below the filename. */
@@ -203,6 +261,14 @@
 
   .log-link {
     @apply rounded-sm text-(--debug) underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring;
+  }
+
+  .log-search-match {
+    @apply bg-[#ffe29e] text-frame underline;
+  }
+
+  [data-current-search-match] .log-search-match {
+    @apply bg-gold decoration-2;
   }
 
   .log-copy {

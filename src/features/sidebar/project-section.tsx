@@ -78,7 +78,7 @@ export function ProjectSection({
       now={now}
       tooltip={tooltip}
       selected={entry.root === selectedRoot}
-      disabled={busy || !!unavailable}
+      disabled={busy || !!unavailable || !!repository.restoring || reconnect}
       onSelect={() => onSelect(entry.root)}
       onRename={() => onRename(entry)}
       onPin={(pinned) => onPin(entry.root, pinned)}

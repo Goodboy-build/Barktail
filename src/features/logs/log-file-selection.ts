@@ -1,4 +1,4 @@
-import type { FileAction, LogLine, Worktree } from './log-types'
+import type { FileAction, LogLine } from './log-types'
 
 // A file may have rotated out of the directory while its lines are still visible.
 export function knownLogFiles(files: string[], lines: LogLine[]) {
@@ -8,24 +8,6 @@ export function knownLogFiles(files: string[], lines: LogLine[]) {
   }
 
   return known
-}
-
-export function restoreFileSelection(worktree: Worktree, firstFiles?: string[]): Worktree {
-  const { viewer } = worktree
-  if (!firstFiles || !viewer.disabledFiles.length) {
-    return worktree
-  }
-
-  // Older saves only list hidden paths. Use the first scan as their baseline.
-  const disabled = new Set(viewer.disabledFiles)
-  return {
-    ...worktree,
-    viewer: {
-      ...viewer,
-      selectedFiles: viewer.selectedFiles ?? firstFiles.filter((file) => !disabled.has(file)),
-      disabledFiles: []
-    }
-  }
 }
 
 export function changeFileSelection(

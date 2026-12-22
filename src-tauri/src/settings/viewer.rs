@@ -1,4 +1,5 @@
 use super::SettingsStore;
+use crate::cloud_logging::projects::history::CloudLogRange;
 use crate::remote::tail::validate_selection;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::PathBuf};
@@ -9,6 +10,7 @@ use std::{collections::BTreeSet, path::PathBuf};
 pub(crate) struct ViewerDefaults {
     pub(super) follow: bool,
     pub(super) wrap_lines: bool,
+    pub(super) show_timeline: bool,
     pub(super) source_display: LogSourceDisplay,
 }
 
@@ -17,9 +19,34 @@ impl Default for ViewerDefaults {
         Self {
             follow: true,
             wrap_lines: true,
+            show_timeline: false,
             source_display: LogSourceDisplay::default(),
         }
     }
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct TerminalDefaults {
+    #[serde(flatten)]
+    pub(super) viewer: ViewerDefaults,
+    pub(super) cloud_range: CloudLogRange,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(optional_fields))]
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ViewerPreferences {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) follow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) wrap_lines: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) show_timeline: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) source_display: Option<LogSourceDisplay>,
 }
 
 // Directory preferences only override controls the user changed. In particular,
@@ -27,27 +54,23 @@ impl Default for ViewerDefaults {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct ViewerOverrides {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    follow: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    wrap_lines: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    source_display: Option<LogSourceDisplay>,
+    #[serde(flatten)]
+    display: ViewerPreferences,
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_files: Option<BTreeSet<String>>,
-    // Older configurations only recorded unchecked files.
-    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    pub(super) disabled_files: BTreeSet<String>,
 }
 
 impl ViewerOverrides {
     pub(super) fn resolve(self, defaults: ViewerDefaults) -> ViewerSettings {
         ViewerSettings {
-            follow: self.follow.unwrap_or(defaults.follow),
-            wrap_lines: self.wrap_lines.unwrap_or(defaults.wrap_lines),
-            source_display: self.source_display.unwrap_or(defaults.source_display),
+            follow: self.display.follow.unwrap_or(defaults.follow),
+            wrap_lines: self.display.wrap_lines.unwrap_or(defaults.wrap_lines),
+            show_timeline: self.display.show_timeline.unwrap_or(defaults.show_timeline),
+            source_display: self
+                .display
+                .source_display
+                .unwrap_or(defaults.source_display),
             selected_files: self.selected_files,
-            disabled_files: self.disabled_files,
         }
     }
 }
@@ -59,10 +82,10 @@ impl ViewerOverrides {
 pub(crate) struct ViewerSettings {
     pub(super) follow: bool,
     pub(super) wrap_lines: bool,
+    pub(super) show_timeline: bool,
     pub(super) source_display: LogSourceDisplay,
     // None follows all files, including new ones. An empty set shows none.
     pub(super) selected_files: Option<BTreeSet<String>>,
-    pub(super) disabled_files: BTreeSet<String>,
 }
 
 impl Default for ViewerSettings {
@@ -73,10 +96,7 @@ impl Default for ViewerSettings {
 
 impl ViewerSettings {
     pub(crate) fn tail_files(&self) -> Option<BTreeSet<String>> {
-        // The pane converts old hidden-file lists after the first directory scan.
-        self.selected_files
-            .clone()
-            .or_else(|| (!self.disabled_files.is_empty()).then(BTreeSet::new))
+        self.selected_files.clone()
     }
 }
 
@@ -100,8 +120,14 @@ pub(crate) enum ViewerChange {
     WrapLines {
         enabled: bool,
     },
+    ShowTimeline {
+        enabled: bool,
+    },
     SourceDisplay {
         display: LogSourceDisplay,
+    },
+    Range {
+        range: CloudLogRange,
     },
     Files {
         selected: Option<BTreeSet<String>>,
@@ -114,11 +140,11 @@ pub(crate) enum ViewerChange {
 }
 
 impl SettingsStore {
-    pub fn viewer_defaults(&self) -> Result<ViewerDefaults, String> {
+    pub fn viewer_defaults(&self) -> Result<TerminalDefaults, String> {
         Ok(self.load()?.viewer_defaults)
     }
 
-    pub fn save_viewer_defaults(&self, defaults: ViewerDefaults) -> Result<(), String> {
+    pub fn save_viewer_defaults(&self, defaults: TerminalDefaults) -> Result<(), String> {
         self.update(|settings| {
             settings.viewer_defaults = defaults;
             Ok(())
@@ -139,9 +165,17 @@ impl SettingsStore {
                 .entry(log_directory.clone())
                 .or_default();
             match change {
-                ViewerChange::Follow { enabled } => viewer.follow = Some(enabled),
-                ViewerChange::WrapLines { enabled } => viewer.wrap_lines = Some(enabled),
-                ViewerChange::SourceDisplay { display } => viewer.source_display = Some(display),
+                ViewerChange::Follow { enabled } => viewer.display.follow = Some(enabled),
+                ViewerChange::WrapLines { enabled } => viewer.display.wrap_lines = Some(enabled),
+                ViewerChange::ShowTimeline { enabled } => {
+                    viewer.display.show_timeline = Some(enabled)
+                }
+                ViewerChange::SourceDisplay { display } => {
+                    viewer.display.source_display = Some(display)
+                }
+                ViewerChange::Range { .. } => {
+                    return Err("Time ranges are available for Cloud logs.".into())
+                }
                 ViewerChange::Files {
                     selected,
                     changed,
@@ -151,12 +185,10 @@ impl SettingsStore {
                     // merged default can be larger and must also be restorable.
                     validate_selection(&log_directory, &selected)?;
                     viewer.selected_files = if let Some(changed) = changed {
-                        let mut latest = viewer.selected_files.take().unwrap_or_else(|| {
-                            available
-                                .difference(&viewer.disabled_files)
-                                .cloned()
-                                .collect()
-                        });
+                        let mut latest = viewer
+                            .selected_files
+                            .take()
+                            .unwrap_or_else(|| available.clone());
                         for file in changed {
                             if selected.as_ref().is_none_or(|names| names.contains(&file)) {
                                 latest.insert(file);
@@ -175,10 +207,9 @@ impl SettingsStore {
                     } else {
                         selected
                     };
-                    viewer.disabled_files.clear();
                 }
             }
-            Ok(viewer.clone().resolve(settings.viewer_defaults))
+            Ok(viewer.clone().resolve(settings.viewer_defaults.viewer))
         })
     }
 }

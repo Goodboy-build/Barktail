@@ -10,6 +10,8 @@ pub(crate) struct Line {
     pub source: String,
     pub text: String,
     pub position: LogPosition,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live: Option<bool>,
     #[serde(rename = "cloudEntry", skip_serializing_if = "Option::is_none")]
     pub cloud_entry: Option<CloudLogSummary>,
 }
@@ -19,6 +21,7 @@ impl From<barktail_reader::tail::Line> for Line {
         Self {
             source: line.source,
             position: line.position,
+            live: line.live,
             cloud_entry: cloud_logging::summarize(&line.text),
             text: line.text,
         }

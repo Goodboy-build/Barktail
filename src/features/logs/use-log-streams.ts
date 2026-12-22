@@ -7,14 +7,16 @@ import type { StreamedLogLine } from '@/lib/bindings'
 import { createStore } from '@/lib/store'
 
 import { activeLogFiles, type LogFileSearch } from './log-file-search'
-import { changeFileSelection, knownLogFiles, restoreFileSelection } from './log-file-selection'
+import { changeFileSelection, knownLogFiles } from './log-file-selection'
 import {
   HISTORY_LIMIT, HISTORY_SOURCES, type HistoryDirection, type LogHistory, mergeHistory, nextLivePage, resumeLive, startHistory
 } from './log-history'
 
 const ANIMATED_LINES_PER_UPDATE = 12
 
-function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { status, lines }: Feed): ViewerChange {
+type WorktreeViewerChange = Exclude<ViewerChange, { kind: 'range' }>
+
+function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { status, lines }: Feed): WorktreeViewerChange {
   switch (action.kind) {
     case 'toggle':
       return {
@@ -39,17 +41,14 @@ function resolveViewerChange(viewer: ViewerSettings, action: ViewerAction, { sta
   }
 }
 
-function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): ViewerSettings {
+function applyViewerChange(viewer: ViewerSettings, change: WorktreeViewerChange): ViewerSettings {
   switch (change.kind) {
     case 'follow':
-      return {
-        ...viewer,
-        follow: change.enabled
-      }
     case 'wrapLines':
+    case 'showTimeline':
       return {
         ...viewer,
-        wrapLines: change.enabled
+        [change.kind]: change.enabled
       }
     case 'sourceDisplay':
       return {
@@ -59,8 +58,7 @@ function applyViewerChange(viewer: ViewerSettings, change: ViewerChange): Viewer
     case 'files':
       return {
         ...viewer,
-        selectedFiles: change.selected,
-        disabledFiles: []
+        selectedFiles: change.selected
       }
   }
 }
@@ -89,7 +87,7 @@ export type Stream = {
   setScrolledUp: (scrolledUp: boolean) => void
   loadHistory: (direction: HistoryDirection) => Promise<void>
   returnToLive: () => void
-  filesByDirectory: ReadonlyMap<string, Pick<ViewerSettings, 'selectedFiles' | 'disabledFiles'>>
+  filesByDirectory: ReadonlyMap<string, ViewerSettings['selectedFiles']>
 }
 
 type Streams = Partial<Record<LogPaneId, Stream>>
@@ -100,7 +98,7 @@ type ReaderStart = {
 }
 
 function applyFilter({ feed, worktree }: Stream, filter: LogFileSearch, filterError?: string) {
-  const selection = activeLogFiles(worktree.viewer, filter)
+  const selection = activeLogFiles(worktree.viewer.selectedFiles, filter)
   feed.set({
     ...feed.getSnapshot(),
     history: null,
@@ -272,7 +270,6 @@ export function createLogReaders() {
 
     let started = false
     let receivedLines = false
-    let earlyFiles: string[] | undefined
     const onUpdate = new Channel<TailUpdate>((update) => {
       const current = streams.getSnapshot()[pane]
       if (started && current?.feed !== feed) {
@@ -286,11 +283,13 @@ export function createLogReaders() {
       const accepted = selection ? update.lines.filter((line) => selection.has(line.source)) : update.lines
       const recent = accepted.slice(-HISTORY_LIMIT)
       const receivedAt = receivedLines ? performance.now() : undefined
+      const observedAt = Date.now()
       const animateFrom = recent.length - ANIMATED_LINES_PER_UPDATE
       const incoming = recent.map((line, index) => ({
         ...line,
         id: nextId++,
         receivedAt: index >= animateFrom ? receivedAt : undefined,
+        observedAt: line.live === true ? observedAt : undefined
       }))
 
       receivedLines ||= incoming.length > 0
@@ -309,24 +308,11 @@ export function createLogReaders() {
         lines: incoming.length ? previous.lines.concat(incoming).slice(-HISTORY_LIMIT) : previous.lines
       })
 
-      // Only a non-empty scan can establish the baseline for legacy hidden files.
-      const files = update.status.kind === 'watching' && update.status.files.length ? update.status.files : undefined
-      if (!started) {
-        earlyFiles ??= files
-      } else if (current) {
-        const worktree = restoreFileSelection(current.worktree, files)
-        if (!current.ready || worktree !== current.worktree) {
-          const next = {
-            ...current,
-            worktree,
-            ready: true
-          }
-
-          replace(pane, next)
-          if (worktree !== current.worktree) {
-            queueFilter(pane, next, previous.filter)
-          }
-        }
+      if (started && current && !current.ready) {
+        replace(pane, {
+          ...current,
+          ready: true
+        })
       }
     })
 
@@ -335,19 +321,15 @@ export function createLogReaders() {
     const previous = restart?.worktree
     const filesByDirectory = new Map(previous?.root === folder ? restart?.filesByDirectory : undefined)
     if (previous?.root === folder) {
-      filesByDirectory.set(previous.logDirectory, previous.viewer)
+      filesByDirectory.set(previous.logDirectory, previous.viewer.selectedFiles)
     } else if (saved?.viewer && saved.logDirectory) {
-      filesByDirectory.set(saved.logDirectory, saved.viewer)
+      filesByDirectory.set(saved.logDirectory, saved.viewer.selectedFiles)
     }
-
-    const fileSelections = Object.fromEntries([...filesByDirectory].map(([directory, viewer]) =>
-      [directory, viewer.disabledFiles.length ? [] : viewer.selectedFiles]
-    ))
 
     const worktree = await invoke<Worktree>('start_tail', {
       pane,
       folder,
-      fileSelections,
+      fileSelections: Object.fromEntries(filesByDirectory),
       onUpdate
     })
 
@@ -355,18 +337,16 @@ export function createLogReaders() {
     // and two panes watching the same worktree can hide different files.
     const sameWorktree = previous?.root === worktree.root && previous.commonDir === worktree.commonDir
     if (sameWorktree) {
-      const files = filesByDirectory.get(worktree.logDirectory) ?? worktree.viewer
+      const selectedFiles = filesByDirectory.get(worktree.logDirectory)
       worktree.viewer = {
         ...previous.viewer,
-        selectedFiles: files.selectedFiles,
-        disabledFiles: files.disabledFiles
+        selectedFiles: selectedFiles === undefined ? worktree.viewer.selectedFiles : selectedFiles
       }
     } else if (saved?.viewer && worktree.logDirectory === saved.logDirectory) {
       worktree.viewer = saved.viewer
     }
 
-    const restored = restoreFileSelection(worktree, earlyFiles)
-    const selection = activeLogFiles(restored.viewer, noSearch)
+    const selection = activeLogFiles(worktree.viewer.selectedFiles, noSearch)
     const initial = feed.getSnapshot()
     feed.set({
       ...initial,
@@ -376,7 +356,7 @@ export function createLogReaders() {
 
     started = true
     const stream: Stream = {
-      worktree: restored,
+      worktree,
       filesByDirectory,
       ready: feed.getSnapshot().status !== null,
       feed,
@@ -409,11 +389,6 @@ export function createLogReaders() {
     }
 
     replace(pane, stream)
-    if (restored !== worktree) {
-      await setTailFiles(pane, selection)
-    }
-
-    earlyFiles = undefined
   }
 
   function start(pane: LogPaneId, folder: string, saved?: SavedViewer) {

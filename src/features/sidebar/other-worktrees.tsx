@@ -5,6 +5,7 @@ import type { WorktreeEntry } from '@/features/projects/project-types'
 
 import { cn } from '@/lib/utils'
 
+import { SidebarRow } from './sidebar-row'
 import { WorktreeGroup } from './worktree-group'
 
 const STORAGE_PREFIX = 'barktail.showCleanWorktrees:'
@@ -52,18 +53,20 @@ export function OtherWorktrees({ repositoryId, entries, foldable, listLabel, sel
       render={render}
     >
       {clean.length > 0 && (
-        <button
-          type='button'
-          aria-expanded={open}
-          onClick={toggle}
-          className='flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
-        >
-          <ChevronDown
-            className={cn('size-3.5 shrink-0', open && 'rotate-180')}
-            aria-hidden='true'
-          />
-          {open ? 'Hide clean worktrees' : cleanLabel}
-        </button>
+        <SidebarRow
+          label={open ? 'Hide clean worktrees' : cleanLabel}
+          icon={(
+            <ChevronDown
+              className={cn(open && 'rotate-180')}
+              aria-hidden='true'
+            />
+          )}
+          buttonProps={{
+            'aria-expanded': open,
+            className: 'text-muted-foreground',
+            onClick: toggle
+          }}
+        />
       )}
     </WorktreeGroup>
   )
