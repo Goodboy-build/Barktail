@@ -308,26 +308,34 @@ fn continues_through_undated_rows_when_the_page_reaches_its_byte_limit() {
 #[test]
 fn evicts_the_oldest_entries_before_a_batch_can_fill_the_database() {
     let fixture = tempdir().unwrap();
-    let payload = "x".repeat(3_000);
-    let entries = (0..384)
-        .map(|id| {
-            parse_log(&format!(
-                r#"{{"logName":"projects/sample-project/logs/app","timestamp":"2026-01-01T10:00:00.{id:03}Z","insertId":"{id}","textPayload":"{payload}"}}"#
-            )).unwrap()
-        })
-        .collect::<Vec<_>>();
-
     let mut connection = open(fixture.path()).unwrap();
     let page_size = pragma(&connection, "page_size").unwrap();
     assert_eq!(
         pragma(&connection, "max_page_count").unwrap() * page_size,
         MAX_DATABASE_BYTES
     );
-    let retention_limit = 1024 * 1024 / page_size;
+    let retention_limit = RETENTION_CHECK_PAGE_BUDGET + 1024 * 1024 / page_size;
+    assert!(
+        pragma(&connection, "page_count").unwrap() < retention_limit - RETENTION_CHECK_PAGE_BUDGET
+    );
     let hard_limit = retention_limit + 64 * 1024 / page_size;
     connection
         .pragma_update(None, "max_page_count", hard_limit)
         .unwrap();
+
+    // Start with enough headroom to batch small inserts, then grow past retention.
+    let payload = "x".repeat(3_000);
+    let entries = (0..retention_limit + 128)
+        .map(|id| {
+            parse_log(&format!(
+                r#"{{"logName":"projects/sample-project/logs/app","timestamp":"2026-01-01T10:00:00.{id:05}Z","insertId":"{id}","textPayload":"{payload}"}}"#
+            )).unwrap()
+        })
+        .collect::<Vec<_>>();
+    assert!(entries
+        .iter()
+        .all(|entry| entry.text.len() + 3 * entry.key.len() <= SMALL_ENTRY_BYTES));
+
     let tx = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .unwrap();
