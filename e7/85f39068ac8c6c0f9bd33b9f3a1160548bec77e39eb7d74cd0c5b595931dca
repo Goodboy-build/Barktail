@@ -1,0 +1,31 @@
+AGENTS.md
+  s_94c9a777828c57::t_a7c2a38a75c16e 3,13,30-31,37,50,52,54-55,64,67-68,71-73,89-91,97
+  s_94c9a777828c57::t_c142956a931e3c 51,58
+  s_94c9a777828c57::t_8e68cff619c362 70
+  s_94c9a777828c57::t_402490010efad7 59,63,69
+  s_cf709b40c51428::t_ba3a54d34da155 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e785f39068ac8c6c0f9bd33b9f3a1160548bec77e39eb7d74cd0c5b595931dca",
+  "prompts": {},
+  "sessions": {
+    "s_94c9a777828c57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c86-e301-7b70-af65-d11a74cdb34a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_cf709b40c51428": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29dd0-b491-7d52-89cd-50d694cac31d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
