@@ -70,7 +70,7 @@ In a saved Cloud view such as **Security**, turn on **Group by trace** in the lo
 
 With **Log filenames** set to **Text**, the filename column lists the group's distinct sources. In **Icon** mode, hover over the file or stacked files icon for the source names. Hover over the blue trace icon for the full trace ID. Each summary badge uses the newest event in the group that contains its field. Hover over the badge to see the field path and the contributing event's timestamp.
 
-Barktail stores Google Cloud log entries in `~/.barktail/cloud-logs/logs.sqlite3`. The database has a 512 MiB limit, shared across Cloud projects and saved views. Barktail imports entries from the previous JSON cache when it first opens the database and evicts the oldest entries as the cache fills.
+Barktail stores Google Cloud log entries in `~/.barktail/cloud-logs/logs.sqlite3`. The database has a 512 MiB limit, shared across Cloud projects and saved views. Barktail evicts the oldest entries as the cache fills.
 
 When the network or sign-in is unavailable, scroll to the top and choose **Load older logs** to browse cached entries within the selected time range. Click a bar in the cached timeline and scroll in either direction to browse nearby cached logs. **Remove from sidebar** removes the project, its views, and its cached data. If Barktail can’t remove the cached log entries, the project stays in the sidebar so you can retry **Remove from sidebar**.
 

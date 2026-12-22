@@ -1,13 +1,13 @@
 use super::{
     digest_hex,
     history::{timestamp, PageBoundary},
-    parse_log, purge_project_json_cache, timeline, CloudLogTarget, CloudProjectLog, RECENT_LIMIT,
+    parse_log, timeline, CloudLogTarget, CloudProjectLog, RECENT_LIMIT,
 };
 use crate::settings::SettingsStore;
-use rusqlite::{named_params, params, Connection, OpenFlags, TransactionBehavior};
+use rusqlite::{named_params, params, Connection, OpenFlags, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{self, DirBuilder, File, OpenOptions},
+    fs::{DirBuilder, File, OpenOptions},
     io::ErrorKind,
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::Path,
@@ -15,14 +15,16 @@ use std::{
 };
 use time::OffsetDateTime;
 
-mod legacy;
-
 const DATABASE_FILE: &str = "logs.sqlite3";
-// Version 1 has the current schema and can have legacy files left to import.
-const MIGRATION_PENDING: i64 = 1;
-const MIGRATION_COMPLETE: i64 = 2;
+const SCHEMA_VERSION: i64 = 2;
 const MAX_DATABASE_BYTES: i64 = 512 * 1024 * 1024;
 pub(super) const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
+const SMALL_ENTRY_BYTES: usize = 4 * 1024;
+const RETENTION_CHECK_INTERVAL: usize = 16;
+// SQLite can rebalance up to five pages per level in each of four B-trees of
+// up to 20 levels each. Budget 512 pages per small insert to cover overflow
+// and auto-vacuum pointer maps as well.
+const RETENTION_CHECK_PAGE_BUDGET: i64 = 512 * RETENTION_CHECK_INTERVAL as i64;
 const UNDATED: (i64, u32) = (i64::MIN, 0);
 
 type CacheResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -76,55 +78,35 @@ fn open(directory: &Path) -> CacheResult<Connection> {
     let page_size = pragma(&connection, "page_size")?;
     connection.pragma_update(None, "max_page_count", MAX_DATABASE_BYTES / page_size)?;
     connection.pragma_update(None, "secure_delete", true)?;
-    let version = pragma(&connection, "user_version")?;
-    if version < MIGRATION_COMPLETE {
-        if version == 0 {
-            connection.pragma_update(None, "auto_vacuum", "FULL")?;
-        }
-        initialize(&mut connection, directory)?;
+    if pragma(&connection, "user_version")? == 0 {
+        connection.pragma_update(None, "auto_vacuum", "FULL")?;
+        initialize(&mut connection)?;
     }
     Ok(connection)
 }
 
-fn initialize(connection: &mut Connection, directory: &Path) -> CacheResult<()> {
+fn initialize(connection: &mut Connection) -> rusqlite::Result<()> {
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let version = pragma(&tx, "user_version")?;
-    if version >= MIGRATION_COMPLETE {
+    // Another connection may have created the schema while we waited for the write lock.
+    if pragma(&tx, "user_version")? != 0 {
         return Ok(());
     }
-    if version == 0 {
-        tx.execute_batch(
-            "CREATE TABLE log_entries (
-                project TEXT NOT NULL,
-                query TEXT NOT NULL,
-                entry_key TEXT NOT NULL,
-                seconds INTEGER NOT NULL,
-                nanos INTEGER NOT NULL,
-                payload TEXT NOT NULL,
-                UNIQUE (project, query, entry_key)
-            );
-            CREATE INDEX log_entries_by_query_time
-                ON log_entries (project, query, seconds, nanos, entry_key);
-            CREATE INDEX log_entries_by_time ON log_entries (seconds, nanos);",
-        )?;
-    }
-    let (paths, pending) = legacy::import(&tx, directory)?;
-    let version = if pending {
-        MIGRATION_PENDING
-    } else {
-        MIGRATION_COMPLETE
-    };
-    tx.pragma_update(None, "user_version", version)?;
-    tx.commit()?;
-    for path in paths {
-        let Err(error) = fs::remove_file(path) else {
-            continue;
-        };
-        if error.kind() != ErrorKind::NotFound {
-            eprintln!("Could not remove a migrated Google Cloud cache file ({error}).");
-        }
-    }
-    Ok(())
+    tx.execute_batch(
+        "CREATE TABLE log_entries (
+            project TEXT NOT NULL,
+            query TEXT NOT NULL,
+            entry_key TEXT NOT NULL,
+            seconds INTEGER NOT NULL,
+            nanos INTEGER NOT NULL,
+            payload TEXT NOT NULL,
+            UNIQUE (project, query, entry_key)
+        );
+        CREATE INDEX log_entries_by_query_time
+            ON log_entries (project, query, seconds, nanos, entry_key);
+        CREATE INDEX log_entries_by_time ON log_entries (seconds, nanos);",
+    )?;
+    tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    tx.commit()
 }
 
 fn pragma(connection: &Connection, name: &str) -> rusqlite::Result<i64> {
@@ -136,8 +118,14 @@ fn retention_pages(connection: &Connection) -> rusqlite::Result<i64> {
     Ok((MAX_DATABASE_BYTES - 4 * MAX_PAGE_BYTES as i64) / pragma(connection, "page_size")?)
 }
 
-fn trim(connection: &Connection, max_pages: i64) -> rusqlite::Result<()> {
-    while pragma(connection, "page_count")? - pragma(connection, "freelist_count")? > max_pages {
+fn trim(connection: &Connection, retention_limit: i64) -> rusqlite::Result<i64> {
+    loop {
+        let pages = pragma(connection, "page_count")?;
+        if pages <= retention_limit
+            || pages - pragma(connection, "freelist_count")? <= retention_limit
+        {
+            return Ok(pages);
+        }
         let removed = connection.execute(
             "DELETE FROM log_entries WHERE rowid IN (
                 SELECT rowid FROM log_entries ORDER BY seconds, nanos LIMIT 128
@@ -145,10 +133,9 @@ fn trim(connection: &Connection, max_pages: i64) -> rusqlite::Result<()> {
             [],
         )?;
         if removed == 0 {
-            break;
+            return Ok(pages);
         }
     }
-    Ok(())
 }
 
 fn time_key(time: OffsetDateTime) -> (i64, u32) {
@@ -162,24 +149,40 @@ fn entry_time(timestamp_value: Option<&str>) -> (i64, u32) {
 }
 
 fn insert_logs(
-    connection: &Connection,
+    tx: &Transaction<'_>,
     project: &str,
     query: &str,
     entries: &[CloudProjectLog],
+    retention_limit: i64,
 ) -> rusqlite::Result<()> {
-    let max_pages = retention_pages(connection)?;
-    let mut insert = connection.prepare(
+    let mut insert = tx.prepare(
         "INSERT INTO log_entries (project, query, entry_key, seconds, nanos, payload)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (project, query, entry_key) DO NOTHING",
     )?;
+    let batch_page_limit = retention_limit - RETENTION_CHECK_PAGE_BUDGET;
+    let mut small_inserts_until_check = 0;
     for log in entries
         .iter()
         .filter(|log| log.text.len() <= MAX_PAGE_BYTES)
     {
         let (seconds, nanos) = entry_time(log.cloud_entry.timestamp.as_deref());
-        if insert.execute(params![project, query, log.key, seconds, nanos, log.text])? > 0 {
-            trim(connection, max_pages)?;
+        if insert.execute(params![project, query, log.key, seconds, nanos, log.text])? == 0 {
+            continue;
         }
+        // The key goes into the table and two indexes.
+        let entry_bytes = log.text.len() + 3 * log.key.len();
+        if small_inserts_until_check > 0 && entry_bytes <= SMALL_ENTRY_BYTES {
+            small_inserts_until_check -= 1;
+            continue;
+        }
+        let allocated_pages = trim(tx, retention_limit)?;
+        // Bound growth using allocated pages so even unchecked inserts leave
+        // the retention headroom available to the next large entry.
+        small_inserts_until_check = if allocated_pages <= batch_page_limit {
+            RETENTION_CHECK_INTERVAL - 1
+        } else {
+            0
+        };
     }
     Ok(())
 }
@@ -288,7 +291,13 @@ fn write(
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // Check inside the write transaction so project removal also clears any in-flight writes.
     if target.is_saved(settings) {
-        insert_logs(&tx, &target.project_id, &query_key(target), entries)?;
+        insert_logs(
+            &tx,
+            &target.project_id,
+            &query_key(target),
+            entries,
+            retention_pages(&tx)?,
+        )?;
     }
     tx.commit()?;
     Ok(())
@@ -312,7 +321,6 @@ fn purge_project(settings: &SettingsStore, project_id: &str) -> CacheResult<(Con
     let tx = connection.transaction_with_behavior(TransactionBehavior::Exclusive)?;
     tx.execute("DELETE FROM log_entries WHERE project = ?1", [project_id])?;
     let timeline_lock = timeline::purge_project(settings, project_id)?;
-    purge_project_json_cache(&directory, project_id)?;
     tx.commit()?;
     Ok((connection, timeline_lock))
 }

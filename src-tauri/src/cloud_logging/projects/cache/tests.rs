@@ -1,5 +1,5 @@
 use super::*;
-use std::os::unix::fs::symlink;
+use std::{fs, os::unix::fs::symlink};
 use tempfile::tempdir;
 
 fn entry(second: u32) -> CloudProjectLog {
@@ -138,78 +138,7 @@ fn holds_the_write_lock_after_committing_the_purge() {
 }
 
 #[test]
-fn imports_legacy_entries_on_first_read_and_removes_the_file_after_commit() {
-    let fixture = tempdir().unwrap();
-    let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
-    let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
-    let directory = store.cloud_log_cache();
-    fs::create_dir(&directory).unwrap();
-    let path = directory.join(format!("sample-project-{}.json", query_key(&target)));
-    let original = entry(1);
-    fs::write(&path, format!("[{},{}]", original.text, original.text)).unwrap();
-
-    let logs = load(&store, &target);
-    assert_eq!(logs.len(), 1);
-    assert_eq!(logs[0].text, original.text);
-    assert!(!path.exists());
-    assert!(directory.join(DATABASE_FILE).is_file());
-
-    write(&store, &target, &[entry(2)]).unwrap();
-    assert_eq!(load(&store, &target).len(), 2);
-}
-
-#[test]
-fn honors_the_original_json_cache_size_limit() {
-    const LIMIT: usize = 8 * 1024 * 1024;
-    for (size, accepted) in [(LIMIT, true), (LIMIT + 1, false)] {
-        let fixture = tempdir().unwrap();
-        let store = SettingsStore::new(fixture.path().to_owned());
-        store.add_cloud_project("sample-project").unwrap();
-        let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
-        let directory = store.cloud_log_cache();
-        fs::create_dir(&directory).unwrap();
-        let path = directory.join(format!("sample-project-{}.json", query_key(&target)));
-        let mut contents = format!("[{}]", entry(1).text).into_bytes();
-        contents.resize(size, b' ');
-        fs::write(&path, contents).unwrap();
-
-        assert_eq!(load(&store, &target).len(), usize::from(accepted));
-        assert_eq!(path.exists(), !accepted);
-    }
-}
-
-#[test]
-fn retries_legacy_files_left_by_an_existing_version_one_cache() {
-    let fixture = tempdir().unwrap();
-    let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
-    let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
-    write(&store, &target, &[entry(1)]).unwrap();
-
-    let directory = store.cloud_log_cache();
-    let connection = open(&directory).unwrap();
-    connection
-        .pragma_update(None, "user_version", MIGRATION_PENDING)
-        .unwrap();
-    drop(connection);
-    let path = directory.join(format!("sample-project-{}.json", query_key(&target)));
-    fs::write(&path, format!("[{}]", entry(2).text)).unwrap();
-
-    let logs = load(&store, &target);
-    assert_eq!(
-        logs.into_iter().map(|log| log.key).collect::<Vec<_>>(),
-        [entry(1).key, entry(2).key]
-    );
-    assert!(!path.exists());
-    assert_eq!(
-        pragma(&open(&directory).unwrap(), "user_version").unwrap(),
-        MIGRATION_COMPLETE
-    );
-}
-
-#[test]
-fn pages_through_more_than_the_legacy_limit_at_the_same_timestamp() {
+fn pages_through_multiple_pages_at_the_same_timestamp() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     store.add_cloud_project("sample-project").unwrap();
@@ -389,32 +318,41 @@ fn continues_through_undated_rows_when_the_page_reaches_its_byte_limit() {
 }
 
 #[test]
-fn evicts_the_oldest_entries_and_reclaims_database_pages() {
+fn evicts_the_oldest_entries_before_a_batch_can_fill_the_database() {
     let fixture = tempdir().unwrap();
-    let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
-    let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
-    let payload = "x".repeat(4_000);
-    let entries = (0..256)
+    let payload = "x".repeat(3_000);
+    let entries = (0..384)
         .map(|id| {
             parse_log(&format!(
                 r#"{{"logName":"projects/sample-project/logs/app","timestamp":"2026-01-01T10:00:00.{id:03}Z","insertId":"{id}","textPayload":"{payload}"}}"#
             )).unwrap()
         })
         .collect::<Vec<_>>();
-    write(&store, &target, &entries).unwrap();
 
-    let mut connection = open(&store.cloud_log_cache()).unwrap();
+    let mut connection = open(fixture.path()).unwrap();
     let page_size = pragma(&connection, "page_size").unwrap();
     assert_eq!(
         pragma(&connection, "max_page_count").unwrap() * page_size,
         MAX_DATABASE_BYTES
     );
-    let initial_pages = pragma(&connection, "page_count").unwrap();
-    let tx = connection.transaction().unwrap();
-    trim(&tx, initial_pages - 8).unwrap();
+    let retention_limit = 1024 * 1024 / page_size;
+    let hard_limit = retention_limit + 64 * 1024 / page_size;
+    connection
+        .pragma_update(None, "max_page_count", hard_limit)
+        .unwrap();
+    let tx = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .unwrap();
+    insert_logs(
+        &tx,
+        "sample-project",
+        &digest_hex(""),
+        &entries,
+        retention_limit,
+    )
+    .unwrap();
     tx.commit().unwrap();
-    assert!(pragma(&connection, "page_count").unwrap() <= initial_pages - 8);
+    assert!(pragma(&connection, "page_count").unwrap() <= retention_limit);
 
     let retained = connection
         .prepare("SELECT entry_key FROM log_entries ORDER BY seconds, nanos")
@@ -423,6 +361,8 @@ fn evicts_the_oldest_entries_and_reclaims_database_pages() {
         .unwrap()
         .collect::<rusqlite::Result<Vec<_>>>()
         .unwrap();
-    assert!(!retained.contains(&entries[0].key));
-    assert_eq!(retained.last(), entries.last().map(|log| &log.key));
+    assert!(!retained.is_empty());
+    assert!(retained.len() < entries.len());
+    let expected = &entries[entries.len() - retained.len()..];
+    assert!(retained.iter().eq(expected.iter().map(|log| &log.key)));
 }
