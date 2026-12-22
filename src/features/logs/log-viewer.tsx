@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { formatLogFieldPath } from './cloud-logging'
 import { atLogBottom, getLogHeaderScrollOffset, getLogMatchScrollOffset, type PendingLogReveal, revealInspectedLogs, viewedLogTime } from './log-reveal'
 import { type ExpandedLog, type LogDetailsUpdate, LogRow } from './log-row'
-import { createLogRowSearch, nextLogRowMatch } from './log-row-search'
+import { createLogRowSearch, createLogRowSearchText, nextLogRowMatch } from './log-row-search'
 import { LogSearchBar } from './log-search-bar'
 import { createLogSearchPattern, LogSearchPattern } from './log-search-text'
 import { LogTimeline } from './log-timeline'
@@ -159,13 +159,16 @@ export function LogViewer({
   const revealedSearchMatch = useRef<{ target: NonNullable<typeof searchTarget>, source: HTMLElement | null }>(null)
   const pattern = useMemo(() => searchOpen ? createLogSearchPattern(searchQuery) : undefined, [searchOpen, searchQuery])
   const summaryPaths = summaryFields?.paths
-  const searchRows = useMemo(() => pattern
-    ? createLogRowSearch(pattern, {
-      showSource: sourceDisplay === 'text',
+  const showSource = sourceDisplay === 'text'
+  const getRowText = useMemo(() => searchOpen
+    ? createLogRowSearchText({
+      showSource,
       showDate: groupByTrace,
       summaryPaths
     })
-    : undefined, [groupByTrace, pattern, sourceDisplay, summaryPaths])
+    : undefined, [searchOpen, showSource, groupByTrace, summaryPaths])
+
+  const searchRows = useMemo(() => pattern && getRowText && createLogRowSearch(pattern, getRowText), [pattern, getRowText])
 
   const matches = useMemo(() => searchRows?.(groupedRows, expandedTraces) ?? [], [searchRows, groupedRows, expandedTraces])
   const currentMatch = searchTarget ? matches.findIndex(({ row }) => logRowKey(row) === searchTarget.key) : -1

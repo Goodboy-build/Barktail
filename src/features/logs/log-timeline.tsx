@@ -112,13 +112,28 @@ export function LogTimeline({ source }: LogTimelineProps) {
   const cloud = 'counts' in source ? source : undefined
   const lines = 'lines' in source ? source.lines : undefined
   const counts = cloud?.counts
-  const entries = useMemo(() => counts ? counts.timestamps.map((time) => ({ time })) : timelineEntries(lines ?? []), [counts, lines])
+  const timestamps = counts?.timestamps
+  const entries = useMemo(() => timestamps ? timestamps.map((time) => ({ time })) : timelineEntries(lines ?? []), [timestamps, lines])
   const sampleRate = counts?.sampleRate ?? 1
   const estimated = sampleRate < 1
   const bounds = cloud ? counts?.interval : timelineBounds(entries)
   const range = bounds && (requestedRange ? clampTimelineRange(requestedRange, bounds) : bounds)
-  const buckets = range ? timelineBuckets(entries, range, bucketLimit, sampleRate) : []
-  const peak = Math.max(0, ...buckets.map(({ count }) => count))
+  const rangeStart = range?.start
+  const rangeEnd = range?.end
+  const { buckets, peak } = useMemo(() => {
+    const buckets = rangeStart !== undefined && rangeEnd !== undefined
+      ? timelineBuckets(entries, {
+        start: rangeStart,
+        end: rangeEnd
+      }, bucketLimit, sampleRate)
+      : []
+
+    return {
+      buckets,
+      peak: Math.max(0, ...buckets.map(({ count }) => count))
+    }
+  }, [entries, rangeStart, rangeEnd, bucketLimit, sampleRate])
+
   const interval = cloud?.interval
   const isSelected = (bucket: TimelineBucket) => interval !== undefined && bucket.start < interval.end && bucket.end > interval.start
   const viewedBucket = cloud && !interval ? timelineBucketInView(buckets, cloud.viewedTime) : undefined

@@ -17,9 +17,22 @@ interface LogRowMatch {
   group?: LogTraceGroup
 }
 
-export function createLogRowSearch(pattern: RegExp, { showSource, showDate, summaryPaths }: LogRowSearchOptions) {
-  const cached = new WeakMap<TraceRow, string[]>()
+type GetRowText = (row: TraceRow) => readonly string[]
 
+function cacheRowText(getRowText: GetRowText): GetRowText {
+  const cached = new WeakMap<TraceRow, readonly string[]>()
+  return (row) => {
+    let text = cached.get(row)
+    if (text === undefined) {
+      text = getRowText(row)
+      cached.set(row, text)
+    }
+
+    return text
+  }
+}
+
+export function createLogRowSearchText({ showSource, showDate, summaryPaths }: LogRowSearchOptions) {
   function* searchableText(row: TraceRow) {
     const group = 'trace' in row
     const trace = group ? traceSummary(row.entries) : undefined
@@ -76,22 +89,20 @@ export function createLogRowSearch(pattern: RegExp, { showSource, showDate, summ
     }
   }
 
-  function matchedText(row: TraceRow) {
-    const previous = cached.get(row)
-    if (previous) {
-      return previous
-    }
-
-    const matches = []
+  return cacheRowText((row) => {
+    const parts: string[] = []
     for (const text of searchableText(row)) {
-      if (text !== undefined && text.search(pattern) >= 0) {
-        matches.push(text)
+      if (text !== undefined) {
+        parts.push(text)
       }
     }
 
-    cached.set(row, matches)
-    return matches
-  }
+    return parts
+  })
+}
+
+export function createLogRowSearch(pattern: RegExp, getRowText: GetRowText) {
+  const matchedText = cacheRowText((row) => getRowText(row).filter((text) => text.search(pattern) >= 0))
 
   return (rows: readonly TraceRow[], expanded?: ReadonlySet<number>) => {
     const matches: LogRowMatch[] = []
