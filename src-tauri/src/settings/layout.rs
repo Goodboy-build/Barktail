@@ -25,9 +25,6 @@ pub(crate) struct CloudPaneSelection {
     #[cfg_attr(test, ts(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) range: Option<CloudLogRange>,
-    #[cfg_attr(test, ts(skip))]
-    #[serde(rename = "groupByTrace", skip_serializing)]
-    pub(super) legacy_group_by_trace: Option<bool>,
     #[cfg_attr(test, ts(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) viewer: Option<ViewerPreferences>,
@@ -91,76 +88,6 @@ pub(crate) struct WorkspaceView {
     pub(super) cloud_panes: Option<BTreeMap<String, CloudPaneSelection>>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-enum LegacyLogLayout {
-    Single,
-    SideBySide,
-    Stacked,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LegacyWorkspaceView {
-    layout: LegacyLogLayout,
-    leading_pane: String,
-    active_pane: String,
-    split_percent: u8,
-    first: Option<Selection>,
-    second: Option<Selection>,
-}
-
-pub(super) fn deserialize_workspace_view<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<WorkspaceView>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum SavedView {
-        Current(WorkspaceView),
-        Legacy(Box<LegacyWorkspaceView>),
-    }
-
-    Ok(
-        Option::<SavedView>::deserialize(deserializer)?.map(|view| match view {
-            SavedView::Current(view) => view,
-            SavedView::Legacy(view) => {
-                let mut panes =
-                    BTreeMap::from([("first".into(), view.first), ("second".into(), view.second)]);
-                let leaf = |id: String| PaneLayout::Pane { id };
-                let direction = match view.layout {
-                    LegacyLogLayout::Single => None,
-                    LegacyLogLayout::SideBySide => Some(SplitLayout::SideBySide),
-                    LegacyLogLayout::Stacked => Some(SplitLayout::Stacked),
-                };
-                let layout = if let Some(direction) = direction {
-                    let trailing = if view.leading_pane == "first" {
-                        "second"
-                    } else {
-                        "first"
-                    };
-                    PaneLayout::Split {
-                        id: "original-split".into(),
-                        direction,
-                        percent: view.split_percent.clamp(25, 75),
-                        first: Box::new(leaf(view.leading_pane)),
-                        second: Box::new(leaf(trailing.into())),
-                    }
-                } else {
-                    panes.retain(|pane, _| pane == &view.active_pane);
-                    leaf(view.active_pane.clone())
-                };
-                WorkspaceView {
-                    layout,
-                    active_pane: view.active_pane,
-                    panes,
-                    summary_fields: None,
-                    cloud_panes: None,
-                }
-            }
-        }),
-    )
-}
-
 impl SettingsStore {
     pub fn save_workspace_view(&self, mut view: WorkspaceView) -> Result<(), String> {
         self.update(|settings| {
@@ -189,7 +116,6 @@ impl SettingsStore {
             }
             view.layout.clamp_dividers();
             settings.view = Some(view);
-            settings.selection = None;
             Ok(())
         })
     }

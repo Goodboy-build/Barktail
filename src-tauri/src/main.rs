@@ -61,10 +61,7 @@ fn main() {
             app.set_theme(Some(tauri::Theme::Dark));
 
             let directory = app.path().home_dir()?.join(".barktail");
-            let previous_directory = app.path().app_config_dir()?;
-            app.manage(
-                SettingsStore::new(directory.clone()).with_previous_directory(previous_directory),
-            );
+            app.manage(SettingsStore::new(directory.clone()));
             app.manage(WindowPlacementStore::new(&directory));
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 app.state::<WindowPlacementStore>()

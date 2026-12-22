@@ -5,7 +5,7 @@ import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
 import type { HistoryDirection } from '@/features/logs/log-history'
 import type { CloudViewerChange } from '@/features/logs/log-types'
 import type { LogValueFilter } from '@/features/logs/log-value-filter'
-import type { CachedCloudLogCursor, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudLogViewOptions, CloudProject, CloudProjectError, CloudProjectLog, CloudSourcePreferences, CloudTailUpdate } from '@/lib/bindings'
+import type { CachedCloudLogCursor, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudProject, CloudProjectError, CloudProjectLog, CloudSourcePreferences, CloudTailUpdate } from '@/lib/bindings'
 
 import { HISTORY_LIMIT } from '@/features/logs/log-history'
 import { parseLogTimestamp } from '@/features/logs/log-timestamp'
@@ -974,14 +974,13 @@ export function createCloudWorkspace() {
     }
   }
 
-  function saveView(projectId: string, oldName: string | null, name: string, filter: string, options?: CloudLogViewOptions) {
+  function saveView(projectId: string, oldName: string | null, name: string, filter: string) {
     return writeSettings(async () => {
       const view = await invoke<CloudLogView>('save_cloud_log_view', {
         projectId,
         oldName,
         name,
-        filter,
-        ...(options && { options })
+        filter
       })
 
       updateProject(projectId, (project) => ({

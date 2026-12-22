@@ -58,9 +58,6 @@ pub(super) struct ViewerOverrides {
     display: ViewerPreferences,
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_files: Option<BTreeSet<String>>,
-    // Older configurations only recorded unchecked files.
-    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    pub(super) disabled_files: BTreeSet<String>,
 }
 
 impl ViewerOverrides {
@@ -74,7 +71,6 @@ impl ViewerOverrides {
                 .source_display
                 .unwrap_or(defaults.source_display),
             selected_files: self.selected_files,
-            disabled_files: self.disabled_files,
         }
     }
 }
@@ -90,7 +86,6 @@ pub(crate) struct ViewerSettings {
     pub(super) source_display: LogSourceDisplay,
     // None follows all files, including new ones. An empty set shows none.
     pub(super) selected_files: Option<BTreeSet<String>>,
-    pub(super) disabled_files: BTreeSet<String>,
 }
 
 impl Default for ViewerSettings {
@@ -101,10 +96,7 @@ impl Default for ViewerSettings {
 
 impl ViewerSettings {
     pub(crate) fn tail_files(&self) -> Option<BTreeSet<String>> {
-        // The pane converts old hidden-file lists after the first directory scan.
-        self.selected_files
-            .clone()
-            .or_else(|| (!self.disabled_files.is_empty()).then(BTreeSet::new))
+        self.selected_files.clone()
     }
 }
 
@@ -193,12 +185,10 @@ impl SettingsStore {
                     // merged default can be larger and must also be restorable.
                     validate_selection(&log_directory, &selected)?;
                     viewer.selected_files = if let Some(changed) = changed {
-                        let mut latest = viewer.selected_files.take().unwrap_or_else(|| {
-                            available
-                                .difference(&viewer.disabled_files)
-                                .cloned()
-                                .collect()
-                        });
+                        let mut latest = viewer
+                            .selected_files
+                            .take()
+                            .unwrap_or_else(|| available.clone());
                         for file in changed {
                             if selected.as_ref().is_none_or(|names| names.contains(&file)) {
                                 latest.insert(file);
@@ -217,7 +207,6 @@ impl SettingsStore {
                     } else {
                         selected
                     };
-                    viewer.disabled_files.clear();
                 }
             }
             Ok(viewer.clone().resolve(settings.viewer_defaults.viewer))

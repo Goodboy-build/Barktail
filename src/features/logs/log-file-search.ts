@@ -7,13 +7,8 @@ export interface LogFileSearch {
   files: ReadonlySet<string> | null
 }
 
-export function activeLogFiles(viewer: Pick<ViewerSettings, 'selectedFiles' | 'disabledFiles'>, filter: LogFileSearch) {
-  // Legacy selections need the first list of paths before any content is read.
-  if (viewer.disabledFiles.length) {
-    return new Set<string>()
-  }
-
-  const files = viewer.selectedFiles ?? filter.files
+export function activeLogFiles(selected: ViewerSettings['selectedFiles'], filter: LogFileSearch) {
+  const files = selected ?? filter.files
   if (!files) {
     return null
   }

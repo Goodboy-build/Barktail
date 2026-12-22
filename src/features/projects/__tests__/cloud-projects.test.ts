@@ -1036,41 +1036,47 @@ test('saves and edits a view verbatim and closes only its panes after removal', 
   const cloud = createCloudWorkspace()
   cloud.restore([saved])
   const filter = '  -- New\n-logName = "projects/sample-project/logs/noise"\n'
-  const options = {
+  const preferences = {
     showTimeline: true,
     groupByTrace: true
   }
 
   invoke.mockResolvedValueOnce({
     name: 'Filtered',
-    filter,
-    ...options
+    filter
   })
 
-  const created = await cloud.saveView(projectId, null, 'Filtered', filter, options)
+  const created = await cloud.saveView(projectId, null, 'Filtered', filter)
   expect(invoke).toHaveBeenCalledWith('save_cloud_log_view', {
     projectId,
     oldName: null,
     name: 'Filtered',
-    filter,
-    options
+    filter
   })
 
   expect(created).toEqual({
     name: 'Filtered',
-    filter,
-    ...options
+    filter
   })
+
+  invoke.mockResolvedValueOnce({ showTimeline: true })
+  await cloud.setViewer(projectId, 'Filtered', {
+    kind: 'showTimeline',
+    enabled: true
+  })
+
+  invoke.mockResolvedValueOnce(true)
+  await cloud.toggleTraceGrouping(projectId, 'Filtered')
 
   invoke.mockResolvedValueOnce({
     name: 'Renamed',
     filter,
-    ...options
+    ...preferences
   })
 
   await cloud.saveView(projectId, 'Filtered', 'Renamed', filter)
   expect(cloud.getSnapshot().projects[0].views.map((view) => view.name)).toEqual(['Errors', 'Alerts', 'Renamed'])
-  expect(cloud.getSnapshot().projects[0].views[2]).toMatchObject(options)
+  expect(cloud.getSnapshot().projects[0].views[2]).toMatchObject(preferences)
   cloud.select(firstPane, projectId, 'Renamed', 'day')
   cloud.select('second', projectId, null, 'week')
 

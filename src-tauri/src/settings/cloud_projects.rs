@@ -1,7 +1,6 @@
-use super::{viewer::ViewerPreferences, SettingsFile, SettingsStore, ViewerChange};
+use super::{viewer::LogSourceDisplay, SettingsFile, SettingsStore, ViewerChange};
 use crate::cloud_logging::{projects::history::CloudLogRange, CloudLogFieldPath};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 const PROJECT_NOT_SAVED: &str = "Add this Google Cloud project before opening its logs.";
 const VIEW_NOT_SAVED: &str = "This log view is no longer saved.";
@@ -42,19 +41,22 @@ pub(crate) struct CloudSourcePreferences {
     #[serde(skip_serializing_if = "Option::is_none")]
     range: Option<CloudLogRange>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    viewer: Option<ViewerPreferences>,
+    viewer: Option<CloudViewerPreferences>,
     #[serde(skip_serializing_if = "Option::is_none")]
     show_timeline: Option<bool>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(optional_fields))]
-#[derive(Default, Deserialize)]
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CloudLogViewOptions {
-    range: Option<CloudLogRange>,
-    show_timeline: Option<bool>,
-    group_by_trace: Option<bool>,
+pub(crate) struct CloudViewerPreferences {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    follow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wrap_lines: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_display: Option<LogSourceDisplay>,
 }
 
 impl CloudProject {
@@ -100,168 +102,6 @@ impl SettingsFile {
             .iter_mut()
             .find(|project| project.project_id == project_id)
             .ok_or_else(|| PROJECT_NOT_SAVED.into())
-    }
-
-    pub(super) fn migrate_cloud_summary_fields(&mut self) {
-        if self.cloud_summary_fields_migrated {
-            return;
-        }
-        self.cloud_summary_fields_migrated = true;
-
-        let Some(view) = &mut self.view else {
-            return;
-        };
-        let (Some(panes), Some(fields)) = (&view.cloud_panes, &mut view.summary_fields) else {
-            return;
-        };
-
-        // The pane snapshot only records its current source. Move its fields to
-        // that source and keep any fields already saved on the source itself.
-        let mut by_source = BTreeMap::<_, Vec<CloudLogFieldPath>>::new();
-        for (pane, source) in panes {
-            if let Some(paths) = fields.remove(pane) {
-                let target = by_source
-                    .entry((source.project_id.clone(), source.view_name.clone()))
-                    .or_default();
-                for path in paths {
-                    if !path.is_empty() && !target.contains(&path) {
-                        target.push(path);
-                    }
-                }
-            }
-        }
-
-        for ((project_id, view_name), paths) in by_source {
-            if paths.is_empty() {
-                continue;
-            }
-            if let Ok(fields) = self
-                .cloud_project_mut(&project_id)
-                .and_then(|project| project.summary_fields_mut(view_name.as_deref()))
-            {
-                fields.get_or_insert(paths);
-            }
-        }
-    }
-
-    pub(super) fn migrate_cloud_trace_grouping(&mut self) {
-        let Some(view) = &mut self.view else {
-            return;
-        };
-        let Some(panes) = &mut view.cloud_panes else {
-            return;
-        };
-
-        let mut by_view = BTreeMap::new();
-        for (pane, source) in panes {
-            if let (Some(name), Some(enabled)) =
-                (&source.view_name, source.legacy_group_by_trace.take())
-            {
-                let setting = by_view
-                    .entry((source.project_id.clone(), name.clone()))
-                    .or_insert(enabled);
-                // Use the active pane's choice if two panes showed the same view.
-                if *pane == view.active_pane {
-                    *setting = enabled;
-                }
-            }
-        }
-
-        for ((project_id, name), enabled) in by_view {
-            if let Ok(view) = self
-                .cloud_project_mut(&project_id)
-                .and_then(|project| project.view_mut(&name))
-            {
-                view.group_by_trace.get_or_insert(enabled);
-            }
-        }
-    }
-
-    pub(super) fn migrate_cloud_timelines(&mut self) {
-        if self.cloud_timelines_migrated {
-            return;
-        }
-        self.cloud_timelines_migrated = true;
-
-        let Some(view) = &self.view else {
-            return;
-        };
-        let Some(panes) = &view.cloud_panes else {
-            return;
-        };
-
-        let active = panes.get(&view.active_pane);
-        let mut by_source = BTreeMap::new();
-        for source in panes.values() {
-            if let Some(viewer) = source.viewer {
-                // The active pane can be using the source settings or Terminal defaults.
-                let preferred = active
-                    .filter(|active| {
-                        active.project_id == source.project_id
-                            && active.view_name == source.view_name
-                    })
-                    .map_or(Some(viewer), |active| active.viewer);
-                by_source
-                    .entry((source.project_id.clone(), source.view_name.clone()))
-                    .or_insert(preferred.and_then(|viewer| viewer.show_timeline));
-            }
-        }
-
-        let default = self.viewer_defaults.viewer.show_timeline;
-        for ((project_id, name), enabled) in by_source {
-            if let Ok(preferences) = self
-                .cloud_project_mut(&project_id)
-                .and_then(|project| project.preferences_mut(name.as_deref()))
-            {
-                let saved = preferences.viewer.and_then(|viewer| viewer.show_timeline);
-                preferences
-                    .show_timeline
-                    .get_or_insert(enabled.or(saved).unwrap_or(default));
-            }
-        }
-    }
-
-    pub(super) fn migrate_cloud_viewer_preferences(&mut self) {
-        if self.cloud_viewer_preferences_migrated {
-            return;
-        }
-        self.cloud_viewer_preferences_migrated = true;
-
-        let Some(view) = &self.view else {
-            return;
-        };
-        let Some(panes) = &view.cloud_panes else {
-            return;
-        };
-
-        // Prefer the active pane's settings when multiple panes showed the same source.
-        let mut by_source = BTreeMap::new();
-        for source in panes
-            .get(&view.active_pane)
-            .into_iter()
-            .chain(panes.values())
-        {
-            let (range, viewer) = by_source
-                .entry((source.project_id.clone(), source.view_name.clone()))
-                .or_insert((None, None));
-            *range = range.or(source.range);
-            *viewer = viewer.or(source.viewer);
-        }
-
-        for ((project_id, name), (range, viewer)) in by_source {
-            if let Ok(preferences) = self
-                .cloud_project_mut(&project_id)
-                .and_then(|project| project.preferences_mut(name.as_deref()))
-            {
-                preferences.range = preferences.range.or(range);
-                if let Some(viewer) = viewer {
-                    let saved = preferences.viewer.get_or_insert_default();
-                    saved.follow = saved.follow.or(viewer.follow);
-                    saved.wrap_lines = saved.wrap_lines.or(viewer.wrap_lines);
-                    saved.source_display = saved.source_display.or(viewer.source_display);
-                }
-            }
-        }
     }
 }
 
@@ -314,7 +154,6 @@ impl SettingsStore {
         old_name: Option<&str>,
         name: &str,
         filter: String,
-        options: CloudLogViewOptions,
     ) -> Result<CloudLogView, String> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
@@ -338,10 +177,6 @@ impl SettingsStore {
                 let saved = project.view_mut(old_name)?;
                 saved.name = name.to_owned();
                 saved.filter = filter;
-                saved.preferences.range = options.range.or(saved.preferences.range);
-                saved.preferences.show_timeline =
-                    options.show_timeline.or(saved.preferences.show_timeline);
-                saved.group_by_trace = options.group_by_trace.or(saved.group_by_trace);
                 let saved = saved.clone();
                 if let Some(panes) = settings
                     .view
@@ -361,12 +196,8 @@ impl SettingsStore {
                     name: name.to_owned(),
                     filter,
                     summary_fields: None,
-                    group_by_trace: options.group_by_trace,
-                    preferences: CloudSourcePreferences {
-                        range: options.range,
-                        show_timeline: options.show_timeline,
-                        viewer: None,
-                    },
+                    group_by_trace: None,
+                    preferences: CloudSourcePreferences::default(),
                 };
                 project.views.push(view.clone());
                 Ok(view)

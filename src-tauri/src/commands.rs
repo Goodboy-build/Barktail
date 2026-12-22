@@ -7,9 +7,9 @@ use crate::cloud_logging::projects::{
     CloudLogTarget, CloudProjectError,
 };
 use crate::settings::{
-    cloud_projects::{CloudLogView, CloudLogViewOptions, CloudProject, CloudSourcePreferences},
-    LogSettings, SavedWorkspace, Selection, SettingsChanges, SettingsStore, TerminalDefaults,
-    ViewerChange, ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
+    cloud_projects::{CloudLogView, CloudProject, CloudSourcePreferences},
+    LogSettings, SavedWorkspace, SettingsChanges, SettingsStore, TerminalDefaults, ViewerChange,
+    ViewerSettings, WorkspaceView, WorktreePreferenceChange, WorktreePreferences,
     WorktreePreferencesByProject,
 };
 use crate::{
@@ -43,7 +43,6 @@ pub(crate) struct Worktree {
 pub(crate) struct Workspace {
     repositories: Vec<repository::Repository>,
     cloud_projects: Vec<CloudProject>,
-    selection: Option<Selection>,
     view: Option<WorkspaceView>,
     viewer_defaults: TerminalDefaults,
     worktree_preferences: WorktreePreferencesByProject,
@@ -70,7 +69,6 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
         let SavedWorkspace {
             projects,
             cloud_projects,
-            selection,
             view,
             viewer_defaults,
             worktree_preferences,
@@ -79,7 +77,6 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
         Ok(Workspace {
             repositories,
             cloud_projects,
-            selection,
             view,
             viewer_defaults,
             worktree_preferences,
@@ -221,18 +218,11 @@ pub async fn save_cloud_log_view(
     old_name: Option<String>,
     name: String,
     filter: String,
-    options: Option<CloudLogViewOptions>,
     settings: State<'_, SettingsStore>,
 ) -> Result<CloudLogView, String> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        store.save_cloud_log_view(
-            &project_id,
-            old_name.as_deref(),
-            &name,
-            filter,
-            options.unwrap_or_default(),
-        )
+        store.save_cloud_log_view(&project_id, old_name.as_deref(), &name, filter)
     })
     .await
     .map_err(|error| error.to_string())?

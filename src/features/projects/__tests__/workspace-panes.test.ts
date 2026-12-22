@@ -36,8 +36,7 @@ function checkout(root: string, directory = 'tmp/logs'): Worktree {
       wrapLines: true,
       showTimeline: false,
       sourceDisplay: 'text',
-      selectedFiles: null,
-      disabledFiles: []
+      selectedFiles: null
     }
   }
 }
@@ -492,43 +491,6 @@ test('new files stay unchecked in a filtered pane until selected, even during qu
   expect(selection()).toBeNull()
 })
 
-test('legacy hidden files use the first non-empty scan when multiple updates precede startup', async () => {
-  const readers = createLogReaders()
-  const pending = deferred<Worktree>()
-  invoke.mockReturnValueOnce(pending.promise)
-  const starting = readers.start('a', '/one')
-  const send: Receive = invoke.mock.calls[0][1].onUpdate.onmessage
-  send(scan())
-  send(scan('api.log', 'worker.log'))
-  send(scan('api.log', 'worker.log', 'new.log'))
-  const legacy = checkout('/one')
-  legacy.viewer.disabledFiles = ['worker.log']
-  pending.resolve(legacy)
-  await starting
-  expect(readers.getSnapshot().a!.worktree.viewer.selectedFiles).toEqual(['api.log'])
-  expect(invoke).toHaveBeenCalledWith('set_tail_files', {
-    pane: 'a',
-    files: ['api.log']
-  })
-})
-
-test('legacy hidden files survive empty scans until logs appear after startup', async () => {
-  const readers = createLogReaders()
-  const legacy = checkout('/one')
-  legacy.viewer.disabledFiles = ['worker.log']
-  await readers.start('a', '/one', legacy)
-  const send = channels.get('a')!
-  send(scan())
-  expect(readers.getSnapshot().a!.worktree.viewer.disabledFiles).toEqual(['worker.log'])
-
-  send(scan('api.log', 'worker.log'))
-  expect(readers.getSnapshot().a!.worktree.viewer.selectedFiles).toEqual(['api.log'])
-  expect(invoke).toHaveBeenCalledWith('set_tail_files', {
-    pane: 'a',
-    files: ['api.log']
-  })
-})
-
 test('scrolling pauses one pane before any history fetch without changing the saved preference', async () => {
   const readers = createLogReaders()
   await readers.start('a', '/one')
@@ -708,7 +670,6 @@ function workspace(view: WorkspaceView): SavedWorkspace {
       ...terminalDefaults,
       cloudRange: 'day'
     },
-    selection: null,
     worktreePreferences: {},
     repositories: [{
       commonDir,
@@ -846,6 +807,8 @@ test('directory restarts preserve pane controls and keep file selections local t
   const reopened = createLogReaders()
   await createWorkspacePanes(reopened).restore(workspace(saved))
   expect(reopened.getSnapshot().first?.worktree.viewer.follow).toBe(false)
+  expect(reopened.getSnapshot().first?.worktree.viewer.selectedFiles).toEqual(['api.log'])
+  expect(reopened.getSnapshot()[right]?.worktree.viewer.selectedFiles).toBeNull()
   expect(reopened.getSnapshot()[right]?.worktree.viewer.sourceDisplay).toBe('icon')
   expect(reopened.getSnapshot()[right]?.worktree.viewer.showTimeline).toBe(true)
 })

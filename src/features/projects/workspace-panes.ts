@@ -51,14 +51,14 @@ export function resolveCloudPreferences(panes: View['cloudPanes'], projects: Clo
         viewer: {
           ...source.viewer,
           ...settings.viewer,
-          showTimeline: settings.showTimeline ?? settings.viewer?.showTimeline ?? source.viewer.showTimeline
+          showTimeline: settings.showTimeline ?? source.viewer.showTimeline
         }
       }
       : source]
   }))
 }
 
-export function restorableView({ view, repositories, cloudProjects, selection, viewerDefaults }: InitialWorkspace): RestoredWorkspaceView {
+export function restorableView({ view, repositories, cloudProjects, viewerDefaults }: InitialWorkspace): RestoredWorkspaceView {
   function available(pane?: Selection | null) {
     return pane && repositories.some((project) => project.commonDir === pane.commonDir
       && !project.unavailable
@@ -102,7 +102,7 @@ export function restorableView({ view, repositories, cloudProjects, selection, v
 
   return {
     ...initialView,
-    panes: { first: available(selection) ?? fallback }
+    panes: { first: fallback }
   }
 }
 

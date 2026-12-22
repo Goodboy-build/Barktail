@@ -1,6 +1,6 @@
 use super::*;
 use super::{
-    layout::{PaneLayout, SplitLayout},
+    layout::{PaneLayout, Selection, SplitLayout},
     viewer::{LogSourceDisplay, ViewerDefaults},
 };
 use crate::cloud_logging::projects::history::CloudLogRange;
@@ -272,7 +272,7 @@ fn rejects_invalid_changes_and_does_not_replace_malformed_settings() {
     }
     assert!(!temp.path().join(CONFIG_NAME).exists());
 
-    let file = temp.path().join("log-directories.json");
+    let file = temp.path().join(CONFIG_NAME);
     fs::write(&file, "{malformed").unwrap();
     assert!(store
         .save(
@@ -285,34 +285,32 @@ fn rejects_invalid_changes_and_does_not_replace_malformed_settings() {
         )
         .is_err());
     assert_eq!(fs::read_to_string(file).unwrap(), "{malformed");
-    assert!(!temp.path().join(CONFIG_NAME).exists());
 }
 
 #[test]
-fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
+fn restores_projects_and_viewer_preferences() {
     let temp = tempdir().unwrap();
     let store = SettingsStore::new(temp.path().to_owned());
     let main = temp.path().join("main");
     let repo = main.join(".git");
     let other_repo = temp.path().join("other/.git");
     let logs = main.join("server/logs");
-    let legacy = serde_json::json!({
-        "repositories": {
-            repo.to_str().unwrap(): { "default_directory": "server/logs", "overrides": {} }
-        },
-        "selection": { "commonDir": repo, "root": main }
-    });
-    fs::write(
-        temp.path().join("log-directories.json"),
-        serde_json::to_vec(&legacy).unwrap(),
-    )
-    .unwrap();
+    store.add_project(&repo, "Main", None, None).unwrap();
+    store
+        .save(
+            &repo,
+            None,
+            SettingsChanges {
+                default_directory: Some("server/logs".into()),
+                worktree_override: None,
+            },
+        )
+        .unwrap();
 
     let workspace = store.workspace().unwrap();
     assert_eq!(workspace.projects[0].common_dir, repo);
     assert!(workspace.worktree_preferences.is_empty());
     store.add_project(&other_repo, "Other", None, None).unwrap();
-    store.add_project(&repo, "Main", None, None).unwrap();
     let (directory, viewer) = store.worktree_settings(&repo, &main).unwrap();
     assert_eq!(directory, logs);
     assert!(viewer.follow);
@@ -366,18 +364,11 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
             },
         )
         .unwrap();
-    fs::write(temp.path().join("log-directories.json"), "{old").unwrap();
-
     let reopened = SettingsStore::new(temp.path().to_owned());
-    let SavedWorkspace {
-        projects,
-        selection,
-        ..
-    } = reopened.workspace().unwrap();
+    let projects = reopened.workspace().unwrap().projects;
     assert_eq!(projects.len(), 2);
     assert_eq!(projects[0].name, "Main");
     assert_eq!(projects[1].common_dir, other_repo);
-    assert_eq!(selection.unwrap().root, main);
     let (directory, viewer) = reopened.worktree_settings(&repo, &main).unwrap();
     assert_eq!(directory, logs);
     assert!(!viewer.follow);
@@ -395,12 +386,14 @@ fn migrates_log_settings_and_restores_projects_and_viewer_preferences() {
 #[test]
 fn existing_viewer_settings_default_to_wrapping_and_text_sources() {
     let viewer: ViewerSettings =
-        serde_json::from_str(r#"{"follow":false,"disabledFiles":["api.log"]}"#).unwrap();
+        serde_json::from_str(r#"{"follow":false,"selectedFiles":["api.log"]}"#).unwrap();
     assert!(viewer.wrap_lines);
     assert_eq!(viewer.source_display, LogSourceDisplay::Text);
     assert!(!viewer.follow);
-    assert!(viewer.disabled_files.contains("api.log"));
-    assert!(viewer.selected_files.is_none());
+    assert_eq!(
+        viewer.selected_files,
+        Some(BTreeSet::from(["api.log".into()]))
+    );
 }
 
 #[test]
@@ -463,7 +456,7 @@ fn oversized_merged_ssh_selection_is_not_persisted() {
 }
 
 #[test]
-fn selecting_none_and_selecting_all_replace_legacy_file_filters() {
+fn selecting_none_and_selecting_all_replace_saved_file_filters() {
     let temp = tempdir().unwrap();
     let store = SettingsStore::new(temp.path().to_owned());
     let root = temp.path().join("project");
@@ -471,7 +464,7 @@ fn selecting_none_and_selecting_all_replace_legacy_file_filters() {
     let logs = root.join(DEFAULT_DIRECTORY);
     let saved = serde_json::json!({
         "projects": [{"common_dir": repo, "name": "Project"}],
-        "viewers": {root.to_str().unwrap(): {logs.to_str().unwrap(): {"disabledFiles": ["api.log"]}}}
+        "viewers": {root.to_str().unwrap(): {logs.to_str().unwrap(): {"selectedFiles": ["worker.log"]}}}
     });
     fs::write(temp.path().join(CONFIG_NAME), saved.to_string()).unwrap();
 
@@ -485,7 +478,6 @@ fn selecting_none_and_selecting_all_replace_legacy_file_filters() {
             .unwrap();
         let (_, viewer) = store.worktree_settings(&repo, &root).unwrap();
         assert_eq!(viewer.selected_files, selected);
-        assert!(viewer.disabled_files.is_empty());
     }
 }
 
@@ -523,7 +515,7 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     assert!(!viewer.wrap_lines);
     assert!(viewer.show_timeline);
     assert_eq!(viewer.source_display, LogSourceDisplay::Hidden);
-    assert!(viewer.disabled_files.is_empty());
+    assert!(viewer.selected_files.is_none());
 
     reopened
         .update_viewer(
@@ -569,7 +561,6 @@ fn viewer_defaults_persist_before_adding_a_project_and_apply_to_new_directories(
     assert!(other.follow);
     assert!(!other.show_timeline);
     assert!(other.selected_files.is_none());
-    assert!(other.disabled_files.is_empty());
 }
 
 #[test]
@@ -582,7 +573,7 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
     let saved = serde_json::json!({
         "projects": [{"common_dir": repo, "name": "Project"}],
         "viewers": {root.to_str().unwrap(): {logs.to_str().unwrap(): {
-            "follow": true, "wrapLines": false, "sourceDisplay": "icon", "disabledFiles": ["api.log"]
+            "follow": true, "wrapLines": false, "sourceDisplay": "icon", "selectedFiles": ["worker.log"]
         }}},
         "view": {
             "layout": {"kind": "pane", "id": "first"},
@@ -612,7 +603,10 @@ fn changing_defaults_keeps_existing_directory_preferences_and_pane_snapshots() {
     assert!(!viewer.wrap_lines);
     assert!(viewer.show_timeline);
     assert_eq!(viewer.source_display, LogSourceDisplay::Icon);
-    assert!(viewer.disabled_files.contains("api.log"));
+    assert_eq!(
+        viewer.selected_files,
+        Some(BTreeSet::from(["worker.log".into()]))
+    );
     let view = store.workspace().unwrap().view.unwrap();
     let pane = view.panes["first"]
         .as_ref()
@@ -667,12 +661,16 @@ fn removes_saved_projects_and_only_clears_their_own_selection() {
     let mut settings: serde_json::Value =
         serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     settings["view"] = serde_json::json!({
-        "layout": "stacked",
-        "leadingPane": "second",
+        "layout": {
+            "kind": "split", "id": "split", "direction": "stacked", "percent": 67,
+            "first": { "kind": "pane", "id": "second" },
+            "second": { "kind": "pane", "id": "first" },
+        },
         "activePane": "first",
-        "splitPercent": 67,
-        "first": { "commonDir": common_dir, "root": root, "logDirectory": root.join("logs"), "viewer": { "follow": false } },
-        "second": { "commonDir": other, "root": other.parent().unwrap() },
+        "panes": {
+            "first": { "commonDir": common_dir, "root": root, "logDirectory": root.join("logs"), "viewer": { "follow": false } },
+            "second": { "commonDir": other, "root": other.parent().unwrap() },
+        },
     });
     fs::write(file, serde_json::to_vec(&settings).unwrap()).unwrap();
 
@@ -796,47 +794,4 @@ fn saves_names_and_pins_independently_for_each_worktree() {
         .unwrap()
         .worktree_preferences
         .is_empty());
-}
-
-#[test]
-fn migrates_the_previous_config_only_when_the_new_file_is_missing() {
-    let temp = tempdir().unwrap();
-    let previous = temp.path().join("Application Support");
-    let directory = temp.path().join(".barktail");
-    fs::create_dir(&previous).unwrap();
-    let source = previous.join(CONFIG_NAME);
-    let target = directory.join(CONFIG_NAME);
-    let original = br#"{ "projects": [{"common_dir": "/project/.git", "name": "Project"}] }"#;
-    fs::write(&source, original).unwrap();
-
-    let store = SettingsStore::new(directory).with_previous_directory(previous.clone());
-    assert_eq!(store.workspace().unwrap().projects[0].name, "Project");
-    assert_eq!(fs::read(&target).unwrap(), original);
-    assert_eq!(fs::read(&source).unwrap(), original);
-
-    fs::write(source, "{}").unwrap();
-    store.migrate(&previous).unwrap();
-    assert_eq!(store.workspace().unwrap().projects[0].name, "Project");
-    assert_eq!(fs::read(target).unwrap(), original);
-}
-
-#[test]
-fn imports_log_directory_settings_from_the_previous_location() {
-    let temp = tempdir().unwrap();
-    let previous = temp.path().join("old");
-    let directory = temp.path().join(".barktail");
-    fs::create_dir(&previous).unwrap();
-    fs::write(
-        previous.join("log-directories.json"),
-        r#"{"repositories":{"/project/.git":{"default_directory":"var/log","overrides":{}}}}"#,
-    )
-    .unwrap();
-
-    let store = SettingsStore::new(directory.clone()).with_previous_directory(previous);
-    let root = Path::new("/project");
-    let project = store.workspace().unwrap().projects.remove(0);
-    assert_eq!(project.name, "project");
-    let (log_directory, _) = store.worktree_settings(&project.common_dir, root).unwrap();
-    assert_eq!(log_directory, root.join("var/log"));
-    assert!(directory.join(CONFIG_NAME).is_file());
 }

@@ -37,13 +37,7 @@ fn reopens_an_ordered_cache_without_repeating_entries_or_mixing_queries() {
     let project = "sample-project";
     store.add_cloud_project(project).unwrap();
     store
-        .save_cloud_log_view(
-            project,
-            None,
-            "Errors",
-            "severity >= ERROR".into(),
-            Default::default(),
-        )
+        .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
         .unwrap();
     let all = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
     let errors = CloudLogTarget::resolve(&store, project.into(), Some("Errors".into())).unwrap();
@@ -61,13 +55,7 @@ fn reopens_an_ordered_cache_without_repeating_entries_or_mixing_queries() {
     );
     assert_eq!(load(&reopened, &errors).len(), 1);
     store
-        .save_cloud_log_view(
-            project,
-            Some("Errors"),
-            "Errors",
-            "severity = ALERT".into(),
-            Default::default(),
-        )
+        .save_cloud_log_view(project, Some("Errors"), "Errors", "severity = ALERT".into())
         .unwrap();
     let changed = CloudLogTarget::resolve(&store, project.into(), Some("Errors".into())).unwrap();
     assert!(load(&store, &changed).is_empty());

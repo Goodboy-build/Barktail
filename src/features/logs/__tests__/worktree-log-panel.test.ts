@@ -24,8 +24,7 @@ function toolbar(history: LogHistory | null, follow: boolean, scrolledUp = false
         wrapLines: true,
         showTimeline,
         sourceDisplay: 'text',
-        selectedFiles: null,
-        disabledFiles: []
+        selectedFiles: null
       }
     },
     ready: true,

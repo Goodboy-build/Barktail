@@ -1,12 +1,10 @@
 pub(super) mod cloud_projects;
 pub(super) mod layout;
-mod migration;
 pub(super) mod viewer;
 pub(super) mod window_placement;
 
 use crate::remote;
-use layout::deserialize_workspace_view;
-pub(crate) use layout::{Selection, WorkspaceView};
+pub(crate) use layout::WorkspaceView;
 use viewer::ViewerOverrides;
 pub(crate) use viewer::{TerminalDefaults, ViewerChange, ViewerSettings};
 
@@ -26,7 +24,6 @@ const CONFIG_NAME: &str = "config.json";
 #[derive(Clone)]
 pub struct SettingsStore {
     directory: PathBuf,
-    previous_directory: Option<PathBuf>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -36,11 +33,6 @@ struct SettingsFile {
     projects: Vec<SavedProject>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     cloud_projects: Vec<cloud_projects::CloudProject>,
-    cloud_summary_fields_migrated: bool,
-    cloud_timelines_migrated: bool,
-    cloud_viewer_preferences_migrated: bool,
-    selection: Option<Selection>,
-    #[serde(deserialize_with = "deserialize_workspace_view")]
     view: Option<WorkspaceView>,
     viewer_defaults: TerminalDefaults,
     viewers: BTreeMap<PathBuf, BTreeMap<PathBuf, ViewerOverrides>>,
@@ -83,7 +75,6 @@ impl SettingsFile {
 pub struct SavedWorkspace {
     pub projects: Vec<SavedProject>,
     pub cloud_projects: Vec<cloud_projects::CloudProject>,
-    pub selection: Option<Selection>,
     pub view: Option<WorkspaceView>,
     pub viewer_defaults: TerminalDefaults,
     pub worktree_preferences: WorktreePreferencesByProject,
@@ -167,42 +158,15 @@ impl SettingsStore {
     }
 
     pub fn new(directory: PathBuf) -> Self {
-        Self {
-            directory,
-            previous_directory: None,
-        }
-    }
-
-    pub fn with_previous_directory(mut self, previous_directory: PathBuf) -> Self {
-        self.previous_directory = Some(previous_directory);
-        self
+        Self { directory }
     }
 
     fn load(&self) -> Result<SettingsFile, String> {
-        let mut saved = self.read_config(CONFIG_NAME)?;
-        if let (None, Some(previous_directory)) = (&saved, &self.previous_directory) {
-            self.migrate(previous_directory)?;
-            saved = self.read_config(CONFIG_NAME)?;
-        }
-
-        let mut settings = match saved {
-            Some(settings) => settings,
-            None => self.load_legacy_config()?.unwrap_or_default(),
-        };
-        settings.migrate_cloud_summary_fields();
-        settings.migrate_cloud_trace_grouping();
-        settings.migrate_cloud_timelines();
-        settings.migrate_cloud_viewer_preferences();
-        Ok(settings)
-    }
-
-    fn read_config(&self, name: &str) -> Result<Option<SettingsFile>, String> {
-        let path = self.directory.join(name);
+        let path = self.directory.join(CONFIG_NAME);
         match File::open(&path) {
             Ok(file) => serde_json::from_reader(io::BufReader::new(file))
-                .map(Some)
                 .map_err(|error| format!("Could not read settings in {}: {error}", path.display())),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(SettingsFile::default()),
             Err(error) => Err(format!(
                 "Could not open settings in {}: {error}",
                 path.display()
@@ -242,7 +206,6 @@ impl SettingsStore {
         Ok(SavedWorkspace {
             projects: settings.projects,
             cloud_projects: settings.cloud_projects,
-            selection: settings.selection,
             view: settings.view,
             viewer_defaults: settings.viewer_defaults,
             worktree_preferences: settings.worktree_preferences,
@@ -319,13 +282,6 @@ impl SettingsStore {
             settings
                 .projects
                 .retain(|project| project.common_dir != common_dir);
-            if settings
-                .selection
-                .as_ref()
-                .is_some_and(|selection| selection.common_dir == common_dir)
-            {
-                settings.selection = None;
-            }
             if let Some(view) = &mut settings.view {
                 for pane in view.panes.values_mut() {
                     if pane
