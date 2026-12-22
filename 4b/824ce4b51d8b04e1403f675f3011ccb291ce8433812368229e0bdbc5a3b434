@@ -1,0 +1,21 @@
+src-tauri/src/cloud_logging/projects/cache/tests.rs
+  s_94c9a777828c57::t_a4f551651d9e7e 317,325-334,338
+  s_94c9a777828c57::t_f8d9d8e1081eb6 318-319,335-337
+  s_94c9a777828c57::t_ccee32d2ceaec8 320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4b824ce4b51d8b04e1403f675f3011ccb291ce8433812368229e0bdbc5a3b434",
+  "prompts": {},
+  "sessions": {
+    "s_94c9a777828c57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c86-e301-7b70-af65-d11a74cdb34a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
