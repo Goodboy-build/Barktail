@@ -150,4 +150,6 @@ HTTP summaries show the timestamp, log level, selected field values, colored met
 
 ## Local settings
 
-Barktail stores projects, saved Cloud Logging filters, worktree display names and pins, log directory settings, terminal defaults, and each stream’s display preferences in `~/.barktail/config.json`. Cloud Logging credentials stay with the Google Cloud CLI. On startup, if the new file is missing, Barktail imports any settings from its previous location at `~/Library/Application Support/dev.barktail.desktop/` and keeps the original as a backup.
+Barktail stores projects, saved Cloud Logging filters, worktree display names and pins, log directory settings, terminal defaults, and each stream’s display preferences in `~/.barktail/config.json`. Cloud Logging credentials stay with the Google Cloud CLI.
+
+If your settings are still in `~/Library/Application Support/dev.barktail.desktop/`, move them into the current format using a build with migration support before upgrading. In that build, resave any worktree file filters that use the old hidden-file list so Barktail stores their checked paths as `selectedFiles`.
