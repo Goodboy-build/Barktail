@@ -1,6 +1,7 @@
 use super::{text, CloudLog, CloudLogSummary};
 use crate::settings::SettingsStore;
 use barktail_reader::command::run_with_timeout;
+use history::PageDirection;
 use serde::Serialize;
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
@@ -138,7 +139,9 @@ pub fn connect(
 }
 
 pub fn check_access(project_id: &str) -> Result<(), CloudProjectError> {
-    let command = gcloud_command(|exe| logging_command(exe, project_id, None, 1, "none"))?;
+    let command = gcloud_command(|exe| {
+        logging_command(exe, project_id, None, 1, "none", PageDirection::Older)
+    })?;
     read_output(command, false, CHECK_TIMEOUT, MAX_CHECK_OUTPUT)?;
     Ok(())
 }
@@ -231,10 +234,15 @@ fn logging_command(
     filter: Option<&str>,
     limit: usize,
     format: &str,
+    direction: PageDirection,
 ) -> Command {
+    let order = match direction {
+        PageDirection::Older => "--order=desc",
+        PageDirection::Newer => "--order=asc",
+    };
     let mut command = logging_cli(executable);
     command
-        .args(["logging", "read", "--quiet", "--order=desc"])
+        .args(["logging", "read", "--quiet", order])
         .arg(format!("--project={project_id}"))
         .arg(format!("--limit={limit}"))
         .arg(format!("--format={format}"));
@@ -285,7 +293,6 @@ fn parse_logs(stdout: &[u8], limit: usize) -> Result<Vec<CloudProjectLog>, Cloud
     }
     entries
         .into_iter()
-        .rev()
         .map(|entry| parse_log(entry.get()))
         .collect()
 }

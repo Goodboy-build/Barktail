@@ -49,8 +49,10 @@ const logProps: Parameters<typeof CloudProjectLogs>[0] = {
   onChangeViewer: vi.fn(),
   onClear: vi.fn(),
   onLoadInterval: vi.fn(),
+  onLoadNewer: vi.fn(),
   onLoadOlder: vi.fn(),
-  onReturnToLive: vi.fn()
+  onReturnToLive: vi.fn(),
+  onChangeValueFilter: vi.fn()
 }
 
 test('shows the time range before the worktree controls with cached Cloud logs offline', () => {

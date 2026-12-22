@@ -13,7 +13,9 @@ fn cutoff() -> OffsetDateTime {
 }
 
 fn load(store: &SettingsStore, target: &CloudLogTarget) -> Vec<CloudProjectLog> {
-    read(store, target, cutoff(), None, None).unwrap().entries
+    read(store, target, cutoff(), None, PageBoundary::Before(None))
+        .unwrap()
+        .entries
 }
 
 #[test]
@@ -227,7 +229,14 @@ fn pages_through_more_than_the_legacy_limit_at_the_same_timestamp() {
     let mut keys = Vec::new();
     let mut before = None;
     loop {
-        let page = read(&store, &target, cutoff(), Some(end), before.as_ref()).unwrap();
+        let page = read(
+            &store,
+            &target,
+            cutoff(),
+            Some(end),
+            PageBoundary::Before(before.as_ref()),
+        )
+        .unwrap();
         assert!(page.entries.len() <= RECENT_LIMIT);
         keys.extend(page.entries.into_iter().rev().map(|log| log.key));
         before = page.older;
@@ -265,13 +274,69 @@ fn includes_a_timestamp_only_cursor_within_the_exclusive_interval() {
             timestamp: boundary.cloud_entry.timestamp.clone(),
             key: None,
         };
-        let page = read(&store, &target, start, Some(end), Some(&before)).unwrap();
+        let page = read(
+            &store,
+            &target,
+            start,
+            Some(end),
+            PageBoundary::Before(Some(&before)),
+        )
+        .unwrap();
         assert_eq!(
             page.entries.iter().map(|log| &log.key).collect::<Vec<_>>(),
             [&logs[1].key, &logs[2].key]
         );
         assert!(page.older.is_none());
     }
+}
+
+#[test]
+fn pages_newer_cached_rows_in_order_within_the_exclusive_interval() {
+    let fixture = tempdir().unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    store.add_cloud_project("sample-project").unwrap();
+    let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
+    let time = "2026-01-01T10:00:02.000000001Z";
+    let logs: Vec<_> = (0..=RECENT_LIMIT)
+        .map(|id| {
+            parse_log(&format!(
+                r#"{{"logName":"projects/sample-project/logs/app","timestamp":"{time}","insertId":"{id:03}"}}"#
+            )).unwrap()
+        })
+        .collect();
+    write(&store, &target, &logs).unwrap();
+    write(&store, &target, &[entry(1), entry(3)]).unwrap();
+
+    let end = timestamp("2026-01-01T10:00:03Z").unwrap();
+    let mut cursor = CachedCloudLogCursor {
+        timestamp: Some(time.to_owned()),
+        key: None,
+    };
+    let first = read(
+        &store,
+        &target,
+        cutoff(),
+        Some(end),
+        PageBoundary::After(&cursor),
+    )
+    .unwrap();
+    assert_eq!(first.entries.len(), RECENT_LIMIT);
+    assert_eq!(first.entries[0].key, logs[0].key);
+    assert!(first.older.is_none());
+    cursor = first.newer.unwrap();
+    assert_eq!(cursor.key.as_ref().unwrap(), &logs[RECENT_LIMIT - 1].key);
+
+    let second = read(
+        &store,
+        &target,
+        cutoff(),
+        Some(end),
+        PageBoundary::After(&cursor),
+    )
+    .unwrap();
+    assert_eq!(second.entries.len(), 1);
+    assert_eq!(second.entries[0].key, logs[RECENT_LIMIT].key);
+    assert!(second.newer.is_none());
 }
 
 #[test]
@@ -289,7 +354,7 @@ fn continues_through_undated_rows_when_the_page_reaches_its_byte_limit() {
     let logs = [older, newer, entry(1)];
     write(&store, &target, &logs).unwrap();
 
-    let page = read(&store, &target, cutoff(), None, None).unwrap();
+    let page = read(&store, &target, cutoff(), None, PageBoundary::Before(None)).unwrap();
     assert_eq!(
         page.entries.iter().map(|log| &log.key).collect::<Vec<_>>(),
         [&logs[1].key, &logs[2].key]
@@ -297,13 +362,27 @@ fn continues_through_undated_rows_when_the_page_reaches_its_byte_limit() {
     let before = page.older.unwrap();
     assert_eq!(before.timestamp, None);
     assert_eq!(before.key.as_ref(), Some(&logs[1].key));
-    let page = read(&store, &target, cutoff(), None, Some(&before)).unwrap();
+    let page = read(
+        &store,
+        &target,
+        cutoff(),
+        None,
+        PageBoundary::Before(Some(&before)),
+    )
+    .unwrap();
     assert_eq!(page.entries.len(), 1);
     assert_eq!(page.entries[0].key, logs[0].key);
     assert!(page.older.is_none());
 
     let end = timestamp("2026-01-01T10:00:02Z").unwrap();
-    let interval = read(&store, &target, cutoff(), Some(end), None).unwrap();
+    let interval = read(
+        &store,
+        &target,
+        cutoff(),
+        Some(end),
+        PageBoundary::Before(None),
+    )
+    .unwrap();
     assert_eq!(interval.entries.len(), 1);
     assert_eq!(interval.entries[0].key, logs[2].key);
     assert!(interval.older.is_none());

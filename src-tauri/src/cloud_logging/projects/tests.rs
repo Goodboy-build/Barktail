@@ -18,7 +18,14 @@ fn fake_gcloud(folder: &Path, script: &str) -> PathBuf {
 fn read_fixture(cli: &Path, project_id: &str) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
     parse_logs(
         &read_output(
-            logging_command(cli, project_id, None, RECENT_LIMIT, "json"),
+            logging_command(
+                cli,
+                project_id,
+                None,
+                RECENT_LIMIT,
+                "json",
+                PageDirection::Older,
+            ),
             false,
             Duration::from_secs(2),
             MAX_LOG_OUTPUT,
@@ -63,6 +70,7 @@ fn sends_a_multiline_filter_as_one_positional_argument() {
         Some(filter),
         50,
         "json",
+        PageDirection::Newer,
     );
     assert_eq!(
         command.get_args().collect::<Vec<_>>(),
@@ -70,7 +78,7 @@ fn sends_a_multiline_filter_as_one_positional_argument() {
             "logging",
             "read",
             "--quiet",
-            "--order=desc",
+            "--order=asc",
             "--project=sample-project",
             "--limit=50",
             "--format=json",
@@ -82,7 +90,14 @@ fn sends_a_multiline_filter_as_one_positional_argument() {
 
 #[test]
 fn keeps_cli_output_available_without_writing_cli_logs() {
-    let command = logging_command(Path::new("/fixture/gcloud"), PROJECT, None, 1, "none");
+    let command = logging_command(
+        Path::new("/fixture/gcloud"),
+        PROJECT,
+        None,
+        1,
+        "none",
+        PageDirection::Older,
+    );
     let environment = command
         .get_envs()
         .collect::<std::collections::BTreeMap<_, _>>();

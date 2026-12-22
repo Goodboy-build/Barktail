@@ -15,13 +15,21 @@ fn entry(time: &str, insert_id: usize) -> CloudProjectLog {
     .unwrap()
 }
 
+fn older_page(
+    mut entries: Vec<CloudProjectLog>,
+    boundary: Option<(OffsetDateTime, usize)>,
+) -> CloudLogPage {
+    entries.reverse();
+    page(entries, boundary, PageDirection::Older).unwrap()
+}
+
 #[test]
 fn intersects_the_selected_window_and_saved_query() {
     let cutoff = timestamp("2026-12-01T10:00:00Z").unwrap();
     let before = timestamp("2026-12-15T12:00:00.123456789Z").unwrap();
     let filter = "severity >= ERROR OR log_id(\"requests\")\n-- saved comment";
     assert_eq!(
-        history_filter(Some(filter), cutoff, None, Some(before)),
+        history_filter(Some(filter), cutoff, None, Some((before, PageDirection::Older))),
         format!("timestamp >= \"2026-12-01T10:00:00Z\"\nAND timestamp <= \"2026-12-15T12:00:00.123456789Z\"\nAND (\n{filter}\n)")
     );
     assert_eq!(
@@ -48,8 +56,12 @@ fn interval_pagination_keeps_every_page_between_the_same_endpoints() {
     let end = timestamp("2026-12-15T13:00:00Z").unwrap();
     let before = timestamp("2026-12-15T12:45:00.123456789Z").unwrap();
     assert_eq!(
-        history_filter(Some("severity = WARNING"), start, Some(end), Some(before)),
+        history_filter(Some("severity = WARNING"), start, Some(end), Some((before, PageDirection::Older))),
         "timestamp >= \"2026-12-15T12:00:00Z\"\nAND timestamp < \"2026-12-15T13:00:00Z\"\nAND timestamp <= \"2026-12-15T12:45:00.123456789Z\"\nAND (\nseverity = WARNING\n)"
+    );
+    assert_eq!(
+        history_filter(Some("severity = WARNING"), start, Some(end), Some((before, PageDirection::Newer))),
+        "timestamp >= \"2026-12-15T12:00:00Z\"\nAND timestamp < \"2026-12-15T13:00:00Z\"\nAND timestamp >= \"2026-12-15T12:45:00.123456789Z\"\nAND (\nseverity = WARNING\n)"
     );
 }
 
@@ -60,7 +72,7 @@ fn pages_through_equal_timestamps_without_skipping_or_repeating_entries() {
     let total = 2 * RECENT_LIMIT + 1;
     let peer = |id| entry(time, id);
 
-    let first = page((total - RECENT_LIMIT - 1..total).map(peer).collect(), None).unwrap();
+    let first = older_page((total - RECENT_LIMIT - 1..total).map(peer).collect(), None);
     assert_eq!(first.entries.len(), RECENT_LIMIT);
     assert_eq!(
         first.entries[0].cloud_entry.message,
@@ -70,11 +82,10 @@ fn pages_through_equal_timestamps_without_skipping_or_repeating_entries() {
     assert_eq!(cursor.timestamp, time);
     assert_eq!(cursor.count as usize, RECENT_LIMIT);
 
-    let second = page(
+    let second = older_page(
         (0..total).map(peer).collect(),
         Some((timestamp(time).unwrap(), RECENT_LIMIT)),
-    )
-    .unwrap();
+    );
     assert_eq!(second.entries.len(), RECENT_LIMIT);
     assert_eq!(second.entries[0].cloud_entry.message, "entry 1");
     let cursor = second.older.unwrap();
@@ -82,13 +93,46 @@ fn pages_through_equal_timestamps_without_skipping_or_repeating_entries() {
 
     let mut entries = vec![entry(earlier, total)];
     entries.extend((0..total).map(peer));
-    let third = page(entries, Some((timestamp(time).unwrap(), 2 * RECENT_LIMIT))).unwrap();
+    let third = older_page(entries, Some((timestamp(time).unwrap(), 2 * RECENT_LIMIT)));
     assert_eq!(
         third.entries[0].cloud_entry.message,
         format!("entry {total}")
     );
     assert_eq!(third.entries[1].cloud_entry.message, "entry 0");
     assert!(third.older.is_none());
+}
+
+#[test]
+fn loads_the_nearest_newer_entries_first_and_resumes_within_equal_timestamps() {
+    let time = "2026-12-15T12:00:00.123456789Z";
+    let later = "2026-12-15T12:00:00.123456790Z";
+    let peer = |id| entry(time, id);
+
+    let first = page(
+        (0..=RECENT_LIMIT).map(peer).collect(),
+        Some((timestamp(time).unwrap(), 0)),
+        PageDirection::Newer,
+    )
+    .unwrap();
+    assert_eq!(first.entries.len(), RECENT_LIMIT);
+    assert_eq!(first.entries[0].cloud_entry.message, "entry 0");
+    assert!(first.older.is_none());
+    let next = first.newer.unwrap();
+    assert_eq!(next.timestamp, time);
+    assert_eq!(next.count as usize, RECENT_LIMIT);
+
+    let mut entries: Vec<_> = (0..=RECENT_LIMIT).map(peer).collect();
+    entries.push(entry(later, RECENT_LIMIT + 1));
+    let second = page(
+        entries,
+        Some((timestamp(&next.timestamp).unwrap(), next.count as usize)),
+        PageDirection::Newer,
+    )
+    .unwrap();
+    assert_eq!(second.entries.len(), 2);
+    assert_eq!(second.entries[0].cloud_entry.message, "entry 50");
+    assert_eq!(second.entries[1].cloud_entry.message, "entry 51");
+    assert!(second.newer.is_none());
 }
 
 #[test]
@@ -103,7 +147,7 @@ fn pagination_resumes_from_the_last_entry_that_fits_the_byte_limit() {
             log
         })
         .collect();
-    let first = page(entries.clone(), None).unwrap();
+    let first = older_page(entries.clone(), None);
     let shown = cache::MAX_PAGE_BYTES / entry_bytes;
     assert_eq!(first.entries.len(), shown);
     assert_eq!(
@@ -113,11 +157,10 @@ fn pagination_resumes_from_the_last_entry_that_fits_the_byte_limit() {
     let cursor = first.older.unwrap();
     assert_eq!(cursor.timestamp, time);
     assert_eq!(cursor.count as usize, shown);
-    let second = page(
+    let second = older_page(
         entries,
         Some((timestamp(&cursor.timestamp).unwrap(), cursor.count as usize)),
-    )
-    .unwrap();
+    );
     assert_eq!(second.entries.len(), RECENT_LIMIT - shown);
     assert_eq!(second.entries[0].cloud_entry.message, "entry 0");
     assert_eq!(

@@ -30,6 +30,7 @@ const findShortcut = navigator.userAgent.includes('Macintosh') ? 'Meta+F' : 'Con
 
 interface LogEdgeAction {
   label: string
+  loadingLabel?: string
   disabled: boolean
   loading: boolean
   onLoad: () => void
@@ -74,6 +75,7 @@ interface LogViewerProps {
   onViewedTimeChange?: (viewedTime: number | null) => void
   onLoadHistory?: (direction: HistoryDirection) => void
   olderAction?: LogEdgeAction
+  newerAction?: LogEdgeAction
   refreshAction?: LogEdgeAction
   onUnderfill?: (missingHeight: number) => void
   emptyMessage?: string
@@ -84,16 +86,22 @@ interface LogViewerProps {
   groupByTrace?: boolean
   sourceDisplay: LogSourceDisplay
   summaryFields?: LogSummaryFields
+  valueFilterControl?: {
+    value?: LogValueFilter
+    onChange: (value: LogValueFilter | undefined) => void
+  }
 }
 
 export function LogViewer({
   lines: sourceLines, retainedLines = sourceLines, history = null, followRequest = 0, scrolledUp = false, onScrolledUpChange, onViewedTimeChange, onLoadHistory, olderAction, emptyMessage,
-  refreshAction, onUnderfill, following, shortcutsEnabled, wrapLines, showTimeline, groupByTrace, sourceDisplay, summaryFields
+  newerAction, refreshAction, onUnderfill, following, shortcutsEnabled, wrapLines, showTimeline, groupByTrace, sourceDisplay, summaryFields, valueFilterControl
 }: LogViewerProps) {
   const [sourceTooltip] = useState(() => createTooltipHandle<string>())
   const [summaryMenu] = useState(() => createDropdownMenuHandle<SummaryFieldPreview>())
   const { copy, status: copyStatus } = useClipboardCopy(2000)
-  const [valueFilter, setValueFilter] = useState<LogValueFilter>()
+  const [localFilter, setLocalFilter] = useState<LogValueFilter>()
+  const valueFilter = valueFilterControl ? valueFilterControl.value : localFilter
+  const setValueFilter = valueFilterControl?.onChange ?? setLocalFilter
   const matchesValue = useMemo(() => valueFilter && createLogValueMatcher(valueFilter), [valueFilter])
   const lines = useMemo(() => matchesValue ? sourceLines.filter(matchesValue) : sourceLines, [matchesValue, sourceLines])
   const hasLines = lines.length > 0
@@ -103,13 +111,14 @@ export function LogViewer({
   const [olderReveal, setOlderReveal] = useState<number>()
   const [keepHistoryStart, setKeepHistoryStart] = useState<number>()
   const [refreshState, setRefreshState] = useState<'offered' | 'loading'>()
-  if ((refreshState === 'loading' && !refreshAction?.loading) || (refreshState === 'offered' && refreshAction?.loading)) {
+  const bottomAction = newerAction ?? refreshAction
+  if ((refreshState === 'loading' && !bottomAction?.loading) || (refreshState === 'offered' && bottomAction?.loading)) {
     setRefreshState(undefined)
   }
 
   const olderRow = filteredOut || olderReveal === followRequest ? olderAction : undefined
-  const showRefreshRow = Boolean(refreshState && refreshAction)
-  const showOutput = hasLines || filteredOut || olderAction !== undefined || refreshAction !== undefined || onUnderfill !== undefined
+  const showRefreshRow = Boolean(refreshState && bottomAction)
+  const showOutput = hasLines || filteredOut || olderAction !== undefined || bottomAction !== undefined || onUnderfill !== undefined
   const showingHistoryStart = keepHistoryStart === followRequest
   // Keep the expansion state of filtered-out lines until they age out of the log history.
   if (expanded.size || expandedTraces.size) {
@@ -393,11 +402,11 @@ export function LogViewer({
   useLayoutEffect(reportViewedTime, [reportViewedTime, rows, virtualRows])
 
   function refreshFromBottom() {
-    if (refreshAction && !refreshAction.disabled && refreshState === 'offered') {
-      keepRefreshAtBottom.current = true
+    if (bottomAction && !bottomAction.disabled && refreshState === 'offered') {
+      keepRefreshAtBottom.current = !newerAction
       viewport.current?.focus({ preventScroll: true })
       setRefreshState('loading')
-      refreshAction.onLoad()
+      bottomAction.onLoad()
     }
   }
 
@@ -416,10 +425,10 @@ export function LogViewer({
       return
     }
 
-    if (direction === 'newer' && refreshAction) {
+    if (direction === 'newer' && bottomAction) {
       if (atLogBottom(element)) {
         intent.current = null
-        if (refreshAction.loading) {
+        if (bottomAction.loading) {
           return
         }
 
@@ -717,11 +726,11 @@ export function LogViewer({
         })}
       </div>
       {empty}
-      {showRefreshRow && refreshAction && (
+      {showRefreshRow && bottomAction && (
         <LogEdgeRow
           action={{
-            ...refreshAction,
-            label: refreshState === 'loading' ? 'Refreshing logs…' : refreshAction.label,
+            ...bottomAction,
+            label: refreshState === 'loading' ? (bottomAction.loadingLabel ?? 'Refreshing logs…') : bottomAction.label,
             loading: refreshState === 'loading'
           }}
           edge='bottom'
@@ -784,7 +793,7 @@ export function LogViewer({
             title='Clear value filter'
             onClick={() => {
               setValueFilter(undefined)
-              viewport.current?.focus()
+              viewport.current?.focus({ preventScroll: true })
             }}
           >
             <X aria-hidden='true' />

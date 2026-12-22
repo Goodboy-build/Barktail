@@ -4,13 +4,14 @@ import { ChevronDown, Info, RefreshCw } from 'lucide-react'
 import type { LogSummaryFields } from './cloud-logging'
 import type { TraceGroupingControl } from './log-controls'
 import type { CloudViewerChange } from './log-types'
+import type { LogValueFilter } from './log-value-filter'
 import type { CloudConnection, CloudProjectSelection } from '@/features/projects/cloud-projects'
 import type { CloudLogInterval, CloudLogRange, ViewerDefaults } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cloudOlderLogSource } from '@/features/projects/cloud-projects'
+import { cloudNewerLogSource, cloudOlderLogSource } from '@/features/projects/cloud-projects'
 import { cn } from '@/lib/utils'
 
 import { LogControls } from './log-controls'
@@ -35,8 +36,10 @@ interface CloudProjectLogsProps {
   onChangeViewer: (change: CloudViewerChange) => void
   onClear: () => void
   onLoadInterval: (interval: CloudLogInterval) => void
+  onLoadNewer: () => void
   onLoadOlder: (fill?: boolean) => void
   onReturnToLive: () => void
+  onChangeValueFilter: (filter: LogValueFilter | undefined) => void
 }
 
 interface IntervalFillAttempt {
@@ -45,10 +48,11 @@ interface IntervalFillAttempt {
   missingHeight: number
   precedingInterval: boolean
   pagesWithoutProgress: number
+  valueFilter: LogValueFilter | undefined
 }
 
-export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeViewer, onClear, onLoadInterval, onLoadOlder, onReturnToLive }: CloudProjectLogsProps) {
-  const { projectId, viewName, range, loading, snapshot, mode, streaming, cached, liveMessage, history, loadingOlder, historyError, timeline } = selection
+export function CloudProjectLogs({ selection, connection, busy, filter, traceGrouping, viewer, shortcutsEnabled, summaryFields, onRefreshLogs, onRefreshTimeline, onChangeViewer, onClear, onLoadInterval, onLoadNewer, onLoadOlder, onReturnToLive, onChangeValueFilter }: CloudProjectLogsProps) {
+  const { projectId, viewName, range, loading, snapshot, mode, streaming, cached, liveMessage, history, loadingOlder, loadingNewer, historyError, newerError, timeline, valueFilter } = selection
   const lines = history?.snapshot.entries ?? snapshot?.entries ?? []
   const [scrolledUp, setScrolledUp] = useState(false)
   const [followRequest, setFollowRequest] = useState(0)
@@ -58,7 +62,7 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   const error = selection.error || (connection.kind === 'offline' ? connection.message : '')
   const interval = timeline?.interval
   const intervalError = timeline?.intervalError
-  const loadError = intervalError || historyError
+  const loadError = intervalError || historyError || newerError
   const loadingInterval = timeline?.loadingInterval ?? false
   const timelineError = timeline?.error
   let refreshTarget = 'Cloud logs'
@@ -81,8 +85,9 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   const paused = scrolledUp || history !== undefined
   const following = !interval && follow && !paused
   const canLoadOlder = Boolean(cloudOlderLogSource(selection, connection))
-  const canFillInterval = timeline?.contextStart !== undefined && snapshot && !busy && !loadingOlder && !loadingInterval && !loadError
-    && Boolean(cloudOlderLogSource(selection, connection, true))
+  const canLoadNewer = Boolean(cloudNewerLogSource(selection, connection))
+  const pagingDisabled = busy || !!loadingOlder || !!loadingNewer || loadingInterval
+  const canFillInterval = timeline?.bounds !== undefined && snapshot && canLoadOlder && !pagingDisabled && !loadError
 
   const latestTime = parseLogTimestamp(lines.at(-1)?.cloudEntry.timestamp).milliseconds
   const currentTime = viewedTime === undefined && Number.isFinite(latestTime) ? latestTime : viewedTime
@@ -139,10 +144,12 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
   }
 
   function fillInterval(missingHeight: number) {
-    const precedingInterval = !canLoadOlder
+    const precedingInterval = !cloudOlderLogSource(selection, connection, false)
     const visible = history?.snapshot ?? snapshot
     const previous = fillAttempt.current
-    const stalled = previous && previous.interval === interval && previous.precedingInterval === precedingInterval && missingHeight >= previous.missingHeight
+    const stalled = previous && previous.interval === interval && previous.precedingInterval === precedingInterval
+      && previous.valueFilter === valueFilter && missingHeight >= previous.missingHeight
+
     // Collapsed traces can absorb a whole page without adding a visible row.
     const pagesWithoutProgress = stalled ? previous.pagesWithoutProgress + 1 : 0
     if (stalled && (previous.snapshot === visible || pagesWithoutProgress >= MAX_FILL_PAGES_WITHOUT_PROGRESS)) {
@@ -154,7 +161,8 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
       snapshot: visible,
       missingHeight,
       precedingInterval,
-      pagesWithoutProgress
+      pagesWithoutProgress,
+      valueFilter
     }
 
     onLoadOlder(true)
@@ -206,7 +214,7 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
                 <Button
                   variant='ghost'
                   size='icon'
-                  disabled={refreshing || busy}
+                  disabled={refreshing || pagingDisabled}
                   focusableWhenDisabled
                 />
               )}
@@ -327,25 +335,34 @@ export function CloudProjectLogs({ selection, connection, busy, filter, traceGro
         olderAction={canLoadOlder
           ? {
             label: olderLabel,
-            disabled: !!loadingOlder || loadingInterval || busy,
+            disabled: pagingDisabled,
             loading: !!loadingOlder,
             onLoad: () => onLoadOlder()
           }
           : undefined}
+        newerAction={canLoadNewer || loadingNewer
+          ? {
+            label: newerError ? 'Retry loading newer logs' : 'Load newer logs',
+            loadingLabel: 'Loading newer logs…',
+            disabled: pagingDisabled,
+            loading: !!loadingNewer,
+            onLoad: onLoadNewer
+          }
+          : undefined}
         refreshAction={{
           label: 'Refresh logs',
-          disabled: busy || loading || loadingInterval,
+          disabled: pagingDisabled || loading,
           loading: loading || loadingInterval,
           onLoad: onRefreshLogs
         }}
         emptyMessage={emptyMessage}
-        onLoadHistory={canLoadOlder && !busy && !loadingInterval && !historyError
-          ? (direction) => {
-            if (direction === 'older') {
-              onLoadOlder()
-            }
-          }
+        onLoadHistory={canLoadOlder && !pagingDisabled && !historyError
+          ? () => onLoadOlder()
           : undefined}
+        valueFilterControl={{
+          value: valueFilter,
+          onChange: onChangeValueFilter
+        }}
         sourceDisplay={sourceDisplay}
         summaryFields={summaryFields}
         wrapLines={wrapLines}

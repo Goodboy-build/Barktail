@@ -1,7 +1,7 @@
 use crate::cloud_logging::projects::{
     self as cloud_projects,
     cache::{CachedCloudLogCursor, CachedCloudLogPage},
-    history::{CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange},
+    history::{CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, PageBoundary},
     stream::{CloudTailUpdate, CloudTails},
     timeline::CloudLogTimeline,
     CloudLogTarget, CloudProjectError,
@@ -109,12 +109,14 @@ pub async fn read_cloud_project(
     range: CloudLogRange,
     interval: Option<CloudLogInterval>,
     before: Option<CloudLogCursor>,
+    after: Option<CloudLogCursor>,
     settings: State<'_, SettingsStore>,
 ) -> Result<CloudLogPage, CloudProjectError> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
-        cloud_projects::history::read(&store, &target, range, interval, before.as_ref())
+        let paging = PageBoundary::from_cursors(before.as_ref(), after.as_ref())?;
+        cloud_projects::history::read(&store, &target, range, interval, paging)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -127,12 +129,14 @@ pub async fn read_cached_cloud_logs(
     range: CloudLogRange,
     interval: Option<CloudLogInterval>,
     before: Option<CachedCloudLogCursor>,
+    after: Option<CachedCloudLogCursor>,
     settings: State<'_, SettingsStore>,
 ) -> Result<CachedCloudLogPage, CloudProjectError> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let target = CloudLogTarget::resolve(&store, project_id, view_name)?;
-        cloud_projects::history::cached(&store, &target, range, interval, before.as_ref())
+        let paging = PageBoundary::from_cursors(before.as_ref(), after.as_ref())?;
+        cloud_projects::history::cached(&store, &target, range, interval, paging)
     })
     .await
     .map_err(|error| error.to_string())?

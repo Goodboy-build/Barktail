@@ -1,6 +1,7 @@
 use super::{
-    digest_hex, history::timestamp, parse_log, purge_project_json_cache, timeline, CloudLogTarget,
-    CloudProjectLog, RECENT_LIMIT,
+    digest_hex,
+    history::{timestamp, PageBoundary},
+    parse_log, purge_project_json_cache, timeline, CloudLogTarget, CloudProjectLog, RECENT_LIMIT,
 };
 use crate::settings::SettingsStore;
 use rusqlite::{named_params, params, Connection, OpenFlags, TransactionBehavior};
@@ -39,6 +40,9 @@ pub(crate) struct CachedCloudLogCursor {
 pub(crate) struct CachedCloudLogPage {
     entries: Vec<CloudProjectLog>,
     older: Option<CachedCloudLogCursor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    newer: Option<CachedCloudLogCursor>,
 }
 
 fn query_key(target: &CloudLogTarget) -> String {
@@ -185,47 +189,57 @@ pub(super) fn read(
     target: &CloudLogTarget,
     cutoff: OffsetDateTime,
     until: Option<OffsetDateTime>,
-    before: Option<&CachedCloudLogCursor>,
+    paging: PageBoundary<'_, CachedCloudLogCursor>,
 ) -> CacheResult<CachedCloudLogPage> {
     let connection = open(&settings.cloud_log_cache())?;
     let (start_s, start_ns) = time_key(cutoff);
     let (end_s, end_ns) = until.map_or((i64::MAX, 0), time_key);
+    let start = (start_s, start_ns, "");
     let end = (end_s, end_ns, "");
-    // Use one upper bound on the full index key so SQLite can seek to the
-    // cursor, including within a group of rows with the same timestamp.
-    let upper = before
-        .map_or(end, |cursor| {
+    let (lower, upper, descending) = match paging {
+        PageBoundary::Before(before) => {
+            let upper = before.map_or(end, |cursor| {
+                let (seconds, nanos) = entry_time(cursor.timestamp.as_deref());
+                match cursor.key.as_deref() {
+                    Some(key) => (seconds, nanos, key),
+                    // Include the cursor's whole timestamp when it has no key.
+                    None => (seconds, nanos + 1, ""),
+                }
+            });
+            (start, upper.min(end), true)
+        }
+        PageBoundary::After(cursor) => {
             let (seconds, nanos) = entry_time(cursor.timestamp.as_deref());
-            match cursor.key.as_deref() {
-                Some(key) => (seconds, nanos, key),
-                // Advance the bound to include the cursor's whole timestamp.
-                None => (seconds, nanos + 1, ""),
-            }
-        })
-        .min(end);
+            let lower = (seconds, nanos, cursor.key.as_deref().unwrap_or(""));
+            (lower.max(start), end, false)
+        }
+    };
     // Undated entries are a separate index range below all dated entries.
     let (undated_s, undated_ns, undated_key) = upper.min((UNDATED.0, UNDATED.1 + 1, ""));
-    let mut statement = connection.prepare(
+    let order = if descending { "DESC" } else { "ASC" };
+    // Seek on the full index key, including within groups of equal timestamps.
+    let mut statement = connection.prepare(&format!(
         "SELECT payload, seconds, nanos, entry_key FROM log_entries
          WHERE project = :project AND query = :query
-           AND (seconds, nanos) >= (:start_s, :start_ns)
+           AND (seconds, nanos, entry_key) > (:lower_s, :lower_ns, :lower_key)
            AND (seconds, nanos, entry_key) < (:upper_s, :upper_ns, :upper_key)
          UNION ALL
          SELECT payload, seconds, nanos, entry_key FROM log_entries
          WHERE project = :project AND query = :query AND :undated
            AND (seconds, nanos) >= (:missing_s, 0)
            AND (seconds, nanos, entry_key) < (:undated_s, :undated_ns, :undated_key)
-         ORDER BY seconds DESC, nanos DESC, entry_key DESC LIMIT :limit",
-    )?;
+         ORDER BY seconds {order}, nanos {order}, entry_key {order} LIMIT :limit"
+    ))?;
     let mut rows = statement.query(named_params! {
         ":project": target.project_id,
         ":query": query_key(target),
-        ":start_s": start_s,
-        ":start_ns": start_ns,
+        ":lower_s": lower.0,
+        ":lower_ns": lower.1,
+        ":lower_key": lower.2,
         ":upper_s": upper.0,
         ":upper_ns": upper.1,
         ":upper_key": upper.2,
-        ":undated": until.is_none(),
+        ":undated": until.is_none() && descending,
         ":missing_s": UNDATED.0,
         ":undated_s": undated_s,
         ":undated_ns": undated_ns,
@@ -234,11 +248,11 @@ pub(super) fn read(
     })?;
     let mut entries = Vec::<CloudProjectLog>::new();
     let mut bytes = 0;
-    let mut older = None;
+    let mut next = None;
     while let Some(row) = rows.next()? {
         let payload = row.get_ref(0)?.as_str()?;
         if entries.len() == RECENT_LIMIT || bytes + payload.len() > MAX_PAGE_BYTES {
-            older = entries.last().map(|log| CachedCloudLogCursor {
+            next = entries.last().map(|log| CachedCloudLogCursor {
                 timestamp: log.cloud_entry.timestamp.clone(),
                 key: Some(log.key.clone()),
             });
@@ -249,8 +263,17 @@ pub(super) fn read(
             entries.push(log);
         }
     }
-    entries.reverse();
-    Ok(CachedCloudLogPage { entries, older })
+    let (older, newer) = if descending {
+        entries.reverse();
+        (next, None)
+    } else {
+        (None, next)
+    };
+    Ok(CachedCloudLogPage {
+        entries,
+        older,
+        newer,
+    })
 }
 
 fn write(

@@ -1,14 +1,18 @@
 import { invoke } from '@tauri-apps/api/core'
 
 import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
+import type { HistoryDirection } from '@/features/logs/log-history'
 import type { CloudViewerChange } from '@/features/logs/log-types'
+import type { LogValueFilter } from '@/features/logs/log-value-filter'
 import type { CachedCloudLogCursor, CachedCloudLogPage, CloudLogCursor, CloudLogInterval, CloudLogPage, CloudLogRange, CloudLogTimeline, CloudLogView, CloudLogViewOptions, CloudProject, CloudProjectError, CloudProjectLog, CloudSourcePreferences, CloudTailUpdate } from '@/lib/bindings'
 
 import { HISTORY_LIMIT } from '@/features/logs/log-history'
 import { parseLogTimestamp } from '@/features/logs/log-timestamp'
+import { createLogValueMatcher } from '@/features/logs/log-value-filter'
 import { createStore } from '@/lib/store'
 
 const MAX_ACTIVE_READS = 2
+const MAX_FILTERED_PAGE_READS = 5
 const MAX_LOG_CHARACTERS = 8 * 1024 * 1024
 const DAY_MS = 86_400_000
 const rangeDays = {
@@ -45,9 +49,16 @@ interface CloudTimelineSelection {
   loading: boolean
   error?: string
   interval?: CloudLogInterval
-  contextStart?: number
+  bounds?: CloudLogInterval
+  newer?: CloudNewerHistory
   loadingInterval?: boolean
   intervalError?: string
+}
+
+interface CloudNewerHistory {
+  from: string
+  cursor?: CloudLogCursor | null
+  cachedCursor?: CachedCloudLogCursor | null
 }
 
 export interface CloudProjectSelection {
@@ -62,7 +73,10 @@ export interface CloudProjectSelection {
   timeline?: CloudTimelineSelection
   history?: CloudLogHistory
   loadingOlder?: boolean
+  loadingNewer?: boolean
   historyError?: string
+  newerError?: string
+  valueFilter?: LogValueFilter
   loading: boolean
   error: string
   mode: 'pending' | 'tail' | 'poll' | 'timeline' | 'offline'
@@ -97,7 +111,7 @@ function projectError(error: unknown): CloudProjectError {
 }
 
 function precedingInterval({ history, timeline }: CloudProjectSelection): CloudLogInterval | undefined {
-  const start = timeline?.contextStart
+  const start = timeline?.bounds?.start
   const end = timeline?.interval?.start
   if (!history?.context && start !== undefined && end !== undefined && start < end) {
     return {
@@ -107,9 +121,12 @@ function precedingInterval({ history, timeline }: CloudProjectSelection): CloudL
   }
 }
 
-export function cloudOlderLogSource(selection: CloudProjectSelection, connection: CloudConnection | undefined, fill = false) {
+function offlineSelection(selection: CloudProjectSelection, connection: CloudConnection | undefined) {
+  return selection.mode === 'offline' || connection?.kind === 'offline'
+}
+
+function currentOlderLogSource(selection: CloudProjectSelection, offline: boolean) {
   const { history, snapshot } = selection
-  const offline = selection.mode === 'offline' || connection?.kind === 'offline'
   if (!offline && (history ? history.older : selection.older)) {
     return 'cloud'
   }
@@ -118,10 +135,56 @@ export function cloudOlderLogSource(selection: CloudProjectSelection, connection
   if (cursor || (offline && cursor === undefined && (history?.snapshot ?? snapshot)?.entries.length)) {
     return 'cache'
   }
+}
 
-  if (fill && precedingInterval(selection)) {
-    return offline ? 'cache' : 'cloud'
+export function cloudOlderLogSource(selection: CloudProjectSelection, connection: CloudConnection | undefined, includePreceding = true) {
+  const offline = offlineSelection(selection, connection)
+  const source = currentOlderLogSource(selection, offline)
+  if (source || !includePreceding || !precedingInterval(selection)) {
+    return source
   }
+
+  return offline ? 'cache' : 'cloud'
+}
+
+export function cloudNewerLogSource(selection: CloudProjectSelection, connection: CloudConnection | undefined) {
+  const newer = selection.timeline?.newer
+  if (!newer) {
+    return
+  }
+
+  if (offlineSelection(selection, connection)) {
+    return newer.cachedCursor === null ? undefined : 'cache'
+  }
+
+  return newer.cursor === null ? undefined : 'cloud'
+}
+
+function uncachedCursor(timestamp: string): CloudLogCursor {
+  return {
+    timestamp,
+    count: 0
+  }
+}
+
+function compareLogTimes(first: ReturnType<typeof parseLogTimestamp>, second: ReturnType<typeof parseLogTimestamp>) {
+  return (first.milliseconds || 0) - (second.milliseconds || 0) || first.subMillisecondNanos - second.subMillisecondNanos
+}
+
+function resumeOlderFromWindow(history: CloudLogHistory, previous: LogSnapshot | null | undefined, context: CloudLogInterval) {
+  const previousFirst = previous?.entries[0]
+  const firstTime = history.snapshot.entries[0]?.cloudEntry.timestamp
+  if (firstTime && previousFirst && !history.snapshot.entries.includes(previousFirst)) {
+    // Include the boundary timestamp again so changing direction can recover evicted peers.
+    return {
+      ...history,
+      older: uncachedCursor(firstTime),
+      cachedOlder: undefined,
+      context
+    }
+  }
+
+  return history
 }
 
 export function createCloudWorkspace() {
@@ -160,11 +223,10 @@ export function createCloudWorkspace() {
     return time
   }
 
-  function mergeEntries(selection: CloudProjectSelection, incoming: (CloudProjectLog & { id?: number })[], order: 'latest' | 'older' | 'fill' = 'latest'): LogSnapshot {
-    const older = order !== 'latest'
-    const snapshot = older ? selection.history?.snapshot ?? selection.snapshot : selection.snapshot
+  function mergeEntries(selection: CloudProjectSelection, incoming: (CloudProjectLog & { id?: number })[], order: HistoryDirection | 'latest' | 'fill' = 'latest'): LogSnapshot {
+    const snapshot = order === 'latest' ? selection.snapshot : selection.history?.snapshot ?? selection.snapshot
     const previous = snapshot?.entries ?? []
-    const clearedKeys = older ? undefined : cleared.get(selection.id)
+    const clearedKeys = order === 'latest' ? cleared.get(selection.id) : undefined
     const keys = new Set(previous.map((entry) => entry.key))
     const additions = incoming.flatMap((entry) => {
       if (keys.has(entry.key) || clearedKeys?.has(entry.key) || entry.text.length > MAX_LOG_CHARACTERS) {
@@ -183,12 +245,8 @@ export function createCloudWorkspace() {
     }
 
     // Older pages can include entries with the same timestamp as the first visible row.
-    const entries = older ? [...additions, ...previous] : [...previous, ...additions]
-    entries.sort((a, b) => {
-      const first = logTime(a)
-      const second = logTime(b)
-      return (first.milliseconds || 0) - (second.milliseconds || 0) || first.subMillisecondNanos - second.subMillisecondNanos
-    })
+    const entries = order === 'older' || order === 'fill' ? [...additions, ...previous] : [...previous, ...additions]
+    entries.sort((a, b) => compareLogTimes(logTime(a), logTime(b)))
 
     let count = 0
     let characters = 0
@@ -204,9 +262,14 @@ export function createCloudWorkspace() {
       count++
     }
 
+    const retained = keepOldest ? entries.slice(0, count) : entries.slice(entries.length - count)
+    if (snapshot && retained.length === previous.length && retained.every((entry, index) => entry === previous[index])) {
+      return snapshot
+    }
+
     return {
       id: selection.id,
-      entries: keepOldest ? entries.slice(0, count) : entries.slice(entries.length - count)
+      entries: retained
     }
   }
 
@@ -217,22 +280,39 @@ export function createCloudWorkspace() {
       return { snapshot }
     }
 
-    // Include entries that have arrived in the live buffer since the user scrolled back.
+    const bounds = selection.timeline?.bounds
+    let entriesInView = snapshot.entries
+    if (bounds) {
+      // Refreshing the selected bar must not reinsert rows across a gap left by paging.
+      const first = history.snapshot.entries[0]
+      const start = first && logTime(first)
+      const newer = selection.timeline?.newer
+      const end = newer && parseLogTimestamp(newer.from)
+      entriesInView = entriesInView.filter((entry) => {
+        const time = logTime(entry)
+        return (!start || !Number.isFinite(start.milliseconds) || compareLogTimes(time, start) >= 0)
+          && (!end || compareLogTimes(time, end) <= 0)
+      })
+    }
+
+    // Include entries that have arrived since the user scrolled back.
     const visible = mergeEntries({
       ...selection,
       snapshot: history.snapshot
-    }, snapshot.entries)
+    }, entriesInView)
 
     if (visible === history.snapshot) {
       return { snapshot }
     }
 
+    const updated = {
+      ...history,
+      snapshot: visible
+    }
+
     return {
       snapshot,
-      history: {
-        ...history,
-        snapshot: visible
-      }
+      history: bounds ? resumeOlderFromWindow(updated, history.snapshot, bounds) : updated
     }
   }
 
@@ -551,7 +631,7 @@ export function createCloudWorkspace() {
     }
   }
 
-  function select(pane: string, projectId: string, viewName: string | null, range: CloudLogRange) {
+  function select(pane: string, projectId: string, viewName: string | null, range: CloudLogRange, valueFilter?: LogValueFilter) {
     if (!accessChecks.has(projectId)) {
       return
     }
@@ -568,7 +648,11 @@ export function createCloudWorkspace() {
     }
 
     historyReads.delete(pane)
-    const selection = newSelection(pane, projectId, viewName, range)
+    const selection = {
+      ...newSelection(pane, projectId, viewName, range),
+      valueFilter
+    }
+
     set({
       ...current,
       selections: {
@@ -589,7 +673,7 @@ export function createCloudWorkspace() {
 
     if (!visible && selection.timeline?.interval) {
       close(pane)
-      select(pane, selection.projectId, selection.viewName, selection.range)
+      select(pane, selection.projectId, selection.viewName, selection.range, selection.valueFilter)
       return
     }
 
@@ -622,6 +706,16 @@ export function createCloudWorkspace() {
       }))
 
       void readTimeline()
+    }
+  }
+
+  function setValueFilter(pane: string, valueFilter?: LogValueFilter) {
+    const selection = getSnapshot().selections[pane]
+    if (selection && selection.valueFilter !== valueFilter) {
+      updateSelection(pane, selection.id, (current) => ({
+        ...current,
+        valueFilter
+      }))
     }
   }
 
@@ -669,6 +763,11 @@ export function createCloudWorkspace() {
 
     const refreshing = interval === undefined
     const visible = selection.history?.snapshot ?? selection.snapshot
+    let newer = timeline.newer
+    if (!refreshing) {
+      newer = bounds && selected.end < bounds.end ? { from: new Date(selected.end).toISOString() } : undefined
+    }
+
     const { id, projectId, viewName, range } = selection
     const request = Symbol()
     const check = accessChecks.get(projectId)
@@ -682,9 +781,11 @@ export function createCloudWorkspace() {
         cachedOlder: undefined,
         history: undefined,
         historyError: undefined,
+        newerError: undefined,
         cached: false
       }),
       loadingOlder: false,
+      loadingNewer: false,
       loading: false,
       streaming: false,
       mode: 'timeline',
@@ -692,7 +793,8 @@ export function createCloudWorkspace() {
       timeline: {
         ...timeline,
         interval: selected,
-        contextStart: refreshing ? timeline.contextStart : bounds?.start,
+        bounds: refreshing ? timeline.bounds : bounds,
+        newer,
         loadingInterval: true,
         intervalError: undefined
       }
@@ -835,12 +937,15 @@ export function createCloudWorkspace() {
         },
         history: undefined,
         loadingOlder: false,
+        loadingNewer: false,
         historyError: undefined,
+        newerError: undefined,
         cached: false,
         timeline: current.timeline?.interval
           ? {
             ...current.timeline,
-            contextStart: undefined,
+            bounds: undefined,
+            newer: undefined,
             loadingInterval: false
           }
           : current.timeline
@@ -864,41 +969,50 @@ export function createCloudWorkspace() {
     }
   }
 
-  async function loadOlder(pane: string, fill = false) {
+  async function loadHistory(pane: string, direction: HistoryDirection, fill = false) {
     const workspace = getSnapshot()
     const selection = workspace.selections[pane]
-    if (!selection || selection.loadingOlder || selection.timeline?.loadingInterval) {
+    if (!selection || selection.loadingOlder || selection.loadingNewer || selection.timeline?.loadingInterval) {
       return
     }
 
     const { id, projectId, viewName, range, timeline } = selection
     const check = accessChecks.get(projectId)
     const connection = workspace.projects.find((project) => project.projectId === projectId)?.connection
-    const source = cloudOlderLogSource(selection, connection, fill)
+    const later = direction === 'newer' ? timeline?.newer : undefined
+    const source = direction === 'newer' ? cloudNewerLogSource(selection, connection) : cloudOlderLogSource(selection, connection)
     if (!source) {
       return
     }
 
-    const earlier = fill && !cloudOlderLogSource(selection, connection) ? precedingInterval(selection) : undefined
-    const context = earlier ?? selection.history?.context
-    const interval = context ?? timeline?.interval
+    const earlier = !later && !currentOlderLogSource(selection, offlineSelection(selection, connection))
+      ? precedingInterval(selection)
+      : undefined
+
+    const history = selection.history
+    const paging = history ?? selection
+    const context = earlier ?? history?.context
+    const interval = later ? timeline?.bounds : context ?? timeline?.interval
     const previous = selection.history?.snapshot ?? selection.snapshot
     const first = earlier ? undefined : previous?.entries[0]
-    const from = first
+    let from = (later || first)
       ? {
-        timestamp: first.cloudEntry.timestamp ?? null,
+        timestamp: later?.from ?? first?.cloudEntry.timestamp ?? null,
         key: null
       }
       : null
 
-    let older = selection.history ? selection.history.older : selection.older
-    let cachedOlder = selection.history ? selection.history.cachedOlder : selection.cachedOlder
-    if (earlier) {
-      older = null
-      cachedOlder = undefined
+    let cursor = later?.cursor
+    let cachedCursor = later?.cachedCursor
+    if (later && cursor === undefined) {
+      cursor = uncachedCursor(later.from)
+    } else if (!later && !earlier) {
+      cursor = paging.older
+      cachedCursor = paging.cachedOlder
     }
 
     let cached = source === 'cache'
+    let pagesRead = 0
     const args = {
       projectId,
       viewName,
@@ -910,8 +1024,15 @@ export function createCloudWorkspace() {
     historyReads.set(pane, request)
     updateSelection(pane, id, (current) => ({
       ...current,
-      loadingOlder: true,
-      historyError: undefined
+      ...(later
+        ? {
+          loadingNewer: true,
+          newerError: undefined
+        }
+        : {
+          loadingOlder: true,
+          historyError: undefined
+        })
     }))
 
     try {
@@ -921,22 +1042,22 @@ export function createCloudWorkspace() {
         if (accessRequest === undefined) {
           const page = await invoke<CachedCloudLogPage>('read_cached_cloud_logs', {
             ...args,
-            before: cachedOlder ?? from
+            ...(later ? { after: cachedCursor ?? from } : { before: cachedCursor ?? from })
           })
 
           entries = page.entries
-          cachedOlder = page.older
+          cachedCursor = later ? page.newer ?? null : page.older
         } else {
           try {
             const page = await invoke<CloudLogPage>('read_cloud_project', {
               ...args,
-              before: older
+              ...(later ? { after: cursor ?? uncachedCursor(later.from) } : { before: cursor ?? null })
             })
 
             entries = page.entries
-            const next = page.older
-            older = next && older && next.timestamp === older.timestamp && next.count <= older.count ? null : next
-            cachedOlder = undefined
+            const next = later ? page.newer ?? null : page.older
+            cursor = next && cursor && next.timestamp === cursor.timestamp && next.count <= cursor.count ? null : next
+            cachedCursor = undefined
           } catch (error) {
             if (historyReads.get(pane) !== request) {
               return
@@ -951,7 +1072,7 @@ export function createCloudWorkspace() {
               reportFailure(projectId, check, accessRequest, failure)
             }
 
-            if (cachedOlder === null) {
+            if (cachedCursor === null) {
               throw error
             }
 
@@ -964,28 +1085,93 @@ export function createCloudWorkspace() {
           return
         }
 
+        const pageEdge = later ? entries.at(-1) : entries[0]
+        if (pageEdge) {
+          from = {
+            timestamp: pageEdge.cloudEntry.timestamp ?? null,
+            key: null
+          }
+        }
+
         if (accessRequest !== undefined && check) {
           updateConnection(projectId, check, accessRequest, { kind: 'connected' })
         }
 
-        let loadingOlder = false
+        let loading = false
+        pagesRead++
         updateSelection(pane, id, (current) => {
           const visible = current.history?.snapshot ?? current.snapshot
-          const snapshot = mergeEntries(current, entries, fill ? 'fill' : 'older')
-          loadingOlder = snapshot === visible && Boolean(cached ? cachedOlder : older)
+          const snapshot = mergeEntries(current, entries, fill ? 'fill' : direction)
+          const valueFilter = current.valueFilter
+          let hasNewRows = snapshot !== visible && snapshot.entries.length > 0
+          if (hasNewRows && valueFilter) {
+            const match = createLogValueMatcher(valueFilter)
+            const previousRows = new Set(visible?.entries)
+            hasNewRows = snapshot.entries.some((entry) => !previousRows.has(entry) && match(entry))
+          }
+
+          // A filtered or overlapping page may advance the cursor without revealing a row.
+          const next = cached ? cachedCursor : cursor
+          loading = !hasNewRows && Boolean(next)
+            && (!fill || snapshot === visible)
+            && (!(valueFilter || fill) || pagesRead < MAX_FILTERED_PAGE_READS)
+
+          const previousPaging = current.history ?? current
+          let history: CloudLogHistory = {
+            snapshot,
+            older: later ? previousPaging.older : cursor ?? null,
+            cachedOlder: later ? previousPaging.cachedOlder : cachedCursor,
+            context: later ? current.history?.context : context
+          }
+
+          let newer = current.timeline?.newer
+          const bounds = current.timeline?.bounds
+          if (later && bounds) {
+            history = resumeOlderFromWindow(history, visible, bounds)
+            newer = {
+              from: from?.timestamp ?? later.from,
+              cursor,
+              cachedCursor
+            }
+          } else if (bounds) {
+            const previousLast = visible?.entries.at(-1)
+            const lastTime = snapshot.entries.at(-1)?.cloudEntry.timestamp
+            if (lastTime && previousLast && !snapshot.entries.includes(previousLast)) {
+              // The next downward page starts at the retained edge when this prepend evicts newer rows.
+              newer = { from: lastTime }
+            }
+          }
+
+          // Preserve a cursor pointing into the retained window if underfill
+          // reaches the history size limit and leaves some of the page outside it.
+          if (fill && bounds && entries.length) {
+            const first = snapshot.entries[0]
+            const retained = new Set(snapshot.entries.map(({ key }) => key))
+            if (first?.cloudEntry.timestamp && entries.some(({ key }) => !retained.has(key))) {
+              history = {
+                ...history,
+                older: uncachedCursor(first.cloudEntry.timestamp),
+                cachedOlder: undefined,
+                context: bounds
+              }
+
+              loading = false
+            }
+          }
+
           return {
             ...current,
-            loadingOlder,
-            history: {
-              snapshot,
-              older,
-              cachedOlder,
-              ...(context && { context })
+            loadingOlder: !later && loading,
+            loadingNewer: !!later && loading,
+            history,
+            timeline: current.timeline && {
+              ...current.timeline,
+              newer
             }
           }
         })
 
-        if (!loadingOlder) {
+        if (!loading) {
           return
         }
       }
@@ -993,8 +1179,15 @@ export function createCloudWorkspace() {
       if (historyReads.get(pane) === request) {
         updateSelection(pane, id, (current) => ({
           ...current,
-          loadingOlder: false,
-          historyError: projectError(error).message
+          ...(later
+            ? {
+              loadingNewer: false,
+              newerError: projectError(error).message
+            }
+            : {
+              loadingOlder: false,
+              historyError: projectError(error).message
+            })
         }))
       }
     } finally {
@@ -1002,6 +1195,14 @@ export function createCloudWorkspace() {
         historyReads.delete(pane)
       }
     }
+  }
+
+  function loadOlder(pane: string, fill = false) {
+    return loadHistory(pane, 'older', fill)
+  }
+
+  function loadNewer(pane: string) {
+    return loadHistory(pane, 'newer')
   }
 
   function returnToLive(pane: string) {
@@ -1151,6 +1352,7 @@ export function createCloudWorkspace() {
     connect,
     getSnapshot,
     loadInterval,
+    loadNewer,
     loadOlder,
     refresh,
     refreshTimeline,
@@ -1162,6 +1364,7 @@ export function createCloudWorkspace() {
     select,
     setSummaryField,
     setTimeline,
+    setValueFilter,
     setViewer,
     tailUpdate,
     toggleTraceGrouping,

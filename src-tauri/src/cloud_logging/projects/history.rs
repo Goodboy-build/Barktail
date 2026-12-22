@@ -75,6 +75,40 @@ pub(crate) struct CloudLogCursor {
 pub(crate) struct CloudLogPage {
     entries: Vec<CloudProjectLog>,
     older: Option<CloudLogCursor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    newer: Option<CloudLogCursor>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum PageDirection {
+    Older,
+    Newer,
+}
+
+pub(crate) enum PageBoundary<'a, Cursor> {
+    Before(Option<&'a Cursor>),
+    After(&'a Cursor),
+}
+
+impl<'a, Cursor> PageBoundary<'a, Cursor> {
+    pub fn from_cursors(
+        before: Option<&'a Cursor>,
+        after: Option<&'a Cursor>,
+    ) -> Result<Self, CloudProjectError> {
+        match (before, after) {
+            (Some(_), Some(_)) => Err("Choose one Cloud log paging direction.".to_owned().into()),
+            (_, Some(cursor)) => Ok(Self::After(cursor)),
+            _ => Ok(Self::Before(before)),
+        }
+    }
+
+    fn cursor(self) -> (PageDirection, Option<&'a Cursor>) {
+        match self {
+            Self::Before(cursor) => (PageDirection::Older, cursor),
+            Self::After(cursor) => (PageDirection::Newer, Some(cursor)),
+        }
+    }
 }
 
 pub(super) fn timestamp(value: &str) -> Option<OffsetDateTime> {
@@ -89,7 +123,7 @@ pub(super) fn history_filter(
     filter: Option<&str>,
     cutoff: OffsetDateTime,
     until: Option<OffsetDateTime>,
-    before: Option<OffsetDateTime>,
+    boundary: Option<(OffsetDateTime, PageDirection)>,
 ) -> String {
     let mut clauses = vec![format!(
         "timestamp >= \"{}\"",
@@ -101,10 +135,14 @@ pub(super) fn history_filter(
             end.format(&Rfc3339).expect("UTC timestamp")
         ));
     }
-    if let Some(end) = before {
+    if let Some((time, direction)) = boundary {
+        let comparison = match direction {
+            PageDirection::Older => "<=",
+            PageDirection::Newer => ">=",
+        };
         clauses.push(format!(
-            "timestamp <= \"{}\"",
-            end.format(&Rfc3339).expect("RFC3339 timestamp")
+            "timestamp {comparison} \"{}\"",
+            time.format(&Rfc3339).expect("RFC3339 timestamp")
         ));
     }
     if let Some(query) = filter {
@@ -117,8 +155,8 @@ pub(super) fn history_filter(
 fn page(
     mut entries: Vec<CloudProjectLog>,
     boundary: Option<(OffsetDateTime, usize)>,
+    direction: PageDirection,
 ) -> Result<CloudLogPage, CloudProjectError> {
-    entries.reverse();
     let skipped = boundary.map_or(0, |(time, count)| {
         entries
             .iter()
@@ -146,7 +184,7 @@ fn page(
     }
     let has_more = entries.len() > count;
     entries.truncate(count);
-    let older = if has_more {
+    let next = if has_more {
         entries.last().and_then(|last| {
             let time = log_time(last)?;
             let matched = entries
@@ -154,19 +192,29 @@ fn page(
                 .rev()
                 .take_while(|log| log_time(log) == Some(time))
                 .count();
-            let earlier = boundary
+            let previous = boundary
                 .filter(|(previous, _)| *previous == time)
                 .map_or(0, |_| skipped);
             Some(CloudLogCursor {
                 timestamp: time.format(&Rfc3339).ok()?,
-                count: (earlier + matched) as u32,
+                count: (previous + matched) as u32,
             })
         })
     } else {
         None
     };
-    entries.reverse();
-    Ok(CloudLogPage { entries, older })
+    let (older, newer) = match direction {
+        PageDirection::Older => {
+            entries.reverse();
+            (next, None)
+        }
+        PageDirection::Newer => (None, next),
+    };
+    Ok(CloudLogPage {
+        entries,
+        older,
+        newer,
+    })
 }
 
 fn history_bounds(
@@ -184,10 +232,11 @@ pub(crate) fn read(
     target: &CloudLogTarget,
     range: CloudLogRange,
     interval: Option<CloudLogInterval>,
-    before: Option<&CloudLogCursor>,
+    paging: PageBoundary<'_, CloudLogCursor>,
 ) -> Result<CloudLogPage, CloudProjectError> {
     let (cutoff, until) = history_bounds(range, interval)?;
-    let boundary = before
+    let (direction, cursor) = paging.cursor();
+    let boundary = cursor
         .map(|cursor| {
             let time = timestamp(&cursor.timestamp).ok_or("The history cursor is invalid.")?;
             if cursor.count as usize > MAX_SAME_TIMESTAMP {
@@ -199,10 +248,14 @@ pub(crate) fn read(
         })
         .transpose()
         .map_err(str::to_owned)?;
-    if boundary.is_some_and(|(time, _)| time < cutoff) {
+    if boundary.is_some_and(|(time, _)| match direction {
+        PageDirection::Older => time < cutoff,
+        PageDirection::Newer => until.is_some_and(|end| time >= end),
+    }) {
         return Ok(CloudLogPage {
             entries: Vec::new(),
             older: None,
+            newer: None,
         });
     }
     let limit = RECENT_LIMIT + 1 + boundary.map_or(0, |(_, count)| count);
@@ -210,10 +263,17 @@ pub(crate) fn read(
         target.filter.as_deref(),
         cutoff,
         until,
-        boundary.map(|(time, _)| time),
+        boundary.map(|(time, _)| (time, direction)),
     );
     let command = gcloud_command(|exe| {
-        logging_command(exe, &target.project_id, Some(&filter), limit, "json")
+        logging_command(
+            exe,
+            &target.project_id,
+            Some(&filter),
+            limit,
+            "json",
+            direction,
+        )
     })?;
     let stdout = read_output(
         command,
@@ -221,7 +281,7 @@ pub(crate) fn read(
         READ_TIMEOUT,
         MAX_LOG_OUTPUT,
     )?;
-    let page = page(parse_logs(&stdout, limit)?, boundary)?;
+    let page = page(parse_logs(&stdout, limit)?, boundary, direction)?;
     cache::remember(settings, target, &page.entries);
     Ok(page)
 }
@@ -231,10 +291,10 @@ pub(crate) fn cached(
     target: &CloudLogTarget,
     range: CloudLogRange,
     interval: Option<CloudLogInterval>,
-    before: Option<&cache::CachedCloudLogCursor>,
+    paging: PageBoundary<'_, cache::CachedCloudLogCursor>,
 ) -> Result<cache::CachedCloudLogPage, CloudProjectError> {
     let (start, end) = history_bounds(range, interval)?;
-    cache::read(settings, target, start, end, before).map_err(|error| {
+    cache::read(settings, target, start, end, paging).map_err(|error| {
         eprintln!("Could not read cached Google Cloud logs ({error}).");
         "Could not read cached Google Cloud logs. Try again."
             .to_owned()

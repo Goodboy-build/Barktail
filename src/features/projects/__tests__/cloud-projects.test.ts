@@ -3,7 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { SummaryFieldPath } from '@/features/logs/cloud-logging'
 import type { CloudLogPage, CloudLogTimeline, CloudProject, CloudProjectError, CloudProjectLog } from '@/lib/bindings'
 
-import { cloudOlderLogSource, createCloudWorkspace } from '../cloud-projects'
+import { createLogValueMatcher } from '@/features/logs/log-value-filter'
+
+import { cloudNewerLogSource, cloudOlderLogSource, createCloudWorkspace } from '../cloud-projects'
 
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
@@ -99,6 +101,21 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
 })
+
+async function openCloudTimeline(viewName: string | null) {
+  const cloud = createCloudWorkspace()
+  cloud.restore([saved])
+  cloud.select(firstPane, projectId, viewName, 'week')
+  const selection = () => cloud.getSnapshot().selections.first!
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  invoke.mockResolvedValueOnce(counts).mockResolvedValueOnce(null)
+  cloud.setTimeline(firstPane, true)
+  await vi.waitFor(() => expect(selection().timeline?.counts).toBe(counts))
+  return {
+    cloud,
+    selection
+  }
+}
 
 test('preserves the live preview until a timeline interval is selected and scopes older pages to it', async () => {
   const cloud = createCloudWorkspace()
@@ -249,11 +266,7 @@ test('fills a short timeline selection with preceding pages and keeps the select
   })
 
   await cloud.loadInterval(firstPane, interval)
-  invoke.mockClear()
-  await cloud.loadOlder(firstPane)
-  expect(invoke).not.toHaveBeenCalled()
-
-  invoke.mockResolvedValueOnce({
+  invoke.mockClear().mockResolvedValueOnce({
     entries: [preceding],
     older
   }).mockResolvedValueOnce(emptyPage)
@@ -282,7 +295,7 @@ test('fills a short timeline selection with preceding pages and keeps the select
     before: older
   })
 
-  expect(cloudOlderLogSource(selection(), undefined, true)).toBeUndefined()
+  expect(cloudOlderLogSource(selection(), undefined)).toBeUndefined()
 
   const fresh = timestampedLog('new-error', '2026-12-14T11:50:00Z')
   invoke.mockResolvedValueOnce({
@@ -294,6 +307,262 @@ test('fills a short timeline selection with preceding pages and keeps the select
   await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
   expect(selection().history?.context).toEqual(args.interval)
   expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual([preceding.key, selected.key, fresh.key])
+})
+
+test('keeps the value filter when selecting a bar and pages past hidden rows on both sides', async () => {
+  const { cloud, selection } = await openCloudTimeline(errors.name)
+  const interval = {
+    start: Date.parse('2026-12-17T10:00:00Z'),
+    end: Date.parse('2026-12-17T11:00:00Z')
+  }
+
+  const selected = timestampedLog('selected', '2026-12-17T10:30:00Z')
+  const earlier = timestampedLog('earlier', '2026-12-15T10:30:00Z')
+  const later = timestampedLog('later', '2026-12-19T10:30:00Z')
+  const before = {
+    timestamp: '2026-12-16T10:30:00Z',
+    count: 1
+  }
+
+  const after = {
+    timestamp: '2026-12-18T10:30:00Z',
+    count: 1
+  }
+
+  const hidden = (timestamp: string) => ({
+    ...timestampedLog(timestamp, timestamp),
+    text: '{"textPayload":"Other error"}'
+  })
+
+  const valueFilter = {
+    mode: 'show' as const,
+    path: ['textPayload'],
+    json: '"An error"'
+  }
+
+  cloud.setValueFilter(firstPane, valueFilter)
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [selected]
+  })
+
+  await cloud.loadInterval(firstPane, interval)
+  expect(selection().valueFilter).toBe(valueFilter)
+  expect(selection().timeline?.interval).toEqual(interval)
+
+  const args = {
+    projectId,
+    viewName: errors.name,
+    range: 'week'
+  }
+
+  const preceding = {
+    start: timelineStart,
+    end: interval.start
+  }
+
+  invoke.mockClear().mockResolvedValueOnce({
+    entries: [hidden(before.timestamp)],
+    older: before
+  }).mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [earlier]
+  }).mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [hidden(after.timestamp)],
+    newer: after
+  }).mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [later]
+  })
+
+  await cloud.loadOlder(firstPane)
+  await cloud.loadNewer(firstPane)
+  expect(invoke.mock.calls).toEqual([
+    ['read_cloud_project', {
+      ...args,
+      interval: preceding,
+      before: null
+    }],
+    ['read_cloud_project', {
+      ...args,
+      interval: preceding,
+      before
+    }],
+    ['read_cloud_project', {
+      ...args,
+      interval: counts.interval,
+      after: {
+        timestamp: new Date(interval.end).toISOString(),
+        count: 0
+      }
+    }],
+    ['read_cloud_project', {
+      ...args,
+      interval: counts.interval,
+      after
+    }]
+  ])
+
+  expect(cloudOlderLogSource(selection(), undefined)).toBeUndefined()
+  expect(cloudNewerLogSource(selection(), undefined)).toBeUndefined()
+  expect(selection().timeline?.interval).toEqual(interval)
+  const match = createLogValueMatcher(valueFilter)
+  const history = selection().history?.snapshot.entries
+  expect(history?.filter(match).map(({ key }) => key)).toEqual(['earlier', 'selected', 'later'])
+  expect(history).toHaveLength(5)
+
+  cloud.setTimeline(firstPane, false)
+  await vi.waitFor(() => expect(selection().mode).toBe('tail'))
+  const live = timestampedLog('live', '2026-12-21T17:01:00Z')
+  cloud.tailUpdate(firstPane, selection().id, {
+    kind: 'entries',
+    entries: [hidden('2026-12-21T17:00:30Z'), live]
+  })
+
+  expect(selection().valueFilter).toBe(valueFilter)
+  expect(selection().snapshot?.entries.filter(match).map(({ key }) => key)).toEqual(['live'])
+})
+
+test('continues reading later cached pages if Cloud access expires while browsing a bar', async () => {
+  const { cloud, selection } = await openCloudTimeline(null)
+  const selected = timestampedLog('selected', '2026-12-14T09:30:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [selected]
+  })
+
+  await cloud.loadInterval(firstPane, clickedInterval)
+
+  const first = timestampedLog('first-cached', '2026-12-15T12:00:00.123456789Z')
+  const second = timestampedLog('second-cached', '2026-12-16T12:00:00Z')
+  const newer = {
+    timestamp: first.cloudEntry.timestamp,
+    key: first.key
+  }
+
+  const args = {
+    projectId,
+    viewName: null,
+    range: 'week',
+    interval: counts.interval
+  }
+
+  invoke.mockClear()
+    .mockRejectedValueOnce(authFailure)
+    .mockResolvedValueOnce({
+      ...emptyPage,
+      entries: [first],
+      newer
+    })
+    .mockResolvedValueOnce({
+      ...emptyPage,
+      entries: [second]
+    })
+
+  await cloud.loadNewer(firstPane)
+  await cloud.loadNewer(firstPane)
+  expect(invoke.mock.calls).toEqual([
+    ['read_cloud_project', {
+      ...args,
+      after: {
+        timestamp: new Date(clickedInterval.end).toISOString(),
+        count: 0
+      }
+    }],
+    ['read_cached_cloud_logs', {
+      ...args,
+      after: {
+        timestamp: new Date(clickedInterval.end).toISOString(),
+        key: null
+      }
+    }],
+    ['read_cached_cloud_logs', {
+      ...args,
+      after: newer
+    }]
+  ])
+
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual(['selected', 'first-cached', 'second-cached'])
+  expect(cloudNewerLogSource(selection(), cloud.getSnapshot().projects[0].connection)).toBeUndefined()
+})
+
+test('reloads evicted timeline entries after scrolling in the opposite direction', async () => {
+  const { cloud, selection } = await openCloudTimeline(null)
+  const payload = ' '.repeat(3 * 1024 * 1024)
+  const logs = [
+    timestampedLog('selected', '2026-12-14T09:30:00Z'),
+    timestampedLog('later', '2026-12-15T12:00:00.123456789Z'),
+    timestampedLog('last', '2026-12-16T12:00:00Z')
+  ].map((log) => ({
+    ...log,
+    text: log.text + payload
+  }))
+
+  const [selected, later, last] = logs
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [selected]
+  })
+
+  await cloud.loadInterval(firstPane, clickedInterval)
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [later, last]
+  })
+
+  await cloud.loadNewer(firstPane)
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual(['later', 'last'])
+
+  const args = {
+    projectId,
+    viewName: null,
+    range: 'week',
+    interval: counts.interval
+  }
+
+  const cursor = {
+    timestamp: later.cloudEntry.timestamp,
+    count: 0
+  }
+
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [selected, later]
+  })
+
+  await cloud.loadOlder(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
+    ...args,
+    before: cursor
+  })
+
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual(['selected', 'later'])
+
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [later, last]
+  })
+
+  await cloud.loadNewer(firstPane)
+  expect(invoke).toHaveBeenLastCalledWith('read_cloud_project', {
+    ...args,
+    after: cursor
+  })
+
+  expect(selection().history?.snapshot.entries.map(({ key }) => key)).toEqual(['later', 'last'])
+
+  const history = selection().history
+  const fresh = timestampedLog('fresh', '2026-12-14T09:45:00Z')
+  invoke.mockResolvedValueOnce({
+    ...emptyPage,
+    entries: [fresh]
+  })
+
+  cloud.refresh(firstPane)
+  await vi.waitFor(() => expect(selection().timeline?.loadingInterval).toBe(false))
+  expect(selection().snapshot?.entries.map(({ key }) => key)).toEqual(['selected', 'fresh'])
+  expect(selection().history).toBe(history)
 })
 
 test('fills an empty cached interval from preceding cached logs while offline', async () => {
@@ -337,7 +606,7 @@ test('fills an empty cached interval from preceding cached logs while offline', 
   expect(cloudOlderLogSource(selection(), {
     kind: 'offline',
     message: 'Offline'
-  }, true)).toBeUndefined()
+  })).toBeUndefined()
 })
 
 test('keeps cached interval logs through a failed refresh and recovers after signing in', async () => {

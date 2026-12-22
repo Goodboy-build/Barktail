@@ -30,7 +30,7 @@ export type CloudProjectError = { 'kind': 'connection', message: string } | { 'k
 
 export type CachedCloudLogCursor = { timestamp: string | null, key: string | null }
 
-export type CachedCloudLogPage = { entries: Array<CloudProjectLog>, older: CachedCloudLogCursor | null }
+export type CachedCloudLogPage = { entries: Array<CloudProjectLog>, older: CachedCloudLogCursor | null, newer?: CachedCloudLogCursor }
 
 export type CloudLogRange = 'day' | 'week' | 'fortnight' | 'month'
 
@@ -38,7 +38,7 @@ export type CloudLogInterval = { start: number, end: number }
 
 export type CloudLogCursor = { timestamp: string, count: number }
 
-export type CloudLogPage = { entries: Array<CloudProjectLog>, older: CloudLogCursor | null }
+export type CloudLogPage = { entries: Array<CloudProjectLog>, older: CloudLogCursor | null, newer?: CloudLogCursor }
 
 export type CloudLogTimeline = { interval: CloudLogInterval, timestamps: Array<number>, sampleRate: number }
 
