@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { type DropdownMenuHandle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
 
 import { type CloudLogDetailsState, type CloudLogFieldChange, type CloudLogValue, type CloudLogValueAction, formatCloudLogValue, type SummaryFieldPath } from './cloud-logging'
 
@@ -30,7 +31,19 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
   const start = value.kind === 'array' ? '[' : '{'
   const end = value.kind === 'array' ? ']' : '}'
   const branchLabel = open ? start : start + '…' + end
-  const label = hasChildren ? branchLabel : formatCloudLogValue(value)
+  const formatted = hasChildren ? branchLabel : formatCloudLogValue(value)
+  const multiline = value.kind === 'string' && /[\r\n]/.test(value.value)
+  // Match escaped backslashes first so a literal backslash followed by n stays in the text.
+  const label = multiline
+    ? formatted.replace(/\\\\|\\r\\n|\\[nrt]/g, (escaped) => {
+      if (escaped === '\\\\') {
+        return escaped
+      }
+
+      return escaped === '\\t' ? '\t' : '\n'
+    })
+    : formatted
+
   const entries = open && container && (container.kind === 'object'
     ? container.value
     : container.value.map((child, index) => [index, child] as const))
@@ -62,14 +75,14 @@ function CloudLogNode({ value, expansion, menu, onChangeFields, depth, field, pa
             </button>
           )
           : <span className='w-4 shrink-0' />}
-        <div className='min-w-0 flex-1 wrap-anywhere'>
+        <div className={cn('min-w-0 flex-1 wrap-anywhere', multiline && 'flex items-start gap-1')}>
           {field !== undefined && (
-            <span className='text-muted-foreground'>{typeof field === 'string' ? JSON.stringify(field) : field}{': '}</span>
+            <span className={cn('text-muted-foreground', multiline && 'max-w-[40%] shrink-0')}>{typeof field === 'string' ? JSON.stringify(field) : field}{': '}</span>
           )}
           <DropdownMenuTrigger
             id={valueId}
             aria-label={container ? 'Value actions for ' + (field ?? 'entry') : undefined}
-            className='log-value text-(--debug)'
+            className={cn('log-value text-(--debug)', multiline && 'min-w-0')}
             handle={menu}
             payload={{
               value,
