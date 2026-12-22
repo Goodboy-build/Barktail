@@ -1,0 +1,24 @@
+src/features/logs/cloud-log-tree.tsx
+  s_94c9a777828c57::t_3f7cfeb758953a 7,34-45,78,80,85
+  s_94c9a777828c57::t_8f427394afe4f0 46
+docs/usage.md
+  s_94c9a777828c57::t_fdf34a2338f760 143
+src/features/logs/__tests__/cloud-log-tree.test.ts
+  s_94c9a777828c57::t_9cd11decc9a05c 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1f616baa6ca6d2a5c3abdcd15607101d1cfb05ddcee5eb44ae92145d6d97273",
+  "prompts": {},
+  "sessions": {
+    "s_94c9a777828c57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c86-e301-7b70-af65-d11a74cdb34a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
