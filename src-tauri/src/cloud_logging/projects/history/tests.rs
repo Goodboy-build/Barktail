@@ -54,13 +54,26 @@ fn ranges_have_the_configured_durations() {
 fn interval_pagination_keeps_every_page_between_the_same_endpoints() {
     let start = timestamp("2026-12-15T12:00:00Z").unwrap();
     let end = timestamp("2026-12-15T13:00:00Z").unwrap();
-    let before = timestamp("2026-12-15T12:45:00.123456789Z").unwrap();
+    let boundary = timestamp("2026-12-15T12:45:00.123456789Z").unwrap();
+    let filter = Some("severity = WARNING");
+    let older = history_filter(
+        filter,
+        start,
+        Some(end),
+        Some((boundary, PageDirection::Older)),
+    );
+    let newer = history_filter(
+        filter,
+        start,
+        Some(end),
+        Some((boundary, PageDirection::Newer)),
+    );
     assert_eq!(
-        history_filter(Some("severity = WARNING"), start, Some(end), Some((before, PageDirection::Older))),
+        older,
         "timestamp >= \"2026-12-15T12:00:00Z\"\nAND timestamp < \"2026-12-15T13:00:00Z\"\nAND timestamp <= \"2026-12-15T12:45:00.123456789Z\"\nAND (\nseverity = WARNING\n)"
     );
     assert_eq!(
-        history_filter(Some("severity = WARNING"), start, Some(end), Some((before, PageDirection::Newer))),
+        newer,
         "timestamp >= \"2026-12-15T12:00:00Z\"\nAND timestamp < \"2026-12-15T13:00:00Z\"\nAND timestamp >= \"2026-12-15T12:45:00.123456789Z\"\nAND (\nseverity = WARNING\n)"
     );
 }
@@ -133,6 +146,32 @@ fn loads_the_nearest_newer_entries_first_and_resumes_within_equal_timestamps() {
     assert_eq!(second.entries[0].cloud_entry.message, "entry 50");
     assert_eq!(second.entries[1].cloud_entry.message, "entry 51");
     assert!(second.newer.is_none());
+}
+
+#[test]
+fn rejects_a_continuation_cursor_above_the_same_timestamp_limit() {
+    let time = "2026-12-15T12:00:00.123456789Z";
+    let boundary = timestamp(time).unwrap();
+    let entries: Vec<_> = (0..=MAX_SAME_TIMESTAMP + RECENT_LIMIT)
+        .map(|id| entry(time, id))
+        .collect();
+
+    for direction in [PageDirection::Older, PageDirection::Newer] {
+        let at_limit = page(
+            entries[..=MAX_SAME_TIMESTAMP].to_vec(),
+            Some((boundary, MAX_SAME_TIMESTAMP - RECENT_LIMIT)),
+            direction,
+        )
+        .unwrap();
+        let cursor = at_limit.older.or(at_limit.newer).unwrap();
+        assert_eq!(cursor.count as usize, MAX_SAME_TIMESTAMP);
+
+        assert!(matches!(
+            page(entries.clone(), Some((boundary, MAX_SAME_TIMESTAMP)), direction),
+            Err(CloudProjectError::Request { message })
+                if message == "Many entries share this timestamp. Narrow the view filter to load more."
+        ));
+    }
 }
 
 #[test]

@@ -69,6 +69,16 @@ pub(crate) struct CloudLogCursor {
     count: u32,
 }
 
+impl CloudLogCursor {
+    fn replay_count(&self) -> Result<usize, &'static str> {
+        let count = self.count as usize;
+        if count > MAX_SAME_TIMESTAMP {
+            return Err("Many entries share this timestamp. Narrow the view filter to load more.");
+        }
+        Ok(count)
+    }
+}
+
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -203,6 +213,9 @@ fn page(
     } else {
         None
     };
+    if let Some(cursor) = &next {
+        cursor.replay_count().map_err(str::to_owned)?;
+    }
     let (older, newer) = match direction {
         PageDirection::Older => {
             entries.reverse();
@@ -239,12 +252,7 @@ pub(crate) fn read(
     let boundary = cursor
         .map(|cursor| {
             let time = timestamp(&cursor.timestamp).ok_or("The history cursor is invalid.")?;
-            if cursor.count as usize > MAX_SAME_TIMESTAMP {
-                return Err(
-                    "Many entries share this timestamp. Narrow the view filter to load more.",
-                );
-            }
-            Ok((time, cursor.count as usize))
+            Ok((time, cursor.replay_count()?))
         })
         .transpose()
         .map_err(str::to_owned)?;
