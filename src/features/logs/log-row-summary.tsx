@@ -130,6 +130,7 @@ export const LogTimestamp = memo(function LogTimestamp({ timestamp, showDate }: 
 
 interface HttpRequestSummaryProps {
   request: CloudHttpRequest
+  message?: string
 }
 
 interface HttpUserAgentProps {
@@ -168,7 +169,7 @@ function HttpUserAgent({ value }: HttpUserAgentProps) {
   )
 }
 
-export function HttpRequestSummary({ request }: HttpRequestSummaryProps) {
+export function HttpRequestSummary({ request, message }: HttpRequestSummaryProps) {
   const { method, status, userAgent, url } = request
 
   return (
@@ -190,7 +191,15 @@ export function HttpRequestSummary({ request }: HttpRequestSummaryProps) {
         </>
       )}
       {userAgent && <HttpUserAgent value={userAgent} />}
-      {url && <LogText text={url} />}
+      {message && <LogText text={message} />}
+      {url && (message
+        ? (
+          <span className='text-muted-foreground [&_.log-link:not(:hover)]:text-inherit'>
+            {' · '}
+            <LogText text={url} />
+          </span>
+        )
+        : <LogText text={url} />)}
     </>
   )
 }

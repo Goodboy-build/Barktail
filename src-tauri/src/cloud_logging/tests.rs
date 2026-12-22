@@ -66,11 +66,35 @@ fn recognizes_structured_stdout_and_http_requests() {
         "httpRequest":{"requestMethod":"GET","status":200,"userAgent":"Probe/1.0","requestUrl":"/health"}}"#;
     let summary = summarize(request).unwrap();
     assert_eq!(summary.message, "GET /health");
+    assert!(summary.has_payload_message.is_none());
     assert_eq!(summary.timestamp.as_deref(), Some("2026-01-01T10:00:01Z"));
     assert_eq!(
         serde_json::to_value(summary.http_request).unwrap(),
         serde_json::json!({ "method": "GET", "status": 200, "userAgent": "Probe/1.0", "url": "/health" })
     );
+}
+
+#[test]
+fn identifies_payload_messages_in_http_log_entries() {
+    let line = r#"{"logName":"projects/demo/logs/stdout","severity":"WARNING",
+        "jsonPayload":{"message":"Request blocked\nRetrying"},
+        "httpRequest":{"requestMethod":"POST","requestUrl":"https://example.test/requests"}}"#;
+    let summary = serde_json::to_value(summarize(line).unwrap()).unwrap();
+
+    assert_eq!(summary["message"], "Request blocked");
+    assert_eq!(summary["hasPayloadMessage"], true);
+    assert_eq!(
+        summary["httpRequest"]["url"],
+        "https://example.test/requests"
+    );
+    assert_eq!(inspect(line).unwrap().message, "Request blocked\nRetrying");
+
+    let blank = r#"{"logName":"projects/demo/logs/stdout","severity":"WARNING",
+        "jsonPayload":{"message":" \t\n"},
+        "httpRequest":{"requestMethod":"POST","requestUrl":"https://example.test/requests"}}"#;
+    let summary = summarize(blank).unwrap();
+    assert_eq!(summary.message, "POST https://example.test/requests");
+    assert!(summary.has_payload_message.is_none());
 }
 
 #[test]

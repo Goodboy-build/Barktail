@@ -56,7 +56,7 @@ pnpm tauri dev
 ## Structured log summaries
 
 - Save selected summary fields separately for each Cloud project’s unfiltered view and each named log view. Keep worktree summary fields per pane. Put field values in badges immediately after the log level, show the field path on hover, and let users remove a field from its badge’s context menu.
-- For HTTP summaries, use timestamp, level, selected field badges, colored method badge, status code, user agent, and URL in that order. Keep the full JSON available for inspection and copying.
+- For HTTP summaries, use timestamp, level, selected field badges, colored method badge, status code, user agent, and URL in that order. When an HTTP entry includes a payload message, put the message before the URL and show the URL in muted text. Keep the full JSON available for inspection and copying.
 - Cap the user-agent preview at 39 characters and show the full value in a tooltip when shortened.
 
 ## Style and tests

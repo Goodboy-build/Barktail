@@ -22,6 +22,9 @@ pub(super) const SEVERITY_LEVELS: [&str; 9] = [
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CloudLogSummary {
     message: String,
+    // Distinguish payload messages from generated request summaries.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_payload_message: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional, type = "CloudLogSeverity"))]
     severity: Option<&'static str>,
@@ -159,27 +162,31 @@ impl CloudLog {
         Some(Self { record, severity })
     }
 
-    fn message(&self) -> Cow<'_, str> {
+    fn message(&self) -> (Cow<'_, str>, bool) {
         let record = &self.record;
         let payload = &record["jsonPayload"];
         let message = text(&record["textPayload"])
             .or_else(|| text(&payload["message"]))
             .or_else(|| text(&record["message"]))
-            .or_else(|| text(&payload["msg"]))
-            .or_else(|| text(&record["protoPayload"]["methodName"]));
+            .or_else(|| text(&payload["msg"]));
         if let Some(message) = message {
-            return Cow::Borrowed(message);
+            return (Cow::Borrowed(message), true);
+        }
+
+        if let Some(method_name) = text(&record["protoPayload"]["methodName"]) {
+            return (Cow::Borrowed(method_name), false);
         }
 
         let request = &record["httpRequest"];
-        match (
+        let fallback = match (
             text(&request["requestMethod"]),
             text(&request["requestUrl"]),
         ) {
             (Some(method), Some(url)) => Cow::Owned(format!("{method} {url}")),
             (Some(part), None) | (None, Some(part)) => Cow::Borrowed(part),
             (None, None) => Cow::Borrowed("Cloud Logging entry"),
-        }
+        };
+        (fallback, false)
     }
 
     fn timestamp(&self) -> Option<&str> {
@@ -193,14 +200,16 @@ impl CloudLog {
     }
 
     fn summary(&self) -> CloudLogSummary {
-        let message = self.message();
+        let (message, has_payload_message) = self.message();
         let preview = message.trim().lines().next().unwrap_or_default();
+        let http_request = CloudHttpRequest::parse(&self.record["httpRequest"]);
         CloudLogSummary {
             message: preview.to_owned(),
+            has_payload_message: (has_payload_message && http_request.is_some()).then_some(true),
             severity: self.severity,
             timestamp: self.timestamp().map(str::to_owned),
             trace: self.trace().map(str::to_owned),
-            http_request: CloudHttpRequest::parse(&self.record["httpRequest"]),
+            http_request,
         }
     }
 }
@@ -212,8 +221,9 @@ pub fn summarize(line: &str) -> Option<CloudLogSummary> {
 pub fn inspect(line: &str) -> Result<CloudLogDetails, String> {
     let entry = CloudLog::parse(line).ok_or("Could not recognize the Cloud Logging entry.")?;
     let record = &entry.record;
+    let (message, _) = entry.message();
     Ok(CloudLogDetails {
-        message: entry.message().into_owned(),
+        message: message.into_owned(),
         timestamp: entry.timestamp().map(str::to_owned),
         log_name: text(&record["logName"]).map(str::to_owned),
         resource: text(&record["resource"]["type"]).map(str::to_owned),

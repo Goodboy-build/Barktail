@@ -86,6 +86,29 @@ test('finds the full HTTP URL and summary values in trace groups', () => {
   }
 })
 
+test('finds the message and HTTP details shown on entries with a payload message', () => {
+  const row: LogEntry = {
+    id: 1,
+    source: 'requests',
+    text: '{"jsonPayload":{"message":"Request blocked"}}',
+    cloudEntry: {
+      message: 'Request blocked',
+      hasPayloadMessage: true,
+      httpRequest: {
+        method: 'POST',
+        status: 403,
+        userAgent: 'BarktailFixture/1.0',
+        url: 'https://example.test/requests'
+      }
+    }
+  }
+
+  const options = { showSource: false }
+  for (const query of ['POST', '403', 'BarktailFixture', 'Request blocked', 'https://example.test/requests']) {
+    expect(createLogRowSearch(createLogSearchPattern(query)!, options)([row])).toEqual([{ row }])
+  }
+})
+
 const trace = 'projects/sample-project/traces/trace-a'
 
 function traceEntry(id: number, message: string, group = trace, source = 'requests'): LogEntry {

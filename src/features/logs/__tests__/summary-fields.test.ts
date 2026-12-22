@@ -124,6 +124,24 @@ test('shows the method badge, status, user agent and URL after the selected valu
   expect(html).not.toContain('POST https://example.test/requests')
 })
 
+test('keeps the HTTP badges and shows the payload message before a muted request link', () => {
+  const url = 'https://example.test/requests'
+  const html = renderLog('{"jsonPayload":{"message":"Request blocked"}}', {
+    message: 'Request blocked',
+    hasPayloadMessage: true,
+    severity: 'WARNING',
+    httpRequest: {
+      method: 'POST',
+      status: 403,
+      userAgent: 'BarktailFixture/1.0',
+      url
+    }
+  }, [], true)
+
+  expect(html).toMatch(/<span class="log-badge [^"]+">POST<\/span> <span class="text-\(--warning\)">403<\/span> <span class="text-muted-foreground">BarktailFixture\/1\.0 <\/span>Request blocked<span class="text-muted-foreground[^"]*"> · <a class="log-link"/)
+  expect(html).toContain('href="' + url + '"')
+})
+
 test('caps the user agent at 39 characters and enables its tooltip only when shortened', () => {
   const prefix = 'notifications-00294-p4z - Auth API SDK'
   const short = renderLog('{}', {

@@ -266,7 +266,12 @@ export const LogRow = memo(function LogRow({ line, index, offset, measure, sourc
                 />
                 {entry.trace && <LogTraceBadge trace={entry.trace} />}
                 {entry.httpRequest
-                  ? <HttpRequestSummary request={entry.httpRequest} />
+                  ? (
+                    <HttpRequestSummary
+                      request={entry.httpRequest}
+                      message={entry.hasPayloadMessage ? entry.message : undefined}
+                    />
+                  )
                   : <LogText text={entry.message} />}
               </>
             )

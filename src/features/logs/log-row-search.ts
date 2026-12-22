@@ -44,14 +44,17 @@ export function createLogRowSearch(pattern: RegExp, { showSource, showDate, summ
 
     const request = summary.httpRequest
     if (request) {
-      const { method, status, userAgent, url } = request
+      const { method, status, userAgent } = request
       yield method
       yield status?.toString()
       yield userAgent && previewHttpUserAgent(userAgent)
-      yield url && plainLogText(url)
-    } else if (summary.message) {
+    }
+
+    if (summary.message && (!request || entry?.hasPayloadMessage)) {
       yield plainLogText(summary.message)
     }
+
+    yield request?.url && plainLogText(request.url)
 
     const timestamp = trace?.firstTimestamp ?? entry?.timestamp
     yield summary.severity

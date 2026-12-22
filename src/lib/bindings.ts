@@ -20,7 +20,7 @@ export type CloudLogSeverity = 'DEFAULT' | 'DEBUG' | 'INFO' | 'NOTICE' | 'WARNIN
 
 export type CloudHttpRequest = { method?: string, status?: number, userAgent?: string, url?: string }
 
-export type CloudLogSummary = { message: string, severity?: CloudLogSeverity, timestamp?: string, trace?: string, httpRequest?: CloudHttpRequest }
+export type CloudLogSummary = { message: string, hasPayloadMessage?: boolean, severity?: CloudLogSeverity, timestamp?: string, trace?: string, httpRequest?: CloudHttpRequest }
 
 export type CloudLogDetail = { message: string, timestamp: string | null, logName: string | null, resource: string | null, trace: string | null, json: CloudLogValue }
 
