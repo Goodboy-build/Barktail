@@ -146,7 +146,7 @@ Click a JSON value and choose **Add field to summary line** to show its value in
 
 Click or right-click a JSON value or summary badge and choose **Show matching entries** or **Hide matching entries**. Barktail compares the exact value at that field path in the current pane, including live entries and pages you load in either direction. A Cloud value filter stays active when you select a different timeline bar or return to live logs. Choose **Clear value filter** above the log output to show all loaded entries again.
 
-HTTP summaries show the timestamp, log level, selected field values, colored method badge, status, user agent, and URL in that order. When a payload message is present, it appears before the URL, which is shown in muted text. User agents are shortened to 39 characters. Hover over a shortened value to see it in full. Expand the entry to see its full JSON.
+HTTP summaries show the timestamp, log level, selected field values, colored method badge, status, user agent, and URL in that order. When a payload message is present, it appears before the URL, which is shown in muted text. Recognized browser user agents show the browser name and reported version, such as **Safari 26.1**. Other user agents show up to 39 characters of the original string. Hover over a browser label or shortened value to see the full user agent. Expand the entry to see its full JSON.
 
 ## Local settings
 

@@ -2,7 +2,8 @@ import type { SummaryFieldPath } from './cloud-logging'
 import type { LogTraceGroup, TraceRow } from './log-trace-groups'
 
 import { previewSummaryFields } from './cloud-logging'
-import { logTimestampDisplay, previewHttpUserAgent } from './log-row-summary'
+import { previewHttpUserAgent } from './http-user-agent'
+import { logTimestampDisplay } from './log-row-summary'
 import { plainLogText } from './log-text'
 import { traceSources, traceSummary, traceSummaryFields } from './log-trace-groups'
 

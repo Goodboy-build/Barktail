@@ -107,7 +107,7 @@ test('shows value-only badges between the log level and the message', () => {
   expect(html).toContain('aria-label="Copy log line"')
 })
 
-test('shows the method badge, status, user agent and URL after the selected values', () => {
+test('shows the method badge, status, browser and URL after the selected values', () => {
   const html = renderLog('{"context":{"remoteIp":"192.0.2.1"},"request":{"attempt":0}}', {
     message: 'POST https://example.test/requests',
     severity: 'ERROR',
@@ -115,12 +115,12 @@ test('shows the method badge, status, user agent and URL after the selected valu
     httpRequest: {
       method: 'POST',
       status: 403,
-      userAgent: 'BarktailFixture/1.0',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.3650.80',
       url: 'https://example.test/requests'
     }
   }, [['context', 'remoteIp'], ['request', 'attempt']])
 
-  expect(html).toMatch(/<\/time> <span class="level-error">ERROR <\/span><button [^>]*title="context.remoteIp"[^>]*>192\.0\.2\.1<\/button> <button [^>]*title="request.attempt"[^>]*>0<\/button> <span class="log-badge [^"]+">POST<\/span> <span class="text-\(--warning\)">403<\/span> <span class="text-muted-foreground">BarktailFixture\/1\.0 <\/span><a class="log-link" href="https:\/\/example\.test\/requests"/)
+  expect(html).toMatch(/<\/time> <span class="level-error">ERROR <\/span><button [^>]*title="context.remoteIp"[^>]*>192\.0\.2\.1<\/button> <button [^>]*title="request.attempt"[^>]*>0<\/button> <span class="log-badge [^"]+">POST<\/span> <span class="text-\(--warning\)">403<\/span> <span [^>]*data-slot="tooltip-trigger"[^>]*>Edge 143\.0\.3650\.80<\/span> <a class="log-link" href="https:\/\/example\.test\/requests"/)
   expect(html).not.toContain('POST https://example.test/requests')
 })
 

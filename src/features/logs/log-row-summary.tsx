@@ -8,11 +8,11 @@ import type { CloudHttpRequest } from '@/lib/bindings'
 import { type DropdownMenuHandle, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, type TooltipHandle, TooltipTrigger } from '@/components/ui/tooltip'
 
+import { previewHttpUserAgent } from './http-user-agent'
 import { LogSearchPattern, LogSearchText } from './log-search-text'
 import { LogText } from './log-text'
 import { parseLogTimestamp } from './log-timestamp'
 
-const USER_AGENT_MAX_LENGTH = 39
 const clockOptions = {
   hour: '2-digit',
   minute: '2-digit',
@@ -135,16 +135,6 @@ interface HttpRequestSummaryProps {
 
 interface HttpUserAgentProps {
   value: string
-}
-
-export function previewHttpUserAgent(value: string) {
-  const prefixLimit = USER_AGENT_MAX_LENGTH * 2
-  const characters = Array.from(value.slice(0, prefixLimit))
-  if (value.length <= prefixLimit && characters.length <= USER_AGENT_MAX_LENGTH) {
-    return value
-  }
-
-  return characters.slice(0, USER_AGENT_MAX_LENGTH - 1).join('') + '…'
 }
 
 function HttpUserAgent({ value }: HttpUserAgentProps) {

@@ -98,14 +98,14 @@ test('finds the message and HTTP details shown on entries with a payload message
       httpRequest: {
         method: 'POST',
         status: 403,
-        userAgent: 'BarktailFixture/1.0',
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Version/26.1.1 Safari/605.1.15',
         url: 'https://example.test/requests'
       }
     }
   }
 
   const getRowText = createLogRowSearchText({ showSource: false })
-  for (const query of ['POST', '403', 'BarktailFixture', 'Request blocked', 'https://example.test/requests']) {
+  for (const query of ['POST', '403', 'Safari 26.1.1', 'Request blocked', 'https://example.test/requests']) {
     expect(createLogRowSearch(createLogSearchPattern(query)!, getRowText)([row])).toEqual([{ row }])
   }
 })
