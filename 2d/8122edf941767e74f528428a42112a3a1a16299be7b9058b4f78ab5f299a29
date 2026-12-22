@@ -1,0 +1,28 @@
+docs/usage.md
+  s_94c9a777828c57::t_c5c3af59b56d4b 69
+AGENTS.md
+  s_94c9a777828c57::t_c5c3af59b56d4b 51
+src/features/projects/__tests__/cloud-project-dialog.test.ts
+  s_94c9a777828c57::t_30172c016bc22a 23-28,30-32,36-38,41-43
+  s_94c9a777828c57::t_565858b5e72f9c 29,44
+src/barktail-app.tsx
+  s_94c9a777828c57::t_75b66efebef9b6 6,97,109
+src/features/projects/cloud-project-dialog.tsx
+  s_94c9a777828c57::t_4e8492d635e55a 3,17,20,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d8122edf941767e74f528428a42112a3a1a16299be7b9058b4f78ab5f299a29",
+  "prompts": {},
+  "sessions": {
+    "s_94c9a777828c57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c86-e301-7b70-af65-d11a74cdb34a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
