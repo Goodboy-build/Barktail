@@ -1,0 +1,37 @@
+DEVELOPMENT.md
+  s_0e5641ca014ad2::t_291f00c5b05b33 26,115-116
+docs/roadmap.md
+  s_0e5641ca014ad2::t_291f00c5b05b33 11-15,22
+README.md
+  s_0e5641ca014ad2::t_291f00c5b05b33 37,39,45-47,51,55
+docs/usage/settings.md
+  s_0e5641ca014ad2::t_5f7040334de13b 1-47
+docs/usage/log-panes.md
+  s_0e5641ca014ad2::t_67105afc093834 1-56
+docs/usage/worktrees.md
+  s_0e5641ca014ad2::t_217052e39c1a4c 1-62
+docs/usage/ssh.md
+  s_0e5641ca014ad2::t_217052e39c1a4c 1-42
+docs/usage/structured-logs.md
+  s_0e5641ca014ad2::t_5f7040334de13b 1-45
+docs/usage/google-cloud.md
+  s_0e5641ca014ad2::t_67105afc093834 1-75
+docs/usage.md
+  s_0e5641ca014ad2::t_217052e39c1a4c 3,5,7,9,11-13,15,17,19-23,25,27-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "850763114917d05057f06c7ebaef90ac5ede72013903d6b80d45875719cbfeff",
+  "prompts": {},
+  "sessions": {
+    "s_0e5641ca014ad2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a87e-9765-74f0-adb9-2caacbcd5866",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
