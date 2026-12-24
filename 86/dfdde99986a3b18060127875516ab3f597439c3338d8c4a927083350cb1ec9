@@ -1,0 +1,98 @@
+src-tauri/src/settings/cloud_projects.rs
+  s_0e5641ca014ad2::t_316ddf43e7a0ec 10,14-15,111-115,117,120,122-125,127-148
+src-tauri/src/cloud_logging/projects/cache.rs
+  s_0e5641ca014ad2::t_5feb9b63f5e301 50
+src/features/sidebar/__tests__/cloud-projects-section.test.ts
+  s_0e5641ca014ad2::t_abfec040f48558 9,13,31,57-60
+  s_0e5641ca014ad2::t_b89c985c599ac7 61,63-71
+  s_0e5641ca014ad2::t_a6f5e7bf46d006 62
+src-tauri/src/cloud_logging/projects/tests.rs
+  s_0e5641ca014ad2::t_6b6616f1b4b603 24-31,33,180-188,190-193,195-205,213-220
+  s_0e5641ca014ad2::t_b89c985c599ac7 95-98,102-112
+  s_0e5641ca014ad2::t_845ebcd772b744 99-101
+  s_0e5641ca014ad2::t_33ad4172eeaac3 18-23,54,66,68-70,80,94,115-116,138-142,147-150,152-155,163-179,189,194,206-212,221-223,228
+src-tauri/src/cloud_logging/projects/stream.rs
+  s_0e5641ca014ad2::t_ecd43a94df693f 89-98
+  s_0e5641ca014ad2::t_6b6616f1b4b603 2-3
+src-tauri/src/cloud_logging/projects/cache/tests.rs
+  s_0e5641ca014ad2::t_de1950a4c55628 2
+  s_0e5641ca014ad2::t_6895edd3bd7922 39,112,146,171,217,253,302
+  s_0e5641ca014ad2::t_6b6616f1b4b603 78-80,85-87,94-96
+  s_0e5641ca014ad2::t_2bf89ae6451944 70-77,81-84,88-93,97-106
+  s_0e5641ca014ad2::t_a513e616342edd 69
+src-tauri/src/cloud_logging/projects/api.rs
+  s_0e5641ca014ad2::t_f8e822c35484e4 47
+  s_0e5641ca014ad2::t_6b6616f1b4b603 2
+  s_0e5641ca014ad2::t_ecd43a94df693f 48-49
+src/features/projects/cloud-project-dialog.tsx
+  s_0e5641ca014ad2::t_8ef836cd90d6a7 37
+  s_0e5641ca014ad2::t_6c7697a1225b52 10,13-16,22,28-32,39-40,49-60,62-66,84,93-95,97,101-110,112,116-157,162
+  s_0e5641ca014ad2::t_f5ae308cf0790b 33-36,61,158-159
+  s_0e5641ca014ad2::t_47de38bc6b2871 38
+  s_0e5641ca014ad2::t_cc224fd397cf6b 160-161
+src-tauri/src/main.rs
+  s_0e5641ca014ad2::t_f8e822c35484e4 97
+src/features/projects/cloud-projects.ts
+  s_0e5641ca014ad2::t_e5c4f8f605a42f 218-219,333,363,375-383,387,559,561-565,594
+  s_0e5641ca014ad2::t_2f457aadda7b16 299-306,308-321,325,327-329,332,336-339,347,385
+  s_0e5641ca014ad2::t_84c537469ad0e1 322-324,330,341-342,344-346,348-353,358-362,364-373,384,388,555-558,578,889,1181
+  s_0e5641ca014ad2::t_a422308d406c90 356-357
+  s_0e5641ca014ad2::t_6d9ea70da15652 374
+  s_0e5641ca014ad2::t_679383a04e78c9 386
+  s_0e5641ca014ad2::t_89d810418a9b9c 560
+src-tauri/src/cloud_logging/projects/timeline.rs
+  s_0e5641ca014ad2::t_f8e822c35484e4 167
+src-tauri/src/commands.rs
+  s_0e5641ca014ad2::t_f8e822c35484e4 92,94-108,111,210-211
+src/features/sidebar/cloud-projects-section.tsx
+  s_0e5641ca014ad2::t_6c7697a1225b52 22,25,60,67,76,85-90,106
+  s_0e5641ca014ad2::t_5660e15e5f5698 45,48,78,93
+src/barktail-app.tsx
+  s_0e5641ca014ad2::t_6c7697a1225b52 4,97-98,100-101,108-112,255-259
+src/features/projects/__tests__/cloud-project-dialog.test.ts
+  s_0e5641ca014ad2::t_abfec040f48558 5,9,11,19-40,42-46,51,56-65
+src-tauri/src/cloud_logging/projects.rs
+  s_0e5641ca014ad2::t_5660e15e5f5698 303-310
+  s_0e5641ca014ad2::t_6b6616f1b4b603 167-176
+  s_0e5641ca014ad2::t_ed26051fb7c06d 2,32,82,101,116-123,144-165,177-179,182,272,278-279,285,300,302,311,442,459,461,475
+  s_0e5641ca014ad2::t_ecd43a94df693f 108-115,183,257
+  s_0e5641ca014ad2::t_845ebcd772b744 184-191
+src-tauri/src/cloud_logging/projects/history.rs
+  s_0e5641ca014ad2::t_f8e822c35484e4 2
+  s_0e5641ca014ad2::t_ecd43a94df693f 276-284
+src/features/projects/__tests__/cloud-projects.test.ts
+  s_0e5641ca014ad2::t_6258ec04cc38b1 1270-1290
+  s_0e5641ca014ad2::t_95effbf20df056 1374-1397
+  s_0e5641ca014ad2::t_abfec040f48558 1247-1269,1291-1373,1398-1423
+src-tauri/src/cloud_logging/projects/timeline/cache.rs
+  s_0e5641ca014ad2::t_6b6616f1b4b603 17-21
+  s_0e5641ca014ad2::t_f8e822c35484e4 2
+src-tauri/src/cloud_logging/projects/timeline/tests.rs
+  s_0e5641ca014ad2::t_2bf89ae6451944 149-153,157-164,168-171,175-179
+  s_0e5641ca014ad2::t_6895edd3bd7922 111,185,215
+  s_0e5641ca014ad2::t_6b6616f1b4b603 154-156,165-167,172-174
+  s_0e5641ca014ad2::t_1759525e81eec2 148
+src-tauri/src/settings/cloud_projects/tests.rs
+  s_0e5641ca014ad2::t_6895edd3bd7922 22-23,30,121,149,195,277
+  s_0e5641ca014ad2::t_6b6616f1b4b603 102-104
+  s_0e5641ca014ad2::t_2bf89ae6451944 80-101,105-113
+  s_0e5641ca014ad2::t_bc988dea0b08e9 79
+src/lib/bindings.ts
+  s_0e5641ca014ad2::t_27f49d1e7ab4ee 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "86dfdde99986a3b18060127875516ab3f597439c3338d8c4a927083350cb1ec9",
+  "prompts": {},
+  "sessions": {
+    "s_0e5641ca014ad2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a87e-9765-74f0-adb9-2caacbcd5866",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
