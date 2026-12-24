@@ -1,6 +1,6 @@
 use super::{
-    cache, failure, gcloud_command, logging_cli, project_log, CloudLog, CloudLogTarget,
-    CloudProjectError, CloudProjectLog, AUTH_REQUIRED, MAX_CHECK_OUTPUT, MAX_LOG_OUTPUT,
+    cache, failure, gcloud_command, project_log, CloudLog, CloudLogTarget, CloudProjectError,
+    CloudProjectLog, AUTH_REQUIRED, MAX_CHECK_OUTPUT, MAX_LOG_OUTPUT,
 };
 use crate::settings::SettingsStore;
 use barktail_reader::command::{stream_command, CommandOutput};
@@ -86,18 +86,16 @@ impl CloudTails {
 }
 
 fn tail_command(target: &CloudLogTarget) -> Result<Command, CloudProjectError> {
-    gcloud_command(|exe| {
-        let mut command = logging_cli(exe);
-        command
-            .args(["beta", "logging", "tail", "--quiet", "--format=json"])
-            .arg(format!("--project={}", target.project_id))
-            .env("CLOUDSDK_PYTHON_SITEPACKAGES", "1")
-            .env("PYTHONUNBUFFERED", "1");
-        if let Some(filter) = &target.filter {
-            command.arg("--").arg(filter);
-        }
-        command
-    })
+    let mut command = gcloud_command(target.account.as_deref())?;
+    command
+        .args(["beta", "logging", "tail", "--quiet", "--format=json"])
+        .arg(format!("--project={}", target.project_id))
+        .env("CLOUDSDK_PYTHON_SITEPACKAGES", "1")
+        .env("PYTHONUNBUFFERED", "1");
+    if let Some(filter) = &target.filter {
+        command.arg("--").arg(filter);
+    }
+    Ok(command)
 }
 
 #[derive(Default)]

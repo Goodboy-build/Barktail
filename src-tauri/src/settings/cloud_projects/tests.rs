@@ -19,15 +19,15 @@ fn saves_named_cloud_filters_alongside_existing_git_settings() {
     assert!(store.workspace().unwrap().cloud_projects.is_empty());
 
     let filter = "-- production\nseverity >= ERROR\nlabels.env = \"production\"\n";
-    store.add_cloud_project("sample-project").unwrap();
-    store.add_cloud_project("other-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
+    store.add_cloud_project("other-project", None).unwrap();
     store
         .save_cloud_log_view("sample-project", None, "  Errors  ", filter.into())
         .unwrap();
     store
         .save_cloud_log_view("other-project", None, "Errors", "severity = ALERT".into())
         .unwrap();
-    store.add_cloud_project("sample-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
 
     let reopened = SettingsStore::new(fixture.path().to_owned());
     let workspace = reopened.workspace().unwrap();
@@ -77,13 +77,48 @@ fn saves_named_cloud_filters_alongside_existing_git_settings() {
 }
 
 #[test]
+fn restores_a_legacy_project_then_saves_its_account_without_changing_view_settings() {
+    let fixture = tempdir().unwrap();
+    std::fs::write(
+        fixture.path().join("config.json"),
+        r#"{
+          "cloud_projects": [{
+            "projectId": "sample-project",
+            "range": "month",
+            "views": [{
+              "name": "Errors",
+              "filter": "severity >= ERROR",
+              "showTimeline": true,
+              "groupByTrace": true
+            }]
+          }]
+        }"#,
+    )
+    .unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    let project = "sample-project";
+    assert!(store.cloud_project(project).unwrap().account.is_none());
+
+    store
+        .set_cloud_project_account(project, Some("fixture@example.com".into()))
+        .unwrap();
+    let reopened = SettingsStore::new(fixture.path().to_owned());
+    let saved = reopened.cloud_project(project).unwrap();
+    assert_eq!(saved.account.as_deref(), Some("fixture@example.com"));
+    assert_eq!(saved.preferences.range, Some(CloudLogRange::Month));
+    assert_eq!(saved.filter("Errors").unwrap(), "severity >= ERROR");
+    assert_eq!(saved.views[0].preferences.show_timeline, Some(true));
+    assert_eq!(saved.views[0].group_by_trace, Some(true));
+}
+
+#[test]
 fn refuses_to_save_incomplete_or_stale_log_views() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     assert!(store
         .save_cloud_log_view("sample-project", None, "View", "true".into(),)
         .is_err());
-    store.add_cloud_project("sample-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
     for (name, filter) in [
         ("", "true"),
         ("New\nline", "true"),
@@ -111,7 +146,7 @@ fn persists_summary_fields_per_cloud_view_and_keeps_them_when_a_view_is_renamed(
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     store
         .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
         .unwrap();
@@ -157,7 +192,7 @@ fn editing_a_view_preserves_its_saved_toolbar_preferences() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     store
         .save_cloud_log_view(project, None, "Security", "severity >= WARNING".into())
         .unwrap();
@@ -239,7 +274,7 @@ fn restores_cloud_panes_and_updates_their_sources_when_views_change() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     store
         .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
         .unwrap();

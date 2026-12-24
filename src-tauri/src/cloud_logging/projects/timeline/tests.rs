@@ -108,7 +108,7 @@ fn caches_timeline_counts_by_query_and_range_and_removes_them_with_the_project()
     let fixture = tempfile::tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     store
         .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
         .unwrap();
@@ -146,11 +146,43 @@ fn caches_timeline_counts_by_query_and_range_and_removes_them_with_the_project()
 }
 
 #[test]
+fn keeps_cached_timeline_counts_for_the_account_that_loaded_them() {
+    let fixture = tempfile::tempdir().unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    let project = "sample-project";
+    let first_account = Some("first@example.com".into());
+    store
+        .add_cloud_project(project, first_account.clone())
+        .unwrap();
+    let first = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
+    let timeline = CloudLogTimeline {
+        interval: interval(),
+        timestamps: vec![interval().start],
+        sample_rate: 1.0,
+    };
+    cache::remember(&store, &first, CloudLogRange::Week, &timeline);
+
+    store
+        .set_cloud_project_account(project, Some("second@example.com".into()))
+        .unwrap();
+    let second = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
+    assert!(cached(&store, &second, CloudLogRange::Week).is_none());
+    cache::remember(&store, &first, CloudLogRange::Day, &timeline);
+
+    store
+        .set_cloud_project_account(project, first_account)
+        .unwrap();
+    let restored = cached(&store, &first, CloudLogRange::Week).unwrap();
+    assert_eq!(restored.timestamps, timeline.timestamps);
+    assert!(cached(&store, &first, CloudLogRange::Day).is_none());
+}
+
+#[test]
 fn cache_trimming_only_removes_timeline_files() {
     let fixture = tempfile::tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     let target = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
     let directory = store.cloud_timeline_cache();
     fs::create_dir(&directory).unwrap();
@@ -180,7 +212,7 @@ fn cached_insert_id_samples_require_an_exact_scan() {
     let fixture = tempfile::tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     store
         .save_cloud_log_view(project, None, "Sampled", "sample(insertId, 0.1)".into())
         .unwrap();

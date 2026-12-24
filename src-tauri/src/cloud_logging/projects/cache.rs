@@ -1,5 +1,4 @@
 use super::{
-    digest_hex,
     history::{timestamp, PageBoundary},
     parse_log, timeline, CloudLogTarget, CloudProjectLog, RECENT_LIMIT,
 };
@@ -48,7 +47,7 @@ pub(crate) struct CachedCloudLogPage {
 }
 
 fn query_key(target: &CloudLogTarget) -> String {
-    digest_hex(target.filter.as_deref().unwrap_or_default())
+    target.cache_key(target.filter.as_deref().unwrap_or_default())
 }
 
 fn open(directory: &Path) -> CacheResult<Connection> {

@@ -1,5 +1,5 @@
 use super::{CloudLogRange, CloudLogTarget, CloudLogTimeline, SettingsStore};
-use crate::cloud_logging::projects::{digest_hex, json_cache_key, purge_project_json_cache};
+use crate::cloud_logging::projects::{json_cache_key, purge_project_json_cache};
 use std::{
     fs::{self, DirBuilder, File, OpenOptions},
     io::{self, Read},
@@ -14,7 +14,11 @@ const MAX_TOTAL_BYTES: u64 = 8 * 1024 * 1024;
 fn path(directory: &Path, target: &CloudLogTarget, range: CloudLogRange) -> PathBuf {
     let query = target.filter.as_deref().unwrap_or_default();
     let key = format!("{}\n{query}", range.duration().whole_days());
-    directory.join(format!("{}-{}.json", target.project_id, digest_hex(&key)))
+    directory.join(format!(
+        "{}-{}.json",
+        target.project_id,
+        target.cache_key(&key)
+    ))
 }
 
 fn lock(directory: &Path) -> io::Result<File> {

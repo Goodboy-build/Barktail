@@ -1244,6 +1244,183 @@ test('deduplicates an existing project and discards a late read after removal', 
   expect(cloud.getSnapshot().selections.first).toBeUndefined()
 })
 
+test('adds a Cloud project with the account verified by the native command', async () => {
+  const cloud = createCloudWorkspace()
+  const account = 'logs@example.com'
+  const project = {
+    ...saved,
+    account
+  }
+
+  invoke.mockResolvedValueOnce(project)
+
+  await cloud.connect(projectId, account)
+
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('add_cloud_project', {
+    projectId,
+    account
+  })
+
+  expect(cloud.getSnapshot().projects).toEqual([{
+    ...project,
+    connection: { kind: 'connected' }
+  }])
+})
+
+test('reports failed access for a duplicate project only when it uses its saved account', async () => {
+  const cloud = createCloudWorkspace()
+  const account = 'original@example.com'
+  cloud.restore([{
+    ...saved,
+    account
+  }])
+
+  await cloud.checkConnections()
+  invoke.mockRejectedValueOnce(authFailure)
+  await expect(cloud.connect(projectId, 'denied@example.com')).rejects.toThrow(authFailure.message)
+  expect(cloud.getSnapshot().projects[0].connection.kind).toBe('connected')
+
+  invoke.mockRejectedValueOnce(authFailure)
+  await expect(cloud.connect(projectId, account)).rejects.toThrow(authFailure.message)
+  expect(cloud.getSnapshot().projects[0].connection).toEqual({
+    kind: 'offline',
+    message: authFailure.message
+  })
+})
+
+test('restarts each affected pane after an account edit and discards its pending results', async () => {
+  const cloud = createCloudWorkspace()
+  const account = 'replacement@example.com'
+  const other = {
+    projectId: 'other-project',
+    account: 'other@example.com',
+    views: []
+  }
+
+  const recent = timestampedLog('previous-account', '2026-12-21T12:00:00Z')
+  cloud.restore([{
+    ...saved,
+    account: 'original@example.com'
+  }, other])
+
+  invoke.mockResolvedValueOnce({
+    entries: [recent],
+    older: {
+      timestamp: recent.cloudEntry.timestamp,
+      count: 1
+    }
+  })
+
+  cloud.select(firstPane, projectId, null, 'day')
+  cloud.select('view', projectId, errors.name, 'week')
+  cloud.select('other', other.projectId, null, 'day')
+  const panes = () => cloud.getSnapshot().selections
+  await vi.waitFor(() => {
+    expect(Object.values(panes()).map((pane) => pane?.mode)).toEqual(['tail', 'tail', 'tail'])
+  })
+
+  const previous = panes()
+
+  const health = deferred<void>()
+  const page = deferred<CloudLogPage>()
+  const chart = deferred<CloudLogTimeline>()
+  invoke.mockReturnValueOnce(health.promise)
+  const checking = cloud.checkConnections()
+  invoke.mockReturnValueOnce(page.promise)
+  const loading = cloud.loadOlder(firstPane)
+  invoke.mockReturnValueOnce(chart.promise).mockResolvedValueOnce(null)
+  cloud.setTimeline('view', true)
+
+  invoke.mockResolvedValueOnce(account)
+  await cloud.setAccount(projectId, account)
+  await vi.waitFor(() => {
+    expect(panes().first?.mode).toBe('tail')
+    expect(panes().view?.mode).toBe('tail')
+  })
+
+  expect(panes().first?.id).not.toBe(previous.first?.id)
+  expect(panes().view?.id).not.toBe(previous.view?.id)
+  expect(panes().view).toMatchObject({
+    viewName: errors.name,
+    range: 'week'
+  })
+
+  expect(panes().other).toBe(previous.other)
+
+  cloud.tailUpdate(firstPane, previous.first!.id, {
+    kind: 'entries',
+    entries: [entry]
+  })
+
+  page.resolve({
+    ...emptyPage,
+    entries: [entry]
+  })
+
+  chart.resolve(counts)
+  health.reject(authFailure)
+  await Promise.all([loading, chart.promise, checking])
+
+  expect(panes().first?.snapshot?.entries).toEqual([])
+  expect(panes().first?.history).toBeUndefined()
+  expect(panes().view?.timeline).toBeUndefined()
+  expect(cloud.getSnapshot().projects[0]).toMatchObject({
+    account,
+    views: saved.views,
+    connection: { kind: 'connected' }
+  })
+})
+
+test.each([
+  ['configured account', 'original@example.com'],
+  ['active account', undefined]
+] as const)('reports a failed recheck of the same %s without replacing its pane', async (_, account) => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([{
+    ...saved,
+    account
+  }])
+
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.mode).toBe('tail'))
+  const pane = cloud.getSnapshot().selections.first
+
+  invoke.mockRejectedValueOnce(authFailure)
+  await expect(cloud.setAccount(projectId, account)).rejects.toThrow(authFailure.message)
+  expect(cloud.getSnapshot().projects[0].connection).toEqual({
+    kind: 'offline',
+    message: authFailure.message
+  })
+
+  expect(cloud.getSnapshot().selections.first).toBe(pane)
+})
+
+test('retains the working account on a failed edit and can clear it after a successful check', async () => {
+  const cloud = createCloudWorkspace()
+  cloud.restore([{
+    ...saved,
+    account: 'original@example.com'
+  }])
+
+  cloud.select(firstPane, projectId, errors.name, 'week')
+  await vi.waitFor(() => expect(cloud.getSnapshot().selections.first?.mode).toBe('tail'))
+  const previous = cloud.getSnapshot()
+
+  invoke.mockRejectedValueOnce(authFailure)
+  await expect(cloud.setAccount(projectId, 'denied@example.com')).rejects.toThrow(authFailure.message)
+  expect(cloud.getSnapshot()).toBe(previous)
+
+  invoke.mockResolvedValueOnce(null)
+  await cloud.setAccount(projectId)
+  expect(invoke).toHaveBeenCalledWith('set_cloud_project_account', {
+    projectId,
+    account: undefined
+  })
+
+  expect(cloud.getSnapshot().projects[0].account).toBeUndefined()
+  expect(cloud.getSnapshot().selections.first?.id).not.toBe(previous.selections.first?.id)
+})
+
 test('opens cached Cloud logs even before the network responds and keeps them after a failure', async () => {
   const cloud = createCloudWorkspace()
   cloud.restore([saved])

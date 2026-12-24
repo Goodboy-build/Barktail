@@ -1,5 +1,5 @@
 use super::{text, CloudLog, CloudLogSummary};
-use crate::settings::SettingsStore;
+use crate::settings::{cloud_projects::CloudProject, SettingsStore};
 use barktail_reader::command::run_with_timeout;
 use history::PageDirection;
 use serde::Serialize;
@@ -29,7 +29,7 @@ const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 const CLI_MISSING: &str = "Barktail could not find gcloud. Install the Google Cloud CLI, or launch Barktail from a Terminal where `gcloud version` works.";
 const AUTH_REQUIRED: &str =
-    "Sign in to the Google Cloud CLI in Terminal with `gcloud auth login`, then retry.";
+    "Sign in to the project's Google Cloud CLI account in Terminal with `gcloud auth login`, then retry.";
 const INVALID_RESPONSE: &str =
     "The Google Cloud CLI returned an unreadable log response. Update the CLI and try again.";
 const CLI_DIRECTORIES: &[&str] = &[
@@ -79,6 +79,7 @@ pub(crate) struct CloudProjectLog {
 
 pub(crate) struct CloudLogTarget {
     project_id: String,
+    account: Option<String>,
     view_name: Option<String>,
     filter: Option<String>,
 }
@@ -97,19 +98,29 @@ impl CloudLogTarget {
             .transpose()?;
         Ok(Self {
             project_id,
+            account: project.account,
             view_name,
             filter,
         })
     }
 
     fn is_saved(&self, settings: &SettingsStore) -> bool {
-        settings
-            .cloud_project(&self.project_id)
-            .is_ok_and(|project| {
-                self.view_name
-                    .as_deref()
-                    .is_none_or(|name| project.filter(name).ok() == self.filter.as_deref())
-            })
+        let Ok(project) = settings.cloud_project(&self.project_id) else {
+            return false;
+        };
+        project.account == self.account
+            && self
+                .view_name
+                .as_deref()
+                .is_none_or(|name| project.filter(name).ok() == self.filter.as_deref())
+    }
+
+    fn cache_key(&self, query: &str) -> String {
+        match &self.account {
+            Some(account) => digest_hex(&format!("{account}\0{query}")),
+            // Keep the existing cache for projects that use the active CLI account.
+            None => digest_hex(query),
+        }
     }
 }
 
@@ -130,18 +141,54 @@ pub fn validate_project_id(project_id: &str) -> Result<(), CloudProjectError> {
 pub fn connect(
     settings: &SettingsStore,
     project_id: &str,
-    check: impl FnOnce(&str) -> Result<(), CloudProjectError>,
-) -> Result<(), CloudProjectError> {
-    validate_project_id(project_id)?;
-    check(project_id)?;
-    settings.add_cloud_project(project_id)?;
-    Ok(())
+    account: Option<String>,
+    check: impl FnOnce(&str, Option<&str>) -> Result<(), CloudProjectError>,
+) -> Result<CloudProject, CloudProjectError> {
+    let account = checked_account(project_id, account, check)?;
+    Ok(settings.add_cloud_project(project_id, account)?)
 }
 
-pub fn check_access(project_id: &str) -> Result<(), CloudProjectError> {
-    let command = gcloud_command(|exe| {
-        logging_command(exe, project_id, None, 1, "none", PageDirection::Older)
-    })?;
+pub fn change_account(
+    settings: &SettingsStore,
+    project_id: &str,
+    account: Option<String>,
+    check: impl FnOnce(&str, Option<&str>) -> Result<(), CloudProjectError>,
+) -> Result<Option<String>, CloudProjectError> {
+    let account = checked_account(project_id, account, check)?;
+    Ok(settings.set_cloud_project_account(project_id, account)?)
+}
+
+fn checked_account(
+    project_id: &str,
+    account: Option<String>,
+    check: impl FnOnce(&str, Option<&str>) -> Result<(), CloudProjectError>,
+) -> Result<Option<String>, CloudProjectError> {
+    validate_project_id(project_id)?;
+    let account = account
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    if account
+        .as_deref()
+        .is_some_and(|value| value.chars().any(char::is_control))
+    {
+        return Err("Enter the account shown by gcloud auth list."
+            .to_owned()
+            .into());
+    }
+    check(project_id, account.as_deref())?;
+    Ok(account)
+}
+
+pub fn check_access(project_id: &str, account: Option<&str>) -> Result<(), CloudProjectError> {
+    let mut command = gcloud_command(account)?;
+    configure_read(
+        &mut command,
+        project_id,
+        None,
+        1,
+        "none",
+        PageDirection::Older,
+    );
     read_output(command, false, CHECK_TIMEOUT, MAX_CHECK_OUTPUT)?;
     Ok(())
 }
@@ -207,7 +254,7 @@ fn shell_directories() -> &'static [PathBuf] {
     &[]
 }
 
-fn gcloud_command(build: impl FnOnce(&Path) -> Command) -> Result<Command, CloudProjectError> {
+fn gcloud_command(account: Option<&str>) -> Result<Command, CloudProjectError> {
     let mut directories = cli_directories(
         env::var_os("PATH").as_deref(),
         env::var_os("HOME").as_deref().map(Path::new),
@@ -222,25 +269,24 @@ fn gcloud_command(build: impl FnOnce(&Path) -> Command) -> Result<Command, Cloud
         .ok_or_else(|| CloudProjectError::connection(CLI_MISSING))?;
     let path = env::join_paths(directories)
         .map_err(|_| CloudProjectError::connection("Barktail could not configure PATH for gcloud. Check your Google Cloud CLI installation."))?;
-    let mut command = build(&executable);
+    let mut command = logging_cli(&executable, account);
     // The launcher needs Python even when Finder supplied only the system PATH.
     command.env("PATH", path);
     Ok(command)
 }
 
-fn logging_command(
-    executable: &Path,
+fn configure_read(
+    command: &mut Command,
     project_id: &str,
     filter: Option<&str>,
     limit: usize,
     format: &str,
     direction: PageDirection,
-) -> Command {
+) {
     let order = match direction {
         PageDirection::Older => "--order=desc",
         PageDirection::Newer => "--order=asc",
     };
-    let mut command = logging_cli(executable);
     command
         .args(["logging", "read", "--quiet", order])
         .arg(format!("--project={project_id}"))
@@ -249,11 +295,20 @@ fn logging_command(
     if let Some(filter) = filter {
         command.arg("--").arg(filter);
     }
-    command
 }
 
-fn logging_cli(executable: &Path) -> Command {
+fn logging_cli(executable: &Path, account: Option<&str>) -> Command {
     let mut command = Command::new(executable);
+    if let Some(account) = account {
+        // These overrides take precedence over --account. Empty environment
+        // properties also mask values in the active gcloud configuration.
+        command
+            .arg(format!("--account={account}"))
+            .env_remove("CLOUDSDK_AUTH_ACCESS_TOKEN")
+            .env("CLOUDSDK_AUTH_ACCESS_TOKEN_FILE", "")
+            .env("CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE", "")
+            .env("CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT", "");
+    }
     command
         .env("CLOUDSDK_CORE_DISABLE_PROMPTS", "true")
         .env("CLOUDSDK_CORE_USER_OUTPUT_ENABLED", "true")
@@ -384,6 +439,7 @@ fn failure(stderr: &[u8], filtered: bool) -> CloudProjectError {
         "unable to load credentials",
         "could not refresh credentials",
         "invalid authentication credentials",
+        "does not have any valid credentials",
     ]) {
         AUTH_REQUIRED
     } else if contains(&[
@@ -400,9 +456,9 @@ fn failure(stderr: &[u8], filtered: bool) -> CloudProjectError {
         "logging.logentries.list",
         "access denied",
     ]) {
-        "The active Google Cloud account cannot read logs for this project. Check the project ID and ask an administrator for Logs Viewer access (roles/logging.viewer)."
+        "This project's Google Cloud CLI account cannot read its logs. Check the project ID and ask an administrator for Logs Viewer access (roles/logging.viewer)."
     } else if contains(&["not_found", "was not found", "project does not exist"]) {
-        "Google Cloud could not find this project. Verify the project ID and the active account."
+        "Google Cloud could not find this project. Verify the project ID and the project's account."
     } else if contains(&[
         "cloudsdk_python",
         "gcloud failed to load",
@@ -416,7 +472,7 @@ fn failure(stderr: &[u8], filtered: bool) -> CloudProjectError {
             message: "Cloud Logging could not parse this filter. Open Edit view and check the query syntax.".into(),
         };
     } else {
-        "The Google Cloud CLI could not read logs. Check your network connection, active gcloud account and project access, then retry."
+        "The Google Cloud CLI could not read logs. Check your network connection, the project's Google Cloud CLI account, and its access, then retry."
     };
     CloudProjectError::connection(message)
 }
