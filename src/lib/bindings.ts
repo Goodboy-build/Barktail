@@ -50,7 +50,7 @@ export type CloudSourcePreferences = { range?: CloudLogRange, viewer?: CloudView
 
 export type CloudLogView = { name: string, filter: string, summaryFields?: Array<Array<CloudLogPathSegment>>, groupByTrace?: boolean, range?: CloudLogRange, viewer?: CloudViewerPreferences, showTimeline?: boolean }
 
-export type CloudProject = { projectId: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, range?: CloudLogRange, viewer?: CloudViewerPreferences, showTimeline?: boolean }
+export type CloudProject = { projectId: string, account?: string, views: Array<CloudLogView>, summaryFields?: Array<Array<CloudLogPathSegment>>, range?: CloudLogRange, viewer?: CloudViewerPreferences, showTimeline?: boolean }
 
 export type LogPosition = { file: string, start: number, end: number, check: number }
 

@@ -1,5 +1,5 @@
 use super::{
-    cache, gcloud_command, logging_command, parse_logs, read_output, CloudLogTarget,
+    cache, configure_read, gcloud_command, parse_logs, read_output, CloudLogTarget,
     CloudProjectError, CloudProjectLog, MAX_LOG_OUTPUT, READ_TIMEOUT, RECENT_LIMIT,
 };
 use crate::settings::SettingsStore;
@@ -273,16 +273,15 @@ pub(crate) fn read(
         until,
         boundary.map(|(time, _)| (time, direction)),
     );
-    let command = gcloud_command(|exe| {
-        logging_command(
-            exe,
-            &target.project_id,
-            Some(&filter),
-            limit,
-            "json",
-            direction,
-        )
-    })?;
+    let mut command = gcloud_command(target.account.as_deref())?;
+    configure_read(
+        &mut command,
+        &target.project_id,
+        Some(&filter),
+        limit,
+        "json",
+        direction,
+    );
     let stdout = read_output(
         command,
         target.filter.is_some(),

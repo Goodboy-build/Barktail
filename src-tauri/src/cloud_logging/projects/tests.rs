@@ -15,21 +15,22 @@ fn fake_gcloud(folder: &Path, script: &str) -> PathBuf {
     path
 }
 
-fn read_fixture(cli: &Path, project_id: &str) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+fn read_fixture(
+    cli: &Path,
+    project_id: &str,
+    account: Option<&str>,
+) -> Result<Vec<CloudProjectLog>, CloudProjectError> {
+    let mut command = logging_cli(cli, account);
+    configure_read(
+        &mut command,
+        project_id,
+        None,
+        RECENT_LIMIT,
+        "json",
+        PageDirection::Older,
+    );
     parse_logs(
-        &read_output(
-            logging_command(
-                cli,
-                project_id,
-                None,
-                RECENT_LIMIT,
-                "json",
-                PageDirection::Older,
-            ),
-            false,
-            Duration::from_secs(2),
-            MAX_LOG_OUTPUT,
-        )?,
+        &read_output(command, false, Duration::from_secs(2), MAX_LOG_OUTPUT)?,
         RECENT_LIMIT,
     )
 }
@@ -50,7 +51,7 @@ fn validates_project_ids_before_running_the_cli() {
         "ábcdef",
         &"a".repeat(31),
     ] {
-        assert!(connect(&settings, candidate, |_| panic!(
+        assert!(connect(&settings, candidate, None, |_, _| panic!(
             "invalid project ran the CLI"
         ))
         .is_err());
@@ -62,10 +63,11 @@ fn validates_project_ids_before_running_the_cli() {
 }
 
 #[test]
-fn sends_a_multiline_filter_as_one_positional_argument() {
+fn sends_the_account_and_keeps_a_multiline_filter_as_one_positional_argument() {
     let filter = "-- first line\n-logName=\"projects/other-project/logs/noise\"\ntimestamp >= \"2026-10-10T00:00:00Z\"";
-    let command = logging_command(
-        Path::new("/fixture/gcloud"),
+    let mut command = logging_cli(Path::new("/fixture/gcloud"), Some("fixture@example.com"));
+    configure_read(
+        &mut command,
         PROJECT,
         Some(filter),
         50,
@@ -75,6 +77,7 @@ fn sends_a_multiline_filter_as_one_positional_argument() {
     assert_eq!(
         command.get_args().collect::<Vec<_>>(),
         [
+            "--account=fixture@example.com",
             "logging",
             "read",
             "--quiet",
@@ -89,15 +92,28 @@ fn sends_a_multiline_filter_as_one_positional_argument() {
 }
 
 #[test]
+fn isolates_explicit_accounts_from_cli_credential_overrides() {
+    let cli = Path::new("/fixture/gcloud");
+    let selected = logging_cli(cli, Some("logs@example.com"));
+    let default = logging_cli(cli, None);
+    let selected_env = selected
+        .get_envs()
+        .collect::<std::collections::BTreeMap<_, _>>();
+    for (name, value) in [
+        ("CLOUDSDK_AUTH_ACCESS_TOKEN", None),
+        ("CLOUDSDK_AUTH_ACCESS_TOKEN_FILE", Some("")),
+        ("CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE", Some("")),
+        ("CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT", Some("")),
+    ] {
+        assert_eq!(selected_env[OsStr::new(name)], value.map(OsStr::new));
+        assert!(default.get_envs().all(|(key, _)| key != name));
+    }
+}
+
+#[test]
 fn keeps_cli_output_available_without_writing_cli_logs() {
-    let command = logging_command(
-        Path::new("/fixture/gcloud"),
-        PROJECT,
-        None,
-        1,
-        "none",
-        PageDirection::Older,
-    );
+    let command = logging_cli(Path::new("/fixture/gcloud"), None);
+    assert_eq!(command.get_args().len(), 0);
     let environment = command
         .get_envs()
         .collect::<std::collections::BTreeMap<_, _>>();
@@ -119,14 +135,24 @@ fn saves_an_empty_success_and_rejects_an_error_with_empty_stdout() {
         fixture.path(),
         "printf '[]\\n'\nprintf 'UNAUTHENTICATED fixture-secret\\n' >&2\nexit 1",
     );
-    let error = connect(&settings, PROJECT, |id| read_fixture(&cli, id).map(drop)).unwrap_err();
+    let error = connect(&settings, PROJECT, None, |id, account| {
+        read_fixture(&cli, id, account).map(drop)
+    })
+    .err()
+    .unwrap();
     assert!(matches!(error, CloudProjectError::Connection { message } if message == AUTH_REQUIRED));
     assert!(settings.workspace().unwrap().cloud_projects.is_empty());
 
     let cli = fake_gcloud(fixture.path(), "printf '[]\\n'");
-    connect(&settings, PROJECT, |id| read_fixture(&cli, id).map(drop)).unwrap();
+    connect(&settings, PROJECT, None, |id, account| {
+        read_fixture(&cli, id, account).map(drop)
+    })
+    .unwrap();
     let cli = fake_gcloud(fixture.path(), "exit 0");
-    connect(&settings, PROJECT, |id| read_fixture(&cli, id).map(drop)).unwrap();
+    connect(&settings, PROJECT, None, |id, account| {
+        read_fixture(&cli, id, account).map(drop)
+    })
+    .unwrap();
     assert_eq!(
         settings.workspace().unwrap().cloud_projects[0].project_id,
         PROJECT
@@ -135,10 +161,71 @@ fn saves_an_empty_success_and_rejects_an_error_with_empty_stdout() {
 }
 
 #[test]
+fn verifies_an_account_change_before_saving_and_can_restore_the_active_account() {
+    let fixture = tempdir().unwrap();
+    let settings = SettingsStore::new(fixture.path().join("settings"));
+    let cli = fake_gcloud(
+        fixture.path(),
+        "[ \"$1\" = '--account=first@example.com' ] || exit 1\nprintf '[]\\n'",
+    );
+    let project = connect(
+        &settings,
+        PROJECT,
+        Some(" first@example.com ".into()),
+        |id, account| read_fixture(&cli, id, account).map(drop),
+    )
+    .unwrap();
+    assert_eq!(project.account.as_deref(), Some("first@example.com"));
+
+    let denied = change_account(
+        &settings,
+        PROJECT,
+        Some("denied@example.com".into()),
+        |id, account| {
+            assert_eq!(account, Some("denied@example.com"));
+            read_fixture(&cli, id, account).map(drop)
+        },
+    );
+    assert!(matches!(denied, Err(CloudProjectError::Connection { .. })));
+    assert_eq!(
+        settings.cloud_project(PROJECT).unwrap().account,
+        project.account
+    );
+
+    let saved = change_account(
+        &settings,
+        PROJECT,
+        Some("second@example.com".into()),
+        |id, account| {
+            assert_eq!(id, PROJECT);
+            assert_eq!(account, Some("second@example.com"));
+            assert_eq!(settings.cloud_project(id).unwrap().account, project.account);
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(settings.cloud_project(PROJECT).unwrap().account, saved);
+
+    let duplicate = connect(&settings, PROJECT, None, |_, _| Ok(()));
+    assert!(matches!(duplicate, Err(CloudProjectError::Request { .. })));
+    assert_eq!(settings.cloud_project(PROJECT).unwrap().account, saved);
+
+    assert!(
+        change_account(&settings, PROJECT, Some("  ".into()), |_, account| {
+            assert_eq!(account, None);
+            Ok(())
+        })
+        .unwrap()
+        .is_none()
+    );
+    assert!(settings.cloud_project(PROJECT).unwrap().account.is_none());
+}
+
+#[test]
 fn keeps_an_entry_as_returned_by_the_cli_for_copy_and_inspection() {
     let fixture = tempdir().unwrap();
     let cli = fake_gcloud(fixture.path(), &format!("cat <<'EOF'\n[{ENTRY}]\nEOF"));
-    let logs = read_fixture(&cli, PROJECT).unwrap();
+    let logs = read_fixture(&cli, PROJECT, None).unwrap();
     assert_eq!(logs.len(), 1);
     assert_eq!(logs[0].source, "stdout");
     assert_eq!(logs[0].text, ENTRY);

@@ -19,9 +19,10 @@ const connectionLabels = {
 
 interface CloudStatusProps {
   connection: CloudConnection
+  account?: string
 }
 
-function CloudStatus({ connection }: CloudStatusProps) {
+function CloudStatus({ connection, account }: CloudStatusProps) {
   const { kind } = connection
 
   return (
@@ -41,9 +42,10 @@ function CloudStatus({ connection }: CloudStatusProps) {
       </TooltipTrigger>
       <TooltipContent
         side='right'
-        className='max-w-[min(22rem,var(--available-width,100vw))] wrap-anywhere'
+        className='grid max-w-[min(22rem,var(--available-width,100vw))] wrap-anywhere'
       >
         {kind === 'offline' ? connection.message : connectionLabels[kind]}
+        {account && <span>{account}</span>}
       </TooltipContent>
     </Tooltip>
   )
@@ -55,13 +57,14 @@ export interface CloudProjectsSectionProps {
   busy: boolean
   onSelect: (projectId: string, viewName: string | null) => void
   onSplit: (projectId: string, viewName: string | null, direction: SplitLayout) => void
+  onEditAccount: (projectId: string, account?: string) => void
   onAddView: (projectId: string) => void
   onEditView: (projectId: string, view: CloudLogView) => void
   onRemoveView: (projectId: string, viewName: string) => void
   onRemoveProject: (projectId: string) => void
 }
 
-export function CloudProjectsSection({ projects, selection, busy, onSelect, onSplit, onAddView, onEditView, onRemoveView, onRemoveProject }: CloudProjectsSectionProps) {
+export function CloudProjectsSection({ projects, selection, busy, onSelect, onSplit, onEditAccount, onAddView, onEditView, onRemoveView, onRemoveProject }: CloudProjectsSectionProps) {
   if (!projects.length) {
     return null
   }
@@ -70,18 +73,24 @@ export function CloudProjectsSection({ projects, selection, busy, onSelect, onSp
     <section className='py-2'>
       <h2 className='px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground'>Google Cloud Logging</h2>
       <ul className='sidebar-row-list'>
-        {projects.map(({ projectId, views, connection }) => {
+        {projects.map(({ projectId, account, views, connection }) => {
           const currentView = selection?.projectId === projectId ? selection.viewName : undefined
+          const error = connection.kind === 'offline' ? connection.message : undefined
           const sortedViews = [...views].sort((first, second) => first.name.localeCompare(second.name))
           return (
             <SidebarRow
               key={projectId}
               label={projectId}
               selected={currentView === null}
-              icon={<CloudStatus connection={connection} />}
+              icon={(
+                <CloudStatus
+                  connection={connection}
+                  account={account}
+                />
+              )}
               buttonProps={{
                 'aria-label': `All logs for ${projectId}, ${connectionLabels[connection.kind]}`,
-                'aria-description': connection.kind === 'offline' ? connection.message : undefined,
+                'aria-description': [account, error].filter(Boolean).join('. ') || undefined,
                 title: projectId,
                 disabled: busy,
                 onClick: () => onSelect(projectId, null)
@@ -94,6 +103,7 @@ export function CloudProjectsSection({ projects, selection, busy, onSelect, onSp
                   onSplit={(direction) => onSplit(projectId, null, direction)}
                 >
                   <DropdownMenuItem onClick={() => onAddView(projectId)}>Add log view…</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onEditAccount(projectId, account)}>Edit Cloud account…</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onRemoveProject(projectId)}>Remove from sidebar</DropdownMenuItem>
                 </SidebarRowActions>
               )}

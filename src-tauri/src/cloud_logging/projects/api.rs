@@ -1,6 +1,5 @@
 use super::{
-    failure, gcloud_command, logging_cli, read_output, CloudProjectError, AUTH_REQUIRED,
-    CHECK_TIMEOUT,
+    failure, gcloud_command, read_output, CloudProjectError, AUTH_REQUIRED, CHECK_TIMEOUT,
 };
 use barktail_reader::command::run_with_input;
 use serde::{Deserialize, Serialize};
@@ -45,12 +44,9 @@ pub(super) struct LogTimestamp {
 }
 
 impl TimestampClient {
-    pub fn from_gcloud() -> Result<Self, CloudProjectError> {
-        let command = gcloud_command(|exe| {
-            let mut command = logging_cli(exe);
-            command.args(["auth", "print-access-token", "--quiet"]);
-            command
-        })?;
+    pub fn from_gcloud(account: Option<&str>) -> Result<Self, CloudProjectError> {
+        let mut command = gcloud_command(account)?;
+        command.args(["auth", "print-access-token", "--quiet"]);
         let output = read_output(command, false, CHECK_TIMEOUT, 8 * 1024)?;
         let token = std::str::from_utf8(&output).unwrap_or_default().trim();
         if token.is_empty()

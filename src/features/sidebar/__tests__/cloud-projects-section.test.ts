@@ -6,10 +6,11 @@ import type { CloudConnection } from '@/features/projects/cloud-projects'
 
 import { CloudProjectsSection } from '../cloud-projects-section'
 
-function renderSidebar(connection: CloudConnection) {
+function renderSidebar(connection: CloudConnection, account?: string) {
   return renderToStaticMarkup(createElement(CloudProjectsSection, {
     projects: [{
       projectId: 'sample-project',
+      account,
       views: [{
         name: 'Security',
         filter: 'log_id("requests")'
@@ -27,6 +28,7 @@ function renderSidebar(connection: CloudConnection) {
     busy: false,
     onSelect: vi.fn(),
     onSplit: vi.fn(),
+    onEditAccount: vi.fn(),
     onAddView: vi.fn(),
     onEditView: vi.fn(),
     onRemoveView: vi.fn(),
@@ -50,6 +52,21 @@ test('lists saved Cloud views alphabetically', () => {
     'title="Application errors"',
     'title="Security"'
   ])
+})
+
+test('announces the configured Cloud Logging account', () => {
+  const html = renderSidebar({ kind: 'connected' }, 'logs@example.com')
+
+  expect(html).toContain('aria-description="logs@example.com"')
+})
+
+test('announces which Cloud account needs to sign in again', () => {
+  const html = renderSidebar({
+    kind: 'offline',
+    message: 'Sign in again.'
+  }, 'logs@example.com')
+
+  expect(html).toContain('aria-description="logs@example.com. Sign in again."')
 })
 
 test('an offline Cloud Logging project colors its cloud icon and keeps its views selectable', () => {

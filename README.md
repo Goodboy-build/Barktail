@@ -34,23 +34,25 @@ open src-tauri/target/release/bundle/macos/Barktail.app
 
 ## Watch worktree logs
 
-1. Click **Add repository…** to choose a local checkout. To [browse a remote device](docs/usage.md#open-a-repository-over-ssh), use **Add via SSH…** on the empty screen or select **Remote via SSH** from the sidebar button’s arrow menu.
+1. Click **Add repository…** to choose a local checkout. To [browse a remote device](docs/usage/ssh.md), use **Add via SSH…** on the empty screen or select **Remote via SSH** from the sidebar button’s arrow menu.
 2. Select a worktree in the sidebar. Barktail follows the `*.log` files in that checkout’s `tmp/logs` directory by default.
-3. Use a worktree’s **…** menu to rename or pin it, open it in a split pane, or override its log directory. Use **Log directories…** in the project menu to set the repository default.
+3. Use a worktree’s **…** menu to rename or pin it, open it in a split pane, or override its log directory. Use **Log directories…** in the project menu to [set the repository default](docs/usage/worktrees.md#configure-log-directories).
 
 Barktail shows the source file on each row by default and preserves ANSI colors. Search and filter files, toggle wrapping, open links, copy a line, or expand a structured Cloud Logging entry to inspect its fields and copy the original JSON.
 
 ## Watch Google Cloud logs
 
-Sign in with the Google Cloud CLI, then choose **Add Cloud project…** and enter your project ID. Save Cloud Logging queries as named views and group request events by trace. Turn on **Timeline** and click a bar to browse logs from that interval. Previously loaded Cloud logs stay available when the connection drops. [Google Cloud setup and usage](docs/usage.md#open-a-google-cloud-logging-project)
+Sign in with the Google Cloud CLI, choose **Add Cloud project…**, and enter your project ID. You can [use different accounts side by side](docs/usage/google-cloud.md#use-different-accounts-side-by-side) or leave the account blank to use the active CLI account.
+
+[Save a query as a view](docs/usage/google-cloud.md#save-a-log-view), group events by trace, or click a timeline bar to browse that interval. Cached logs stay available when the connection drops.
 
 ## Contributing
 
-Help us reproduce a bug, document a shortcut, or test where a dragged pane lands. You can work on the docs, website, and TypeScript tests without a Mac. The [contributing guide](CONTRIBUTING.md) explains how to get started and which checks to run.
+Help us reproduce a bug, improve a guide, or test where a dragged pane lands. You can work on the docs, website, and TypeScript tests without a Mac. The [contributing guide](CONTRIBUTING.md) explains how to get started and which checks to run.
 
 ## Documentation
 
-- [Usage guide](docs/usage.md) for log directory settings, file filters, and structured entries
+- [Usage guide](docs/usage.md) for connecting sources, comparing logs, and configuring Barktail
 - [Development](DEVELOPMENT.md) for macOS setup, builds, and architecture
 - [Roadmap](docs/roadmap.md) for the project’s motivation and future ideas
 - [Release notes](https://github.com/TriPSs/Barktail/releases)

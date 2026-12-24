@@ -94,6 +94,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::load_workspace,
             commands::add_cloud_project,
+            commands::set_cloud_project_account,
             commands::read_cloud_project,
             commands::read_cached_cloud_logs,
             commands::read_cloud_timeline,

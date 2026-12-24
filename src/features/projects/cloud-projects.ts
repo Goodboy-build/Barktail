@@ -215,13 +215,8 @@ export function createCloudWorkspace() {
     }
   }
 
-  function trackAccess(projectId: string) {
-    const check = {
-      lastResult: 0
-    }
-
-    accessChecks.set(projectId, check)
-    return check
+  function trackAccess(projectId: string, lastResult = 0) {
+    accessChecks.set(projectId, { lastResult })
   }
 
   function restore(projects: CloudProject[]) {
@@ -301,35 +296,96 @@ export function createCloudWorkspace() {
     }
   }
 
-  async function connect(projectId: string) {
-    const existing = accessChecks.get(projectId)
-    const request = ++nextRequest
+  async function saveProjectAccount<T>(
+    command: 'add_cloud_project' | 'set_cloud_project_account',
+    projectId: string,
+    account: string | undefined,
+    request: number
+  ) {
+    const project = getSnapshot().projects.find((project) => project.projectId === projectId)
+    const check = accessChecks.get(projectId)
     try {
-      await invoke('add_cloud_project', { projectId })
-      const current = getSnapshot()
-      const tracked = accessChecks.get(projectId)
-      const check = tracked ?? trackAccess(projectId)
-
-      set({
-        ...current,
-        projects: tracked
-          ? current.projects
-          : [...current.projects, {
-            projectId,
-            views: [],
-            connection: { kind: 'checking' }
-          }]
+      return await invoke<T>(command, {
+        projectId,
+        account
       })
-
-      updateConnection(projectId, check, request, { kind: 'connected' })
     } catch (error) {
       const failure = projectError(error)
-      if (existing) {
-        reportFailure(projectId, existing, request, failure)
+      if (project && check && project.account === account) {
+        reportFailure(projectId, check, request, failure)
       }
 
       throw new Error(failure.message, { cause: error })
     }
+  }
+
+  function connect(projectId: string, account?: string) {
+    return writeSettings(async () => {
+      const request = ++nextRequest
+      const saved = await saveProjectAccount<CloudProject>('add_cloud_project', projectId, account, request)
+      const tracked = accessChecks.get(projectId)
+      if (tracked) {
+        updateConnection(projectId, tracked, request, { kind: 'connected' })
+        return
+      }
+
+      const current = getSnapshot()
+      trackAccess(projectId, request)
+      set({
+        ...current,
+        projects: [...current.projects, {
+          ...saved,
+          connection: { kind: 'connected' }
+        }]
+      })
+    })
+  }
+
+  function setAccount(projectId: string, account?: string) {
+    return writeSettings(async () => {
+      const request = ++nextRequest
+      const savedAccount = await saveProjectAccount<string | null>('set_cloud_project_account', projectId, account, request)
+
+      const current = getSnapshot()
+      const project = current.projects.find((project) => project.projectId === projectId)
+      const check = accessChecks.get(projectId)
+      if (!project || !check) {
+        return
+      }
+
+      const updatedAccount = savedAccount ?? undefined
+      if (project.account === updatedAccount) {
+        updateConnection(projectId, check, request, { kind: 'connected' })
+        return
+      }
+
+      // Retire outstanding access checks and pane requests before opening the new account.
+      trackAccess(projectId, request)
+      const selections = { ...current.selections }
+      const reopened: CloudProjectSelection[] = []
+      for (const [pane, selection] of Object.entries(selections)) {
+        if (selection?.projectId === projectId) {
+          forgetSelection(selection)
+          const next = newSelection(pane, projectId, selection.viewName, selection.range)
+          selections[pane] = next
+          reopened.push(next)
+        }
+      }
+
+      const updated: CloudProjectConnection = {
+        ...project,
+        account: updatedAccount,
+        connection: { kind: 'connected' }
+      }
+
+      set({
+        ...current,
+        projects: current.projects.map((existing) => existing === project ? updated : existing),
+        selections
+      })
+
+      reopened.forEach(loadSelection)
+    })
   }
 
   async function readSelected() {
@@ -496,6 +552,17 @@ export function createCloudWorkspace() {
     }
   }
 
+  function forgetSelection({ pane, id }: CloudProjectSelection) {
+    cleared.delete(id)
+    historyReads.delete(pane)
+    manualReads.delete(id)
+  }
+
+  function loadSelection(selection: CloudProjectSelection) {
+    void readSelected()
+    void restoreCache(selection)
+  }
+
   function select(pane: string, projectId: string, viewName: string | null, range: CloudLogRange, valueFilter?: LogValueFilter) {
     if (!accessChecks.has(projectId)) {
       return
@@ -508,11 +575,9 @@ export function createCloudWorkspace() {
     }
 
     if (previous) {
-      cleared.delete(previous.id)
-      manualReads.delete(previous.id)
+      forgetSelection(previous)
     }
 
-    historyReads.delete(pane)
     const selection = {
       ...newSelection(pane, projectId, viewName, range),
       valueFilter
@@ -526,8 +591,7 @@ export function createCloudWorkspace() {
       }
     })
 
-    void readSelected()
-    void restoreCache(selection)
+    loadSelection(selection)
   }
 
   function setTimeline(pane: string, visible: boolean) {
@@ -822,9 +886,7 @@ export function createCloudWorkspace() {
     const current = getSnapshot()
     const selection = current.selections[pane]
     if (selection) {
-      cleared.delete(selection.id)
-      historyReads.delete(pane)
-      manualReads.delete(selection.id)
+      forgetSelection(selection)
       const selections = { ...current.selections }
       delete selections[pane]
       set({
@@ -1116,6 +1178,7 @@ export function createCloudWorkspace() {
     restore,
     returnToLive,
     saveView,
+    setAccount,
     select,
     setSummaryField,
     setTimeline,

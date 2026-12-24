@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { CloudProjectDialogTarget } from '@/features/projects/cloud-project-dialog'
+import type { CloudProjectDialogChange, CloudProjectDialogTarget } from '@/features/projects/cloud-project-dialog'
 import type { Repository, WorktreeEntry } from '@/features/projects/project-types'
 import type { TerminalDefaults } from '@/lib/bindings'
 
@@ -94,24 +94,22 @@ export function App() {
     setCloudDialog(target)
   }
 
-  function saveCloudDialog(name: string, filter: string) {
-    if (!cloudDialog) {
-      return
-    }
-
+  function saveCloudDialog(change: CloudProjectDialogChange) {
+    const { projectId } = change
     void runDialogAction(async () => {
-      if (cloudDialog.kind === 'connect') {
-        await cloud.connect(name)
-        await workspace.selectCloud(name, null)
-      } else {
-        const { projectId } = cloudDialog
-        const oldName = cloudDialog.view?.name ?? null
+      if (change.kind === 'view') {
+        const { oldName, name, filter } = change
         const view = await cloud.saveView(projectId, oldName, name, filter)
         if (oldName === null) {
           await workspace.selectCloud(projectId, view.name)
         } else if (oldName !== view.name) {
           await workspace.changeCloudView(projectId, oldName, view.name)
         }
+      } else if (change.kind === 'account') {
+        await cloud.setAccount(projectId, change.account)
+      } else {
+        await cloud.connect(projectId, change.account)
+        await workspace.selectCloud(projectId, null)
       }
 
       setCloudDialog(null)
@@ -254,6 +252,11 @@ export function App() {
                   selection: cloudSelection,
                   onSelect: (projectId, viewName) => void runDialogAction(() => workspace.selectCloud(projectId, viewName)),
                   onSplit: workspace.openCloudSplit,
+                  onEditAccount: (projectId, account) => showCloudDialog({
+                    kind: 'account',
+                    projectId,
+                    account
+                  }),
                   onAddView: (projectId) => showCloudDialog({
                     kind: 'view',
                     projectId,

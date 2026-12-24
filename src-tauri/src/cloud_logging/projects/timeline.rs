@@ -164,7 +164,7 @@ pub(crate) fn read(
     target: &CloudLogTarget,
     range: CloudLogRange,
 ) -> Result<CloudLogTimeline, CloudProjectError> {
-    let client = TimestampClient::from_gcloud()?;
+    let client = TimestampClient::from_gcloud(target.account.as_deref())?;
     let end = OffsetDateTime::now_utc();
     let interval = CloudLogInterval {
         start: millis(end - range.duration()),

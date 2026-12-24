@@ -1,4 +1,5 @@
 use super::*;
+use crate::cloud_logging::projects::digest_hex;
 use std::{fs, os::unix::fs::symlink};
 use tempfile::tempdir;
 
@@ -35,7 +36,7 @@ fn reopens_an_ordered_cache_without_repeating_entries_or_mixing_queries() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     store
         .save_cloud_log_view(project, None, "Errors", "severity >= ERROR".into())
         .unwrap();
@@ -66,11 +67,49 @@ fn reopens_an_ordered_cache_without_repeating_entries_or_mixing_queries() {
 }
 
 #[test]
+fn isolates_cached_entries_by_account_and_rejects_late_writes_after_a_change() {
+    let fixture = tempdir().unwrap();
+    let store = SettingsStore::new(fixture.path().to_owned());
+    let project = "sample-project";
+    store.add_cloud_project(project, None).unwrap();
+    let active = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
+    write(&store, &active, &[entry(1)]).unwrap();
+
+    store
+        .set_cloud_project_account(project, Some("first@example.com".into()))
+        .unwrap();
+    let first = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
+    assert!(load(&store, &first).is_empty());
+    write(&store, &first, &[entry(2)]).unwrap();
+
+    store
+        .set_cloud_project_account(project, Some("second@example.com".into()))
+        .unwrap();
+    let second = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
+    assert!(load(&store, &second).is_empty());
+    write(&store, &first, &[entry(3)]).unwrap();
+    write(&store, &second, &[entry(4)]).unwrap();
+    assert_eq!(load(&store, &second)[0].key, entry(4).key);
+
+    store
+        .set_cloud_project_account(project, Some("first@example.com".into()))
+        .unwrap();
+    let restored = load(&store, &first);
+    assert_eq!(restored.len(), 1);
+    assert_eq!(restored[0].key, entry(2).key);
+
+    store.set_cloud_project_account(project, None).unwrap();
+    let restored = load(&store, &active);
+    assert_eq!(restored.len(), 1);
+    assert_eq!(restored[0].key, entry(1).key);
+}
+
+#[test]
 fn keeps_the_project_saved_when_the_cache_cannot_be_removed() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     let target = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
     write(&store, &target, &[entry(1)]).unwrap();
 
@@ -104,7 +143,7 @@ fn holds_the_write_lock_after_committing_the_purge() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
     let project = "sample-project";
-    store.add_cloud_project(project).unwrap();
+    store.add_cloud_project(project, None).unwrap();
     let target = CloudLogTarget::resolve(&store, project.into(), None).unwrap();
     write(&store, &target, &[entry(1)]).unwrap();
 
@@ -129,7 +168,7 @@ fn holds_the_write_lock_after_committing_the_purge() {
 fn pages_through_multiple_pages_at_the_same_timestamp() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
     let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
     let boundary = "2026-01-01T10:00:01.000000001Z";
     let entries = (0..3_003)
@@ -175,7 +214,7 @@ fn pages_through_multiple_pages_at_the_same_timestamp() {
 fn includes_a_timestamp_only_cursor_within_the_exclusive_interval() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
     let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
     let before_end = parse_log(
         r#"{"logName":"projects/sample-project/logs/app","timestamp":"2026-01-01T10:00:02.999999999Z","insertId":"2"}"#,
@@ -211,7 +250,7 @@ fn includes_a_timestamp_only_cursor_within_the_exclusive_interval() {
 fn pages_newer_cached_rows_in_order_within_the_exclusive_interval() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
     let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
     let time = "2026-01-01T10:00:02.000000001Z";
     let logs: Vec<_> = (0..=RECENT_LIMIT)
@@ -260,7 +299,7 @@ fn pages_newer_cached_rows_in_order_within_the_exclusive_interval() {
 fn continues_through_undated_rows_when_the_page_reaches_its_byte_limit() {
     let fixture = tempdir().unwrap();
     let store = SettingsStore::new(fixture.path().to_owned());
-    store.add_cloud_project("sample-project").unwrap();
+    store.add_cloud_project("sample-project", None).unwrap();
     let target = CloudLogTarget::resolve(&store, "sample-project".into(), None).unwrap();
     let padding = "x".repeat(MAX_PAGE_BYTES / 2);
     let [older, newer] = ["1", "2"].map(|id| {

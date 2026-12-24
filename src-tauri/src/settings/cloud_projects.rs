@@ -7,10 +7,12 @@ const VIEW_NOT_SAVED: &str = "This log view is no longer saved.";
 
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(optional_fields))]
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CloudProject {
     pub project_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     views: Vec<CloudLogView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     summary_fields: Option<Vec<CloudLogFieldPath>>,
@@ -106,21 +108,44 @@ impl SettingsFile {
 }
 
 impl SettingsStore {
-    pub fn add_cloud_project(&self, project_id: &str) -> Result<(), String> {
+    pub fn add_cloud_project(
+        &self,
+        project_id: &str,
+        account: Option<String>,
+    ) -> Result<CloudProject, String> {
         self.update(|settings| {
-            if settings
+            if let Some(project) = settings
                 .cloud_projects
                 .iter()
-                .all(|project| project.project_id != project_id)
+                .find(|project| project.project_id == project_id)
             {
-                settings.cloud_projects.push(CloudProject {
-                    project_id: project_id.to_owned(),
-                    views: Vec::new(),
-                    summary_fields: None,
-                    preferences: CloudSourcePreferences::default(),
-                });
+                if project.account != account {
+                    return Err("This project is already saved. Choose Edit Cloud account from its sidebar menu to change the account.".into());
+                }
+                return Ok(project.clone());
             }
-            Ok(())
+
+            let project = CloudProject {
+                project_id: project_id.to_owned(),
+                account,
+                views: Vec::new(),
+                summary_fields: None,
+                preferences: CloudSourcePreferences::default(),
+            };
+            settings.cloud_projects.push(project.clone());
+            Ok(project)
+        })
+    }
+
+    pub fn set_cloud_project_account(
+        &self,
+        project_id: &str,
+        account: Option<String>,
+    ) -> Result<Option<String>, String> {
+        self.update(|settings| {
+            let project = settings.cloud_project_mut(project_id)?;
+            project.account = account;
+            Ok(project.account.clone())
         })
     }
 

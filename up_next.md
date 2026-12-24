@@ -4,10 +4,6 @@
 
 Pick one task and check the [issues](https://github.com/TriPSs/Barktail/issues) and [pull requests](https://github.com/TriPSs/Barktail/pulls) to see if someone has started it. See [Contributing](CONTRIBUTING.md) for setup and checks.
 
-### Document two pane shortcuts
-
-In the [usage guide](docs/usage.md), explain how **⌘K** clears only the active pane’s history and how double-clicking a divider resets the split to 50%. Check the behavior in [the log panel](src/features/logs/worktree-log-panel.tsx) and [the divider](src/features/logs/split-log-panes.tsx). A reader should be able to try both actions with the [sample logs](DEVELOPMENT.md#try-sample-logs).
-
 ### Test where a dragged pane lands
 
 Add Vitest cases for [`paneDropZone`](src/features/logs/pane-layout.ts) in [the pane layout tests](src/features/logs/__tests__/pane-layout.test.ts). Give the pane a nonzero origin and different width and height. Check the center, each edge and the exact 25% boundary. Run `pnpm test pane-layout`. No desktop app is needed.

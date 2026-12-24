@@ -89,11 +89,26 @@ pub async fn load_workspace(settings: State<'_, SettingsStore>) -> Result<Worksp
 #[tauri::command]
 pub async fn add_cloud_project(
     project_id: String,
+    account: Option<String>,
     settings: State<'_, SettingsStore>,
-) -> Result<(), CloudProjectError> {
+) -> Result<CloudProject, CloudProjectError> {
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        cloud_projects::connect(&store, &project_id, cloud_projects::check_access)
+        cloud_projects::connect(&store, &project_id, account, cloud_projects::check_access)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn set_cloud_project_account(
+    project_id: String,
+    account: Option<String>,
+    settings: State<'_, SettingsStore>,
+) -> Result<Option<String>, CloudProjectError> {
+    let store = settings.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        cloud_projects::change_account(&store, &project_id, account, cloud_projects::check_access)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -192,8 +207,8 @@ pub async fn check_cloud_project(
     let store = settings.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         cloud_projects::validate_project_id(&project_id)?;
-        store.cloud_project(&project_id)?;
-        cloud_projects::check_access(&project_id)
+        let project = store.cloud_project(&project_id)?;
+        cloud_projects::check_access(&project_id, project.account.as_deref())
     })
     .await
     .map_err(|error| error.to_string())?
